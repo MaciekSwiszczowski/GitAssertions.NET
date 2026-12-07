@@ -11,7 +11,7 @@
     <PackageVersion Include="LibGit2Sharp" Version="0.32.0" />
   </ItemGroup>
   <ItemGroup Label="Test">
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- Kept beside Microsoft.Testing.Platform for IDE test discovery. -->
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
