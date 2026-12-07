@@ -13,7 +13,7 @@
   <ItemGroup Label="Test">
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
     <!-- Kept beside Microsoft.Testing.Platform for IDE test discovery. -->
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <!-- The assertion library for value tests: a failure prints the expected and the actual value. -->
     <PackageVersion Include="Shouldly" Version="4.3.0" />
