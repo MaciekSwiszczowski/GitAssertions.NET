@@ -34,7 +34,7 @@
     -->
     <PackageVersion Include="CliWrap" Version="3.10.5" />
     <!-- Reads the workflows in WorkflowPinTests (T7.11), so only real `uses:` keys are checked, whatever the quoting. -->
-    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
   </ItemGroup>
   <!--
     Referenced only under the Debug_Analyzers and Release_Analyzers configurations - see Directory.Build.props.
