@@ -27,7 +27,7 @@
     -->
     <PackageVersion Include="Verify.XunitV3" Version="[32.0.0]" />
     <!-- A disposable temp folder whose delete handles read-only files and links; used by the TempRepo test fixture. -->
-    <PackageVersion Include="Meziantou.Framework.TemporaryDirectory" Version="3.0.19" />
+    <PackageVersion Include="Meziantou.Framework.TemporaryDirectory" Version="3.0.20" />
     <!--
       Runs the git CLI in GitAssertions.Testing (T5.1, T9.19): tree kill on cancel, and both output pipes read
       together. That package's only dependency, so NuGet reads this version as its minimum.
