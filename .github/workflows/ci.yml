@@ -54,10 +54,10 @@ jobs:
       - name: Test
         run: dotnet test --configuration ${{ env.CONFIGURATION }} --no-build
 
-  # A change that breaks packing fails here, on every run, before a release needs it (T8.2). One leg is enough: the
-  # package holds no platform-specific file. It packs Release, as a release does, and the version is a placeholder:
-  # a release gives its own (-p:Version=0.3.0), so no file holds a release number. The package is not kept: the
-  # build only has to succeed, and warnings are errors, so a bad metadata field (NU5xxx) fails it.
+  # A change that breaks packing fails here, on every run, before a release needs it (T8.2, T9.19). One leg is enough:
+  # neither package holds a platform-specific file. It packs Release, as a release does, and the version is a
+  # placeholder: a release gives its own (-p:Version=0.3.0), so no file holds a release number. The packages are not
+  # kept: the build only has to succeed, and warnings are errors, so a bad metadata field (NU5xxx) fails it.
   pack:
     name: pack
     runs-on: ubuntu-latest
@@ -70,3 +70,6 @@ jobs:
 
       - name: Pack
         run: dotnet pack src/GitAssertions --configuration Release -p:Version=0.0.0-ci --output ${{ runner.temp }}/packages
+
+      - name: Pack GitAssertions.Testing
+        run: dotnet pack src/GitAssertions.Testing --configuration Release -p:Version=0.0.0-ci --output ${{ runner.temp }}/packages

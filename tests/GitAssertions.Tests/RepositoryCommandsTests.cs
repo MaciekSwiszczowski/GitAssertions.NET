@@ -57,7 +57,8 @@ public sealed class RepositoryCommandsTests
         CommandTraps traps = await CommandTraps.ArmAsync(repo);
 
         // Act
-        await GitCli.RunLineAsync(repo.Root, arguments);
+        await GitCli.RunLineAsync(
+            repo.Root, arguments, TempRepo.GitCliSignature, TestContext.Current.CancellationToken);
 
         // Assert
         Directory.GetFiles(traps.MarkerFolder).ShouldContain(traps.MarkerPath(trap));
@@ -81,7 +82,8 @@ public sealed class RepositoryCommandsTests
         CommandTraps traps = await CommandTraps.ArmAsync(repo);
 
         // Act
-        await GitCli.RunLineAsync(repo.Root, arguments);
+        await GitCli.RunLineAsync(
+            repo.Root, arguments, TempRepo.GitCliSignature, TestContext.Current.CancellationToken);
 
         // Assert
         Directory.GetFiles(traps.MarkerFolder).ShouldContain(traps.MarkerPath(trap));

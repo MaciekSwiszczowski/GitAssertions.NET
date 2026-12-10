@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>GitAssertions.Testing</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    The second NuGet package (T9.19): the git CLI runner this repository's tests build repositories with, for any
+    project whose tests do the same, so the isolation and the process handling are written and fixed in one place. It
+    depends on neither LibGit2Sharp nor a test framework: a test history built with git stays independent of the
+    libgit2 that reads it, and the caller passes its own cancellation token. Its version is its own, given when packing
+    (`-p:Version=0.1.0`), as for GitAssertions. Metadata, documentation and SourceLink are set as in GitAssertions.csproj.
+  -->
+  <PropertyGroup>
+    <PackageId>GitAssertions.Testing</PackageId>
+    <Authors>Maciej Swiszczowski</Authors>
+    <Copyright>Copyright (c) 2026 Maciej Swiszczowski</Copyright>
+    <Description>Runs the git CLI for tests that build Git repositories: cut off from the machine's and the user's Git config, never waiting for an editor or a prompt, every commit signed with the name, email and date the test gives, and a timeout that kills git's whole process tree.</Description>
+    <PackageTags>git;testing;cli;repository;fixtures</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/MaciekSwiszczowski/GitAssertions.NET</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/MaciekSwiszczowski/GitAssertions.NET</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <ContinuousIntegrationBuild Condition="'$(Configuration)' == 'Release'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Update="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CliWrap" />
+  </ItemGroup>
+
+  <!-- The tests pin the environment and the version check directly: internal plus InternalsVisibleTo is the seam. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="GitAssertions.Tests" />
+  </ItemGroup>
+
+</Project>

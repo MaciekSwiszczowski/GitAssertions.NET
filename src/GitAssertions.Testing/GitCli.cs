@@ -7,19 +7,18 @@ using System.Text.RegularExpressions;
 using CliWrap;
 using CliWrap.Builders;
 
-using Meziantou.Framework;
-
-namespace GitAssertions.Tests.Infrastructure;
+namespace GitAssertions.Testing;
 
 /// <summary>
-/// Runs the real git CLI for the integration tests (docs/specification.md, Test tooling; docs/tasks.md, T5.1). Only the
-/// tests run git: the library never does. A test sets up what libgit2 cannot, such as a line-ending conversion or an
-/// operation left in progress, with <see cref="TempRepo.GitAsync"/>, then checks what libgit2 reads against real Git.
+/// Runs the real git CLI for tests that build Git repositories (docs/specification.md, Packaging and Test tooling;
+/// docs/tasks.md, T5.1 and T9.19). GitAssertions' integration tests set up with it what libgit2 cannot, such as a
+/// line-ending conversion or an operation left in progress; another project builds the histories its own code reads.
+/// Every commit git makes is signed with the <see cref="GitSignature"/> the caller gives.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Process handling is CliWrap's alone, with no job object, so the runner works on Linux too. The forceful token is the
-/// test's token linked with the runner's timeout, and cancelling it kills git's whole process tree and waits until it
+/// caller's token linked with the runner's timeout, and cancelling it kills git's whole process tree and waits until it
 /// has exited. The graceful token is never used: on Windows it starts a helper program to send Ctrl+C. Standard output
 /// and standard error are read at the same time, because line-ending warnings fill the standard error pipe, and a
 /// reader that finished one stream before the other would deadlock. Standard input stays CliWrap's default, empty and
@@ -29,12 +28,12 @@ namespace GitAssertions.Tests.Infrastructure;
 /// third.
 /// </para>
 /// <para>
-/// Git is cut off from the machine's and the user's config, as libgit2 is in the unit tests (<see cref="LibGit2Isolation"/>),
-/// so a scenario gives the same result on every machine. A missing git, or one older than <see cref="MinimumVersion"/>,
-/// fails the test and says to install or update it: it never skips, because a skipped layer goes unnoticed.
+/// Git is cut off from the machine's and the user's config, so a test gives the same result on every machine. A missing
+/// git, or one older than <see cref="MinimumVersion"/>, throws, saying to install or update it, so a test fails instead
+/// of skipping: a skipped layer goes unnoticed.
 /// </para>
 /// </remarks>
-internal static partial class GitCli
+public static partial class GitCli
 {
     /// <summary>
     /// The first git that reads <c>GIT_CONFIG_GLOBAL</c>. An older one ignores it, and the tests would read the user's
@@ -42,16 +41,19 @@ internal static partial class GitCli
     /// </summary>
     private static readonly Version MinimumVersion = new(2, 32);
 
+    /// <summary>
+    /// The version in the output of <c>git --version</c>, such as <c>2.56.0</c> in
+    /// <c>git version 2.56.0.windows.4</c>: a vendor suffix is left out.
+    /// </summary>
+    [GeneratedRegex(
+        @"^git version (?<version>\d+\.\d+(\.\d+)?)",
+        RegexOptions.ExplicitCapture,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex VersionInOutput { get; }
+
     private const string Executable = "git";
 
     private const string InstallUrl = "https://git-scm.com/downloads";
-
-    /// <summary>
-    /// The author and committer date of every commit git makes here: noon on the day <see cref="TempRepo"/> stamps its
-    /// own commits from, a minute apart from midnight on, so a commit git makes comes after the commits of any scenario
-    /// built with fewer than 720 libgit2 commits, and is the same on every machine.
-    /// </summary>
-    private const string CommitDate = "2020-01-01T12:00:00+00:00";
 
     // What Process.Start reports when the executable is not on PATH: ERROR_FILE_NOT_FOUND and ERROR_PATH_NOT_FOUND on
     // Windows, ENOENT on Linux. Anything else is not "git is missing".
@@ -83,16 +85,16 @@ internal static partial class GitCli
     ];
 
     /// <summary>
-    /// Whether git is installed and new enough, found out on first use, not when the fixture is built, and kept for the
-    /// run. The probe takes no cancellation token: a run that is being cancelled must not record "no git" for every test
-    /// after it. Each caller still stops waiting for it when its own token fires. The probe's own timeout bounds it.
+    /// Whether git is installed and new enough, found out on first use and kept for the process. The probe takes no
+    /// cancellation token: a run that is being cancelled must not record "no git" for every call after it. Each caller
+    /// still stops waiting for it when its own token fires. The probe's own timeout bounds it.
     /// </summary>
     [SuppressMessage(
         "Usage",
         "VSTHRD011:Use AsyncLazy<T>",
         Justification = "Lazy<Task<T>> deadlocks when its factory needs a thread a caller is blocking, such as a UI "
                         + "thread. The factory is an async method that returns a running task at its first await, "
-                        + "xUnit has no synchronization context, and every caller awaits the task instead of blocking.")]
+                        + "it awaits with ConfigureAwait(false), and every caller awaits the task instead of blocking.")]
     private static readonly Lazy<Task<Version>> InstalledVersion = new(static () => ProbeAsync(Executable));
 
     /// <summary>
@@ -103,28 +105,49 @@ internal static partial class GitCli
 
     /// <summary>
     /// Runs git in <paramref name="workingDirectory"/> and returns what it wrote to standard output. Throws when git
-    /// exits with a failure, or does not finish within the default timeout.
+    /// exits with a failure, or does not finish within 15 seconds.
     /// </summary>
-    public static Task<string> RunAsync(string workingDirectory, params string[] arguments)
+    /// <param name="workingDirectory">The folder git runs in, such as the working folder of a repository.</param>
+    /// <param name="arguments">The arguments, each one passed to git as one argument, spaces and quotes included.</param>
+    /// <param name="signature">The author and committer of a commit the command makes, and its date.</param>
+    /// <param name="cancellation">Ends the call: git and everything it started are killed first.</param>
+    /// <inheritdoc cref="RunAsync(string, IReadOnlyList{string}, GitSignature, TimeSpan, CancellationToken)" path="/exception"/>
+    public static Task<string> RunAsync(
+        string workingDirectory,
+        IReadOnlyList<string> arguments,
+        GitSignature signature,
+        CancellationToken cancellation)
     {
-        return RunAsync(workingDirectory, DefaultTimeout, arguments);
+        return RunAsync(workingDirectory, arguments, signature, DefaultTimeout, cancellation);
     }
 
     /// <summary>
     /// Runs git in <paramref name="workingDirectory"/> and returns what it wrote to standard output.
     /// </summary>
+    /// <param name="workingDirectory">The folder git runs in, such as the working folder of a repository.</param>
+    /// <param name="arguments">The arguments, each one passed to git as one argument, spaces and quotes included.</param>
+    /// <param name="signature">The author and committer of a commit the command makes, and its date.</param>
+    /// <param name="timeout">How long git may take before it and everything it started are killed.</param>
+    /// <param name="cancellation">Ends the call: git and everything it started are killed first.</param>
     /// <exception cref="InvalidOperationException">
     /// git is missing or too old, or exited with a failure. The message names the command and what git said.
     /// </exception>
     /// <exception cref="TimeoutException">
     /// git did not finish within <paramref name="timeout"/>. It and everything it started were killed first.
     /// </exception>
-    public static async Task<string> RunAsync(string workingDirectory, TimeSpan timeout, params string[] arguments)
+    /// <exception cref="OperationCanceledException"><paramref name="cancellation"/> ended the call.</exception>
+    public static async Task<string> RunAsync(
+        string workingDirectory,
+        IReadOnlyList<string> arguments,
+        GitSignature signature,
+        TimeSpan timeout,
+        CancellationToken cancellation)
     {
         string command = $"{Executable} {string.Join(' ', arguments)}";
         string argumentText = new ArgumentsBuilder().Add(ConfigArguments).Add(arguments).Build();
 
-        GitRun run = await ExecuteAsync(workingDirectory, timeout, command, argumentText);
+        GitRun run = await ExecuteAsync(workingDirectory, command, argumentText, signature, timeout, cancellation)
+            .ConfigureAwait(false);
         if (run.ExitCode != 0)
         {
             throw new InvalidOperationException(
@@ -137,36 +160,48 @@ internal static partial class GitCli
     /// <summary>
     /// Runs git with <paramref name="arguments"/> exactly as written, such as <c>commit -m "Add readme"</c>, and
     /// returns how it ended. A failure does not throw: a script line may fail on purpose, as a conflicting merge
-    /// does, and the result the script leaves is what the test checks.
+    /// does, and the state git leaves is what the test checks.
     /// </summary>
+    /// <param name="workingDirectory">The folder git runs in, such as the working folder of a repository.</param>
+    /// <param name="arguments">The arguments as one line, quoted as on a command line.</param>
+    /// <param name="signature">The author and committer of a commit the command makes, and its date.</param>
+    /// <param name="cancellation">Ends the call: git and everything it started are killed first.</param>
     /// <exception cref="InvalidOperationException">git is missing or too old.</exception>
     /// <exception cref="TimeoutException">
-    /// git did not finish within the default timeout. It and everything it started were killed first.
+    /// git did not finish within 15 seconds. It and everything it started were killed first.
     /// </exception>
-    public static Task<GitRun> RunLineAsync(string workingDirectory, string arguments)
+    /// <exception cref="OperationCanceledException"><paramref name="cancellation"/> ended the call.</exception>
+    public static Task<GitRun> RunLineAsync(
+        string workingDirectory,
+        string arguments,
+        GitSignature signature,
+        CancellationToken cancellation)
     {
         string argumentText = new ArgumentsBuilder().Add(ConfigArguments).Build() + " " + arguments;
-        return ExecuteAsync(workingDirectory, DefaultTimeout, $"{Executable} {arguments}", argumentText);
+        return ExecuteAsync(
+            workingDirectory, $"{Executable} {arguments}", argumentText, signature, DefaultTimeout, cancellation);
     }
 
     private static async Task<GitRun> ExecuteAsync(
         string workingDirectory,
-        TimeSpan timeout,
         string command,
-        string argumentText)
+        string argumentText,
+        GitSignature signature,
+        TimeSpan timeout,
+        CancellationToken cancellation)
     {
-        CancellationToken runCancellation = TestContext.Current.CancellationToken;
-        await InstalledVersion.Value.WaitAsync(runCancellation);
+        await InstalledVersion.Value.WaitAsync(cancellation).ConfigureAwait(false);
 
         StringBuilder standardOutput = new();
         StringBuilder standardError = new();
-        IReadOnlyDictionary<string, string?> environment = CreateEnvironment(InheritedNames(), EmptyConfigHome.Value);
+        IReadOnlyDictionary<string, string?> environment =
+            CreateEnvironment(InheritedNames(), EmptyConfigHome.Value, signature);
 
         using CancellationTokenSource timeoutSource = new(timeout);
         using CancellationTokenSource forceful =
-            CancellationTokenSource.CreateLinkedTokenSource(runCancellation, timeoutSource.Token);
+            CancellationTokenSource.CreateLinkedTokenSource(cancellation, timeoutSource.Token);
 
-        CommandTask<CommandResult> task = Cli.Wrap(Executable)
+        using CommandTask<CommandResult> task = Cli.Wrap(Executable)
             .WithWorkingDirectory(workingDirectory)
             .WithArguments(argumentText)
             .WithEnvironmentVariables(builder => builder.Set(environment))
@@ -178,23 +213,25 @@ internal static partial class GitCli
 
         try
         {
-            CommandResult result = await task;
-            return new GitRun(result.ExitCode, standardOutput.ToString(), standardError.ToString());
+            int exitCode = (await task.ConfigureAwait(false)).ExitCode;
+            return new GitRun(exitCode, standardOutput.ToString(), standardError.ToString());
         }
-        catch (OperationCanceledException) when (
-            !runCancellation.IsCancellationRequested && timeoutSource.IsCancellationRequested)
+        catch (OperationCanceledException exception) when (
+            !cancellation.IsCancellationRequested && timeoutSource.IsCancellationRequested)
         {
-            throw new TimeoutException(string.Create(
-                CultureInfo.InvariantCulture,
-                $"{command} (PID {processId}) did not finish within {timeout.TotalSeconds:0.##} s and was killed."));
+            throw new TimeoutException(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{command} (PID {processId}) did not finish within {timeout.TotalSeconds:0.##} s and was killed."),
+                exception);
         }
     }
 
     /// <summary>
     /// The environment variables to set on every git call: every inherited <c>GIT_</c> variable removed (a null
-    /// value), then the isolation and the fixed identity. Inside a git hook, git can set <c>GIT_DIR</c> and
-    /// <c>GIT_INDEX_FILE</c>, and they would send the command to the repository the hook runs in instead of the
-    /// <see cref="TempRepo"/>. A variable named in both lists keeps the runner's value.
+    /// value), then the isolation and the caller's signature. Inside a git hook, git can set <c>GIT_DIR</c> and
+    /// <c>GIT_INDEX_FILE</c>, and they would send the command to the repository the hook runs in instead of the one the
+    /// caller names. A variable named in both lists keeps the runner's value.
     /// </summary>
     /// <param name="inheritedNames">The names of the variables this process has.</param>
     /// <param name="emptyConfigHome">
@@ -202,9 +239,11 @@ internal static partial class GitCli
     /// attributes files, <c>git/ignore</c> and <c>git/attributes</c> under <c>$XDG_CONFIG_HOME</c> or under
     /// <c>~/.config</c>, and a global ignore rule changes what <c>git status</c> reports.
     /// </param>
-    public static IReadOnlyDictionary<string, string?> CreateEnvironment(
+    /// <param name="signature">The author and committer of every commit the call makes, and its date.</param>
+    internal static IReadOnlyDictionary<string, string?> CreateEnvironment(
         IEnumerable<string> inheritedNames,
-        string emptyConfigHome)
+        string emptyConfigHome,
+        GitSignature signature)
     {
         // Variable names are case-insensitive on Windows, and removing a lower-case git_ variable elsewhere is harmless.
         Dictionary<string, string?> environment = new(StringComparer.OrdinalIgnoreCase);
@@ -214,16 +253,16 @@ internal static partial class GitCli
             environment[name] = null;
         }
 
-        // The CLI's version of LibGit2Isolation: no system config or attributes, and a global config that is the null
-        // device, which is always empty.
+        // Git reads no config but the repository's own: no system config or attributes, and a global config that is the
+        // null device, which is always empty.
         environment["GIT_CONFIG_NOSYSTEM"] = "1";
         environment["GIT_CONFIG_GLOBAL"] = OperatingSystem.IsWindows() ? "NUL" : "/dev/null";
         environment["GIT_ATTR_NOSYSTEM"] = "1";
         environment["XDG_CONFIG_HOME"] = emptyConfigHome;
 
         // Git never waits for a person: no credential prompt, and no editor, which on Windows can open a window on
-        // the user's desktop. A test that needs to reorder or drop commits in an interactive rebase sets its own
-        // GIT_SEQUENCE_EDITOR.
+        // the user's desktop. The runner's values win and no call can add its own, so no test can edit the todo list
+        // of an interactive rebase (docs/tasks.md, T5.1).
         environment["GIT_TERMINAL_PROMPT"] = "0";
         environment["GIT_EDITOR"] = "true";
         environment["GIT_SEQUENCE_EDITOR"] = "true";
@@ -231,13 +270,15 @@ internal static partial class GitCli
         // git status otherwise rewrites the index.
         environment["GIT_OPTIONAL_LOCKS"] = "0";
 
-        // A commit is the same on every machine.
-        environment["GIT_AUTHOR_NAME"] = TempRepo.AuthorName;
-        environment["GIT_AUTHOR_EMAIL"] = TempRepo.AuthorEmail;
-        environment["GIT_AUTHOR_DATE"] = CommitDate;
-        environment["GIT_COMMITTER_NAME"] = TempRepo.AuthorName;
-        environment["GIT_COMMITTER_EMAIL"] = TempRepo.AuthorEmail;
-        environment["GIT_COMMITTER_DATE"] = CommitDate;
+        // A commit is signed as the caller says, never from the machine's config or clock, so it is the same on every
+        // machine. Both dates, because git log sorts by the committer date.
+        string date = signature.When.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
+        environment["GIT_AUTHOR_NAME"] = signature.Name;
+        environment["GIT_AUTHOR_EMAIL"] = signature.Email;
+        environment["GIT_AUTHOR_DATE"] = date;
+        environment["GIT_COMMITTER_NAME"] = signature.Name;
+        environment["GIT_COMMITTER_EMAIL"] = signature.Email;
+        environment["GIT_COMMITTER_DATE"] = date;
 
         return environment;
     }
@@ -249,9 +290,9 @@ internal static partial class GitCli
     /// <exception cref="InvalidOperationException">
     /// The output holds no version, or the version is too old. The message says to install or update git.
     /// </exception>
-    public static Version RequireSupported(string versionOutput)
+    internal static Version RequireSupported(string versionOutput)
     {
-        Match match = VersionInOutput().Match(versionOutput);
+        Match match = VersionInOutput.Match(versionOutput);
         if (!match.Success)
         {
             throw new InvalidOperationException(
@@ -264,7 +305,7 @@ internal static partial class GitCli
         {
             throw new InvalidOperationException(
                 $"git {version} is older than {MinimumVersion}, the first version that reads GIT_CONFIG_GLOBAL; an "
-                + $"older git would read your own Git config in the integration tests. Update git: {InstallUrl}");
+                + $"older git would read your own Git config in the tests. Update git: {InstallUrl}");
         }
 
         return version;
@@ -275,23 +316,24 @@ internal static partial class GitCli
     /// The executable is not on PATH, fails, or is too old. The message says to install or update git.
     /// </exception>
     /// <exception cref="TimeoutException"><c>--version</c> did not finish within the probe's timeout.</exception>
-    public static async Task<Version> ProbeAsync(string executable)
+    internal static async Task<Version> ProbeAsync(string executable)
     {
         StringBuilder output = new();
         using CancellationTokenSource timeout = new(ProbeTimeout);
 
         try
         {
-            CommandResult result = await Cli.Wrap(executable)
+            using CommandTask<CommandResult> task = Cli.Wrap(executable)
                 .WithArguments("--version")
                 .WithStandardOutputPipe(PipeTarget.ToStringBuilder(output))
                 .WithValidation(CommandResultValidation.None)
                 .ExecuteAsync(timeout.Token);
+            int exitCode = (await task.ConfigureAwait(false)).ExitCode;
 
-            if (result.ExitCode != 0)
+            if (exitCode != 0)
             {
                 throw new InvalidOperationException(
-                    $"\"{executable} --version\" exited with code {result.ExitCode}. Install git {MinimumVersion} or "
+                    $"\"{executable} --version\" exited with code {exitCode}. Install git {MinimumVersion} or "
                     + $"later: {InstallUrl}");
             }
         }
@@ -301,18 +343,17 @@ internal static partial class GitCli
                 $"\"{executable}\" was not found on PATH. Install git {MinimumVersion} or later: {InstallUrl}",
                 exception);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException exception)
         {
-            throw new TimeoutException(string.Create(
-                CultureInfo.InvariantCulture,
-                $"\"{executable} --version\" did not finish within {ProbeTimeout.TotalSeconds:0.##} s."));
+            throw new TimeoutException(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"\"{executable} --version\" did not finish within {ProbeTimeout.TotalSeconds:0.##} s."),
+                exception);
         }
 
         return RequireSupported(output.ToString());
     }
-
-    [GeneratedRegex(@"^git version (?<version>\d+\.\d+(\.\d+)?)", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex VersionInOutput();
 
     /// <summary>
     /// True when starting the process failed because no such executable is on PATH. CliWrap wraps the exception
@@ -332,8 +373,22 @@ internal static partial class GitCli
 
     private static string CreateEmptyConfigHome()
     {
-        TemporaryDirectory directory = TemporaryDirectory.Create();
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => directory.Dispose();
-        return directory.FullPath;
+        string path = Directory.CreateTempSubdirectory("git-config-home-").FullName;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => DeleteEmptyFolder(path);
+        return path;
+    }
+
+    // Runs as the process exits, where an exception would end it with a crash instead of the test result. A folder that
+    // cannot be deleted then is empty, so it is left in the temp folder.
+    private static void DeleteEmptyFolder(string path)
+    {
+        try
+        {
+            Directory.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Left behind, empty: see above.
+        }
     }
 }

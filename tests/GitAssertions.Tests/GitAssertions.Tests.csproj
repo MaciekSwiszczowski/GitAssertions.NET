@@ -11,7 +11,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="CliWrap" />
     <PackageReference Include="LibGit2Sharp" />
     <PackageReference Include="Meziantou.Framework.TemporaryDirectory" />
     <PackageReference Include="Shouldly" />
@@ -34,6 +33,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\GitAssertions\GitAssertions.csproj" />
+    <ProjectReference Include="..\..\src\GitAssertions.Testing\GitAssertions.Testing.csproj" />
   </ItemGroup>
 
 </Project>

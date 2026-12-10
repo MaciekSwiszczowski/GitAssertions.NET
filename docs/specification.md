@@ -37,7 +37,7 @@ Test scenarios that depend on a later feature (allow-listed paths, disabled chec
 
 ## Packaging
 
-The library is one NuGet package, `GitAssertions`, made from `src/GitAssertions/GitAssertions.csproj`.
+The library is one NuGet package, `GitAssertions`, made from `src/GitAssertions/GitAssertions.csproj`. The git CLI runner of its tests is a second package, [GitAssertions.Testing](#gitassertionstesting).
 
 - **Target.** `net11.0`, so a project that installs the package targets .NET 11 or later. .NET 11 is supported until November 2028, as long as .NET 10, the LTS release (https://learn.microsoft.com/dotnet/core/releases-and-support). LibGit2Sharp 0.32.0 ships `net8.0` assemblies, so it sets no limit.
 - **Metadata.** In the `.csproj`: the ID `GitAssertions`, a description, the tags, the MIT license expression (as in `LICENSE`), the repository URL, and `README.md` as the package readme. The package holds no other file of the repository, so the README links to the spec, the task list, and the license by absolute GitHub URL, never by relative path. The version is not in any file: it is given when packing (`-p:Version=0.3.0`), so no file holds a release number.
@@ -66,6 +66,15 @@ The library is one NuGet package, `GitAssertions`, made from `src/GitAssertions/
   ```
 
   The folder is not `packages/`: the .NET `.gitignore` template ignores `**/[Pp]ackages/*` and `*.nupkg`, so a package there would need `git add -f`, and NoTrackedIgnoredFiles would then fail in that project. The project's `.gitignore` gets `!nuget-local/*.nupkg` after the `*.nupkg` rule instead, and `git check-ignore nuget-local/<package>.nupkg` prints nothing and exits 1. (With `-v` it prints the `!` rule that matches, so leave `-v` off.)
+
+### GitAssertions.Testing
+
+A second package, `GitAssertions.Testing`, made from `src/GitAssertions.Testing/GitAssertions.Testing.csproj`, holds the git CLI runner the integration tests build repositories with (`GitCli`, see [Test tooling](#test-tooling)), so that another project whose tests build repositories with git uses the same runner instead of writing its own. Its isolation and process handling are then written, tested and fixed in one place.
+
+- **Public API.** `GitCli.RunAsync` runs git with a list of arguments and returns what git wrote to standard output, and throws when git fails; `GitCli.RunLineAsync` runs one argument line as written and returns a `GitRun` (the exit code and both outputs) without throwing on a failing command. Each call takes a `GitSignature` (a name, an email and a date), which git uses as the author and the committer of any commit the call makes, and the caller's cancellation token. `RunAsync` takes a timeout too, 15 seconds by default.
+- **Dependencies.** CliWrap only. Neither LibGit2Sharp, so a history built with git stays independent of the libgit2 that reads it, nor a test framework: the caller passes its own cancellation token.
+- **Target, metadata, documentation, symbols, and CI** as for `GitAssertions`, with a README of its own, `src/GitAssertions.Testing/README.md`. The `pack` job packs both packages.
+- **Release.** Its version is its own, starting at 0.1.0, packed from a release commit with `dotnet pack src/GitAssertions.Testing -c Release -p:Version=0.1.0 -o <folder>`, once per version, as above. A consumer commits its `.nupkg` in `nuget-local/` beside `GitAssertions`'s, and names it in the same `packageSource` of its `nuget.config` with a second line, `<package pattern="GitAssertions.Testing" />`: a pattern without a `*` matches one ID only.
 
 ## Public API
 
@@ -131,7 +140,7 @@ Cross-cutting tests: `RunAll` reports every failing check at once (two broken ru
 - Both test projects run every test in parallel, the tests of one class included (xUnit's parallel mode `all`), so the suite itself exercises a `GitAssert` shared between parallel tests. A test that changes process-wide state, such as the current directory, runs alone.
 - `ThisRepositoryTests` runs every check, and `RunAll`, on this repository itself. It lives in a test project of its own, `GitAssertions.Architecture.Tests`, which holds rules about this repository and does not cut libgit2 off from git config: libgit2 settings are process-wide, and a real repository has to be read as `git status` reads it, as a user's own test project reads theirs.
 - Integration tests (Phase 5 in tasks.md) create the tricky scenarios with the real git CLI, as scripts, so libgit2 is checked against real Git: line endings (`core.autocrlf` and `.gitattributes`), `git add -f`, files committed before an ignore rule, negated ignore rules, and operations left in progress. They also set up the states libgit2 cannot create at all, such as bisect, a cherry-pick or revert of several commits, and a rebase stopped by a failing `--exec`; those scenarios are tested with real Git only, never by writing Git's state files by hand. A stale index.lock will be tested the same way, with the NoStaleIndexLock check *(later)*.
-- The CLI tests run git through CliWrap, with a timeout that kills git's whole process tree, so no process is left running. Git is cut off from the machine's and the user's config, as libgit2 is in the unit tests. The tests are tagged as integration tests and run on CI with the others, on every platform CI runs. A missing git, or one older than 2.32, fails them instead of skipping them, so they cannot drop out unnoticed.
+- The CLI tests run git through `GitCli`, the runner the `GitAssertions.Testing` package ships (see [Packaging](#gitassertionstesting)), on CliWrap, with a timeout that kills git's whole process tree, so no process is left running. Git is cut off from the machine's and the user's config, as libgit2 is in the unit tests. The tests are tagged as integration tests and run on CI with the others, on every platform CI runs. A missing git, or one older than 2.32, fails them instead of skipping them, so they cannot drop out unnoticed.
 - A script scenario's verified file holds git's own answer about the repository (`git status --porcelain --untracked-files=all` and `git ls-files -i -c --exclude-standard`) above the `RunAll` result, so a disagreement between the library and git shows in one file, and a git version that answers differently fails the test.
 
 ### Platforms
