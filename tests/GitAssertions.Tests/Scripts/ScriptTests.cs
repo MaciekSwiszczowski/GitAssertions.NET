@@ -61,7 +61,8 @@ public sealed class ScriptTests
         {
             gitAnswers.Add(new GitAnswer(
                 $"git {string.Join(' ', question)}",
-                await GitCli.RunAsync(directory.FullPath, question)));
+                await GitCli.RunAsync(
+                    directory.FullPath, question, TempRepo.GitCliSignature, TestContext.Current.CancellationToken)));
         }
 
         // Assert

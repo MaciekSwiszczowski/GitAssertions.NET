@@ -14,11 +14,22 @@ internal sealed class TempRepo : IDisposable
 
     public const string InitialFile = "readme.txt";
 
-    /// <summary>The author and committer of every commit a scenario makes, by libgit2 here and by the git CLI in GitCli.</summary>
+    /// <summary>
+    /// The author and committer of every commit a scenario makes, by libgit2 here and by the git CLI through
+    /// <see cref="GitCliSignature"/>.
+    /// </summary>
     public const string AuthorName = "GitAssertions Tests";
 
     /// <summary>The address of <see cref="AuthorName"/>. The <c>.invalid</c> top-level domain can never be real.</summary>
     public const string AuthorEmail = "tests@gitassertions.invalid";
+
+    /// <summary>
+    /// The signature of every commit the git CLI makes in the tests: <see cref="AuthorName"/>, dated noon on the day this
+    /// class stamps its own commits from, a minute apart from midnight on, so a commit git makes comes after the
+    /// commits of any scenario built with fewer than 720 libgit2 commits, and is the same on every machine.
+    /// </summary>
+    public static readonly GitSignature GitCliSignature =
+        new(AuthorName, AuthorEmail, new DateTimeOffset(2020, 1, 1, 12, 0, 0, TimeSpan.Zero));
 
     private static readonly DateTimeOffset FixtureEpoch = new(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
@@ -203,12 +214,12 @@ internal sealed class TempRepo : IDisposable
 
     /// <summary>
     /// Runs the git CLI in this repository, for the scenarios libgit2 cannot set up, and returns what git wrote to
-    /// standard output. Git runs cut off from the machine's and the user's config (<see cref="GitCli"/>). A command that
-    /// exits with a failure throws.
+    /// standard output. Git runs cut off from the machine's and the user's config (<see cref="GitCli"/>), and ends with
+    /// the test. A command that exits with a failure throws.
     /// </summary>
     public Task<string> GitAsync(params string[] arguments)
     {
-        return GitCli.RunAsync(Root, arguments);
+        return GitCli.RunAsync(Root, arguments, GitCliSignature, TestContext.Current.CancellationToken);
     }
 
     /// <summary>Deletes a file from the working tree only; the index is left alone.</summary>

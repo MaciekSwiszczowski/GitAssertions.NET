@@ -125,7 +125,8 @@ internal static class GitScript
             throw ExpectedForm(where, "git <arguments>", line);
         }
 
-        GitRun run = await GitCli.RunLineAsync(workingDirectory, arguments);
+        GitRun run = await GitCli.RunLineAsync(
+            workingDirectory, arguments, TempRepo.GitCliSignature, TestContext.Current.CancellationToken);
         TestContext.Current.TestOutputHelper?.WriteLine(
             $"{where}: {line}{Environment.NewLine}exit code {run.ExitCode}{Environment.NewLine}"
             + $"{run.StandardOutput}{run.StandardError}");

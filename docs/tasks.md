@@ -457,6 +457,15 @@ The most urgent tasks after 0.3, then 1.0, the first release on nuget.org. Agent
   - Every test passes in both sets. ReFS differs from NTFS, for example it makes no 8.3 short names, so a test that fails only on the Dev Drive is a finding: report it, and do not fix it in this task.
   - Out of scope: moving the repository, the NuGet cache, or the user's `%TEMP%` onto the drive. One change at a time, so the numbers show what this one did.
   - An infrastructure task. Proof: `fsutil devdrv query` shows a trusted Dev Drive; with the variable set, a full test run creates its repositories in the folder, none in `%TEMP%`; and both sets of numbers are written into this task. Then Maciek sets `GITASSERTIONS_TEST_TEMP` for his user.
+- [x] **T9.19 The git CLI runner becomes a package, `GitAssertions.Testing`.** Decided on 2026-12-10, when another project's test fixture was compared with `GitCli`: it had written its own isolation and lacked two of the lessons here, the editor and prompt that never wait for a person, and the minimum git version. One runner, used by every repository of the owner whose tests build histories with git, keeps those lessons in one place (spec, Packaging > GitAssertions.Testing).
+  - `GitCli` and `GitRun` move from `tests/GitAssertions.Tests/Infrastructure` to `src/GitAssertions.Testing`, public, in the namespace `GitAssertions.Testing`. The environment, the version check and the probe stay internal, and the tests reach them through `InternalsVisibleTo`.
+  - What tied the runner to this repository's tests becomes a parameter: a `GitSignature` (name, email, date) in place of `TempRepo`'s author and the fixed noon date, which `TempRepo.GitCliSignature` now holds; and the caller's cancellation token in place of `TestContext.Current.CancellationToken`. The arguments come before the token, as a list.
+  - The empty `XDG_CONFIG_HOME` folder is made with `Directory.CreateTempSubdirectory` and deleted when the process exits, so the package depends on CliWrap alone, not on Meziantou's `TemporaryDirectory`.
+  - The package's README says what a call guarantees; the `pack` job packs both packages.
+  - Tests: every test passes as before; the environment test signs with another name and a date at `+02:00`, so it shows the values come from the signature; a new test cancels the caller's token while git hangs and gets `OperationCanceledException`, not `TimeoutException`.
+- [x] **T9.20 Release GitAssertions.Testing 0.1.0 to the local folder feed (after T9.19).** As T8.17, for the second package: the release commit is tagged, and packed with `dotnet pack src/GitAssertions.Testing -c Release -p:Version=0.1.0 -o <folder>`, into the folder that holds `GitAssertions.0.3.0.nupkg`.
+  - Released: tag `testing-v0.1.0`, its own scheme beside the library's `v0.3.0`, on the T9.19 commit, which the package names as its source.
+  - An infrastructure task. Proof: a project that builds its test histories with git restores 0.1.0 from its `nuget-local/`, runs every git command through `GitCli`, and its tests pass.
 
 ## Phase 10: Nice-to-have (after Phase 9, when needed)
 

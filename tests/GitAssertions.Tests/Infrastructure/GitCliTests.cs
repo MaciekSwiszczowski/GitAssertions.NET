@@ -1,5 +1,8 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
+
+using Meziantou.Framework;
 
 // An alias, not "using LibGit2Sharp;": that namespace has its own Version, which hides System.Version here.
 using FileStatus = LibGit2Sharp.FileStatus;
@@ -170,13 +173,38 @@ public sealed partial class GitCliTests
 
         // Act
         TimeoutException exception = await Should.ThrowAsync<TimeoutException>(
-            GitCli.RunAsync(repo.Root, TimeSpan.FromSeconds(1), "-c", "alias.hang=!sleep 600", "hang"));
+            GitCli.RunAsync(
+                repo.Root,
+                ["-c", "alias.hang=!sleep 600", "hang"],
+                TempRepo.GitCliSignature,
+                TimeSpan.FromSeconds(1),
+                TestContext.Current.CancellationToken));
 
         // Assert
         exception.Message.ShouldContain("git -c alias.hang=!sleep 600 hang");
         Match processId = ProcessIdInMessage.Match(exception.Message);
         processId.Success.ShouldBeTrue(exception.Message);
         Should.Throw<ArgumentException>(() => Process.GetProcessById(int.Parse(processId.Groups["pid"].Value)));
+    }
+
+    // Trigger: A test author's token is cancelled, here a second after the call starts, while git runs a command that
+    //          never ends, an alias that sleeps for ten minutes.
+    // Behavior: The runner kills git and everything it started, and the call ends as cancelled, not as timed out, so the
+    //           test reports its own end instead of a git that hung.
+    // Assertion: An OperationCanceledException.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [Trait("Category", TestCategories.Integration)]
+    public async Task RunAsync_CallerCancels_KillsGitAndThrowsOperationCanceledException()
+    {
+        // Arrange
+        using TempRepo repo = TempRepo.Create();
+        using CancellationTokenSource cancellation =
+            CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cancellation.CancelAfter(TimeSpan.FromSeconds(1));
+
+        // Act and assert
+        await Should.ThrowAsync<OperationCanceledException>(
+            GitCli.RunAsync(repo.Root, ["-c", "alias.hang=!sleep 600", "hang"], TempRepo.GitCliSignature, cancellation.Token));
     }
 
     // Trigger: A test author runs a git command that writes 300,000 bytes to standard error, as git does with a
@@ -209,7 +237,8 @@ public sealed partial class GitCliTests
         // Act
         IReadOnlyDictionary<string, string?> environment = GitCli.CreateEnvironment(
             ["GIT_DIR", "GIT_INDEX_FILE", "git_work_tree", "GITHUB_ACTIONS", "PATH"],
-            "empty-config-home");
+            "empty-config-home",
+            TempRepo.GitCliSignature);
 
         // Assert
         environment.Where(static pair => pair.Value is null).Select(static pair => pair.Key)
@@ -218,18 +247,23 @@ public sealed partial class GitCliTests
         environment.Keys.ShouldNotContain("PATH");
     }
 
-    // Trigger: A test author runs git while GIT_EDITOR and GIT_AUTHOR_NAME are inherited from the shell.
+    // Trigger: A test author runs git while GIT_EDITOR and GIT_AUTHOR_NAME are inherited from the shell, and signs the
+    //          commits with a name, an email, and a date in a time zone other than UTC.
     // Behavior: The runner's own values win over inherited ones, and set everything the isolation needs: no system
-    //           config or attributes, an empty XDG folder, no prompt, no editor, no optional locks, and a fixed author
-    //           and committer with a fixed date.
+    //           config or attributes, an empty XDG folder, no prompt, no editor, no optional locks, and the signature's
+    //           author and committer with its date and offset.
     // Assertion: The values the runner sets, other than the null device it names as the global config, are exactly
     //            these thirteen.
     [Fact]
     public void CreateEnvironment_InheritedVariableTheRunnerSets_KeepsTheRunnersValue()
     {
+        // Arrange
+        GitSignature signature =
+            new("Fixture", "fixture@example.com", new DateTimeOffset(2021, 6, 30, 12, 0, 0, TimeSpan.FromHours(2)));
+
         // Act
         IReadOnlyDictionary<string, string?> environment =
-            GitCli.CreateEnvironment(["GIT_EDITOR", "GIT_AUTHOR_NAME"], "empty-config-home");
+            GitCli.CreateEnvironment(["GIT_EDITOR", "GIT_AUTHOR_NAME"], "empty-config-home", signature);
 
         // Assert
         environment.Where(static pair => pair.Value is not null && pair.Key != "GIT_CONFIG_GLOBAL")
@@ -238,12 +272,12 @@ public sealed partial class GitCliTests
             .ShouldBe(
             [
                 "GIT_ATTR_NOSYSTEM=1",
-                "GIT_AUTHOR_DATE=2020-01-01T12:00:00+00:00",
-                "GIT_AUTHOR_EMAIL=tests@gitassertions.invalid",
-                "GIT_AUTHOR_NAME=GitAssertions Tests",
-                "GIT_COMMITTER_DATE=2020-01-01T12:00:00+00:00",
-                "GIT_COMMITTER_EMAIL=tests@gitassertions.invalid",
-                "GIT_COMMITTER_NAME=GitAssertions Tests",
+                "GIT_AUTHOR_DATE=2021-06-30T12:00:00+02:00",
+                "GIT_AUTHOR_EMAIL=fixture@example.com",
+                "GIT_AUTHOR_NAME=Fixture",
+                "GIT_COMMITTER_DATE=2021-06-30T12:00:00+02:00",
+                "GIT_COMMITTER_EMAIL=fixture@example.com",
+                "GIT_COMMITTER_NAME=Fixture",
                 "GIT_CONFIG_NOSYSTEM=1",
                 "GIT_EDITOR=true",
                 "GIT_OPTIONAL_LOCKS=0",
@@ -262,7 +296,8 @@ public sealed partial class GitCliTests
     public void CreateEnvironment_Always_PointsTheGlobalConfigAtTheNullDevice()
     {
         // Act
-        IReadOnlyDictionary<string, string?> environment = GitCli.CreateEnvironment([], "empty-config-home");
+        IReadOnlyDictionary<string, string?> environment =
+            GitCli.CreateEnvironment([], "empty-config-home", TempRepo.GitCliSignature);
 
         // Assert
         environment["GIT_CONFIG_GLOBAL"].ShouldBeOneOf("NUL", "/dev/null");
@@ -301,17 +336,17 @@ public sealed partial class GitCliTests
     }
 
     // Trigger: A test author runs the integration tests, and what answers to "git --version" is not a git.
-    // Behavior: The test fails, and the message quotes what was printed and says to install git.
-    // Assertion: An InvalidOperationException whose message holds "Could not read the git version from", the quoted
-    //            output, and "Install git".
+    // Behavior: The test fails, and the message quotes what was printed, and says which git to install and where.
+    // Assertion: The InvalidOperationException's whole message, the quoted output, the minimum version and the URL.
     [Fact]
     public void RequireSupported_OutputWithoutAVersion_ThrowsSayingToInstallGit()
     {
         // Assert
         InvalidOperationException exception =
             Should.Throw<InvalidOperationException>(static () => GitCli.RequireSupported("hello world"));
-        exception.Message.ShouldContain("Could not read the git version from \"hello world\"");
-        exception.Message.ShouldContain("Install git");
+        exception.Message.ShouldBe(
+            "Could not read the git version from \"hello world\". Install git 2.32 or later: "
+            + "https://git-scm.com/downloads");
     }
 
     // Trigger: A test author runs the integration tests on a machine, or a CI image, with no git on PATH.
@@ -328,6 +363,23 @@ public sealed partial class GitCliTests
         // Assert
         exception.Message.ShouldContain("\"git-that-is-not-installed\" was not found on PATH");
         exception.Message.ShouldContain("Install git 2.32");
+    }
+
+    // Trigger: What answers to "git" is a file that exists but cannot be run, here a text file, as a wrong entry on
+    //          PATH or a broken install can leave.
+    // Behavior: The runner does not report it as a missing git, whose message would send the test author to install a
+    //           git that is there: the failure to start goes on as it is, with the system's own reason.
+    // Assertion: A Win32Exception, not the InvalidOperationException a missing git gives.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task ProbeAsync_FileThatCannotRun_ThrowsTheStartFailure()
+    {
+        // Arrange
+        using TemporaryDirectory folder = TemporaryDirectory.Create();
+        string executable = folder.GetFullPath("not-a-program.txt");
+        await File.WriteAllTextAsync(executable, $"text{Lf}", TestContext.Current.CancellationToken);
+
+        // Act and assert
+        await Should.ThrowAsync<Win32Exception>(GitCli.ProbeAsync(executable));
     }
 
     /// <summary>

@@ -8,6 +8,7 @@
   </Configurations>
   <Folder Name="/src/">
     <Project Path="src/GitAssertions/GitAssertions.csproj" />
+    <Project Path="src/GitAssertions.Testing/GitAssertions.Testing.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/GitAssertions.Tests/GitAssertions.Tests.csproj" />
