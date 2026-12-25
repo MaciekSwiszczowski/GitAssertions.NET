@@ -11,10 +11,10 @@
     <PackageVersion Include="LibGit2Sharp" Version="0.32.0" />
   </ItemGroup>
   <ItemGroup Label="Test">
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- Kept beside Microsoft.Testing.Platform for IDE test discovery. -->
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <!-- The assertion library for value tests: a failure prints the expected and the actual value. -->
     <PackageVersion Include="Shouldly" Version="4.3.0" />
     <!--
@@ -25,16 +25,16 @@
       exact, so no automatic update moves it, and .github/dependabot.yml ignores the package, so no PR proposes the
       next one. https://github.com/VerifyTests/Verify/blob/main/docs/maintenance-fee.md
     -->
-    <PackageVersion Include="Verify.XunitV3" Version="[32.0.0]" />
+    <PackageVersion Include="Verify.XunitV3" Version="32.0.1" />
     <!-- A disposable temp folder whose delete handles read-only files and links; used by the TempRepo test fixture. -->
-    <PackageVersion Include="Meziantou.Framework.TemporaryDirectory" Version="3.0.19" />
+    <PackageVersion Include="Meziantou.Framework.TemporaryDirectory" Version="3.0.22" />
     <!--
       Runs the git CLI in GitAssertions.Testing (T5.1, T9.19): tree kill on cancel, and both output pipes read
       together. That package's only dependency, so NuGet reads this version as its minimum.
     -->
-    <PackageVersion Include="CliWrap" Version="3.10.5" />
+    <PackageVersion Include="CliWrap" Version="3.12.0" />
     <!-- Reads the workflows in WorkflowPinTests (T7.11), so only real `uses:` keys are checked, whatever the quoting. -->
-    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <!--
     Referenced only under the Debug_Analyzers and Release_Analyzers configurations - see Directory.Build.props.
