@@ -42,7 +42,7 @@ CI builds and tests in `Release_Analyzers` instead: the same analyzer set, on op
 and test with `-c Release_Analyzers` before anything else.
 
 ```
-wsl -- bash -lc 'cd /mnt/c/_github/GitAssertions && mkdir -p TestResults/wsl && set -o pipefail && DiffEngine_Disabled=true dotnet test -c Debug --artifacts-path /tmp/GitAssertions-artifacts -- --timeout 5m 2>&1 | tee TestResults/wsl/wsl-$(date +%Y%m%d-%H%M%S).log'
+wsl -- bash -lc 'cd /mnt/d/_github/GitAssertions && mkdir -p TestResults/wsl && set -o pipefail && DiffEngine_Disabled=true dotnet test -c Debug --artifacts-path /tmp/GitAssertions-artifacts -- --timeout 5m 2>&1 | tee TestResults/wsl/wsl-$(date +%Y%m%d-%H%M%S).log'
 ```
 
 **Why (WSL):** on 2026-11-21 the tests failed on Ubuntu, and only the user's own run in WSL showed it.
@@ -72,7 +72,7 @@ The Codex command is experimental, and the user may drop or change it. Run it ex
 the background. If `codex` is not found, say so and stop; do not look for it elsewhere and run it by path.
 
 ```
-codex exec -C C:\_github\GitAssertions -s read-only '$code-review $review-agent Review the current changeset, including staged, unstaged, and untracked files. Do not modify files.'
+codex exec -C D:\_github\GitAssertions -s read-only '$code-review $review-agent Review the current changeset, including staged, unstaged, and untracked files. Do not modify files.'
 ```
 
 **A reviewer does not run this pipeline.** It belongs to the agent that did the work. An agent asked to review a
