@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The yardstick for performance work (docs/tasks.md, T11.1): how long each check takes and what it allocates. Built
-    with the solution, so a change of the library's API cannot break it unnoticed; run by hand (README, Build), never by
-    CI, whose shared machines give no steady times; and never packed.
+    The yardstick for performance work (docs/tasks.md, T11.1 and T11.10): how long each check, and a call of GitCli,
+    takes and what it allocates. Built with the solution, so a change of the library's API cannot break it unnoticed; run
+    by hand (README, Build), never by CI, whose shared machines give no steady times; and never packed.
 
     It sees the library as a user does, through its public API. Its processes are cut off from the user's git config with
     environment variables (BenchmarkConfig), and not through libgit2 as in GitAssertions.Tests, which would load libgit2

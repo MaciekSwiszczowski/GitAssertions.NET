@@ -557,19 +557,47 @@ Goal: `Open` and `RunAll` on this repository from 81 to 32 ms, and on 100,000 fi
   - Every other verified file stays as it is, and the random test of T9.22 passes. T9.14's test must show that no index file is created. Proof: the benchmark before and after.
 - [ ] **T11.5 `RunAll` on one handle and one walk (after T11.4).** The two checks of T11.4 share their walk, and all five checks share one handle. It revises T4.1, which kept them apart because sharing saved only four opens; now it saves a whole walk too. The single checks stay as they are, and so does the rule that `GitAssert` holds no handle between calls. Change the spec first (RunAll).
   - The price T4.1 names stays: a second way to run a check. So a test holds both ways to the same answers, over the repositories the check tests build. Proof: the benchmark before and after.
-- [ ] **T11.6 `GitCli` starts the real `git.exe` (Windows).** The `git` on `PATH` is a small launcher, `Git\cmd\git.exe`, which starts the real one and waits for it. `GitCli` asks `git --exec-path` once, beside its version check, finds the real `git.exe` from there, and starts that from then on. One `git status` call took 65 ms instead of 81, and the suite of 273 tests 14.5 s instead of 15.9.
+- [x] **T11.6 `GitCli` starts the real `git.exe` (Windows).** The `git` on `PATH` is a small launcher, `Git\cmd\git.exe`, which starts the real one and waits for it. `GitCli` asks `git --exec-path` once, beside its version check, finds the real `git.exe` from there, and starts that from then on. One `git status` call took 65 ms instead of 81, and the suite of 273 tests 14.5 s instead of 15.9.
   - Linux and macOS stay as they are, and so does Windows when no `git.exe` is found there. CliWrap stays in this task; T11.7 tries to replace it.
-  - Tests: the whole suite passes; a value test on Windows shows that the program started is not the launcher; another that the fallback works. Then a release of GitAssertions.Testing, as in T9.20.
+  - Tests: the whole suite passes; a value test on Windows shows that the program started is not the launcher; another that the fallback works. The release waits for T11.9.
+  - Result, measured on 2026-12-26 on the machine of T11.1: one `git status` call takes 58 ms instead of 81 (30 calls each, in turn), and `GitAssertions.Tests` 15.8 s instead of 18.5 (three runs each, in turn, 279 tests before and 284 after). Measure from PowerShell: Git Bash puts the folder of the real git first on `PATH`, so there is no launcher to save.
+  - The launcher also puts git's own folders on `PATH`, and the real git does that itself, in 2.32 already, but only when `MSYSTEM` is not set. With `MSYSTEM` inherited, git found neither `sh` nor the `true` that stands in for an editor, so `GitCli` removes it. It also asks for the exec path without an inherited `GIT_EXEC_PATH`, which git sets for a hook and which can name another git.
+  - The performance tests of T11.2, repeated on 2026-12-26 on the same machine, a Release build, in ms. All four pass, and the run takes 2 min 48 s. This task changes only how the tests start git, not the library, so the times are those of T11.2 give or take the noise, and generating the repositories takes few git calls, so the run is no shorter.
+
+    | | 100,000 tracked | 10,000 copied, stale index | 50,000 in `node_modules` | 10,000 untracked and 10,000 modified |
+    |---|---|---|---|---|
+    | `NoUntrackedFiles` | 386 | 10,133 | 5 | 357 |
+    | `NoUnstagedChanges` | 358 | 9,831 | 4 | 237 |
+    | `NoConflicts` | 203 | 37 | 1 | 41 |
+    | `NoOperationInProgress` | 1 | 1 | 1 | 2 |
+    | `NoTrackedIgnoredFiles` | 4,542 | 430 | 10 | 477 |
+    | `RunAll` | 5,242 | 19,839 | 19 | 1,023 |
+
+  - A run just before it, started while the CPU was busy, gave 6,013 for `NoTrackedIgnoredFiles` and 7,098 for `RunAll` on 100,000 files. So one run can be a third too slow: repeat it before reading a change into it.
 - [ ] **T11.7 Try `Process.RunAndCaptureTextAsync` in place of CliWrap (after T11.6).** .NET 11 can run a process and capture its output by itself (https://learn.microsoft.com/dotnet/api/system.diagnostics.process.runandcapturetextasync?view=net-11.0). CliWrap is the only dependency of GitAssertions.Testing, so the package would have none. In the review of 2026-12-25 one `git status` call took 49 ms this way, against 65 with CliWrap and the real `git.exe`; the gain comes from sharing the test's console instead of creating a hidden one for every call. The suite was not measured.
   - An experiment first, with the public API of `GitCli` unchanged. Every existing test passes, on Windows and on WSL, those for the timeout, the caller's token, the environment and the encoding of the output included.
   - Two known risks to settle. A test host without a console, such as an IDE, may flash a window at each call: run the suite from Rider and look. Cancelling ends git but not the programs git started, which CliWrap ends too: a test cancels a git command that has started a program of its own, and that program must be gone.
-  - Then keep it or drop it. Keep it if both risks are settled without much code and the suite is not slower: CliWrap goes from `Directory.Packages.props`, the spec and the package's README, and a release of GitAssertions.Testing follows. Otherwise CliWrap stays.
-  - Proof: the suite's time before and after, on one commit with nothing else running, and the decision with its reason, written into this task.
+  - Then keep it or drop it. Keep it if both risks are settled without much code and the suite is not slower: CliWrap goes from `Directory.Packages.props`, the spec and the package's README. Otherwise CliWrap stays. The release waits for T11.9.
+  - Proof: the suite's time and `GitCliBenchmarks` (T11.10) before and after, on one commit with nothing else running, and the decision with its reason, written into this task.
 - [ ] **T11.8 A copied repository of 100,000 tracked files, run by hand, with no time limit.** Its index is stale, so libgit2 reads every file again in each check that looks at the working tree. One such check took 98 s on 2026-12-26, too long for the limit of T11.2. So extreme a case can show problems that a smaller one hides.
   - An explicit test in `PerformanceTests` runs the five checks and then `RunAll`, and writes each time to the test output. It asserts no time. It asserts that `RunAll` is healthy, because a copy has no changes, so a file wrongly reported as modified fails it. Its timeout of 30 minutes only ends a hang.
   - It has a category of its own, `PerformanceExtreme`, a new constant in `TestCategories`, so the run of T11.2 stays under 3 minutes. The repository is built only when this test runs. The README (Build) says how to run it.
   - The checks should take about 7 minutes, going by the 10,000 files of T11.2. Run it first before T11.4 and T11.5, so that they show their numbers before and after.
   - Proof: the times of the first run, with the machine and the date, written into this task.
+- [ ] **T11.9 Release GitAssertions.Testing to the local folder feed (after the other tasks of this phase).** One release for all the changes of this phase instead of one for each task (decided on 2026-12-26). As T9.20: the release commit is tagged `testing-v<version>`, and packed with `dotnet pack src/GitAssertions.Testing -c Release -p:Version=<version> -o <folder>`.
+  - An infrastructure task. Proof: a project that builds its test histories with git restores the new version from its `nuget-local/`, and its tests pass.
+- [x] **T11.10 Benchmarks of `GitCli`, with the real git.** T11.1 measures the library only, so nothing would show that a call of `GitCli` got slower. `GitCliBenchmarks` in `GitAssertions.Benchmarks` measures `git status` on 200 files: one call, and eight at once, as tests that run in parallel make them; warmed up, and as the first call of a process, in which `GitCli` also finds git and checks its version.
+  - An infrastructure task. Proof: the results of the first run, and that they show a known regression.
+  - The first run, on 2026-12-26 on the machine of T11.1, with git 2.56.0.windows.4, in ms, the median; it takes 2 minutes. The report is in `benchmarks/GitAssertions.Benchmarks/Results/2026-12-26-T11.10`. "Launcher" is the same run with `GitCli` as it was before T11.6, the regression it has to show.
+
+    | | Launcher | Now | Allocated, now |
+    |---|---|---|---|
+    | One call, warm | 87 | 64 | 177 KB |
+    | Eight at once, warm | 301 | 213 | 1.4 MB |
+    | One call, first of a process | 202 | 260 | 186 KB |
+    | Eight at once, first of a process | 362 | 381 | 1.4 MB |
+
+  - The first call got slower with T11.6, by about 60 ms, because it asks git one more question. Each later call saves 23 ms, so a process gains from its fourth call on.
 
 
 ## Phase 10: Nice-to-have (after Phases 9 and 11, when needed)

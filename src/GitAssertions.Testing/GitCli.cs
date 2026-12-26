@@ -85,9 +85,9 @@ public static partial class GitCli
     ];
 
     /// <summary>
-    /// Whether git is installed and new enough, found out on first use and kept for the process. The probe takes no
-    /// cancellation token: a run that is being cancelled must not record "no git" for every call after it. Each caller
-    /// still stops waiting for it when its own token fires. The probe's own timeout bounds it.
+    /// The git every call starts, installed and new enough, found on first use and kept for the process. The search takes
+    /// no cancellation token: a run that is being cancelled must not record "no git" for every call after it. Each caller
+    /// still stops waiting for it when its own token fires. The probe's own timeout bounds each question it asks.
     /// </summary>
     [SuppressMessage(
         "Usage",
@@ -95,7 +95,7 @@ public static partial class GitCli
         Justification = "Lazy<Task<T>> deadlocks when its factory needs a thread a caller is blocking, such as a UI "
                         + "thread. The factory is an async method that returns a running task at its first await, "
                         + "it awaits with ConfigureAwait(false), and every caller awaits the task instead of blocking.")]
-    private static readonly Lazy<Task<Version>> InstalledVersion = new(static () => ProbeAsync(Executable));
+    private static readonly Lazy<Task<string>> Program = new(static () => FindProgramAsync(Executable));
 
     /// <summary>
     /// An empty folder for <c>XDG_CONFIG_HOME</c>, made on first use and deleted when the process exits. Empty and never
@@ -190,7 +190,7 @@ public static partial class GitCli
         TimeSpan timeout,
         CancellationToken cancellation)
     {
-        await InstalledVersion.Value.WaitAsync(cancellation).ConfigureAwait(false);
+        var program = await Program.Value.WaitAsync(cancellation).ConfigureAwait(false);
 
         var standardOutput = new StringBuilder();
         var standardError = new StringBuilder();
@@ -199,7 +199,7 @@ public static partial class GitCli
         using var timeoutSource = new CancellationTokenSource(timeout);
         using var forceful = CancellationTokenSource.CreateLinkedTokenSource(cancellation, timeoutSource.Token);
 
-        using var task = Cli.Wrap(Executable)
+        using var task = Cli.Wrap(program)
             .WithWorkingDirectory(workingDirectory)
             .WithArguments(argumentText)
             .WithEnvironmentVariables(builder => builder.Set(environment))
@@ -229,7 +229,8 @@ public static partial class GitCli
     /// The environment variables to set on every git call: every inherited <c>GIT_</c> variable removed (a null
     /// value), then the isolation and the caller's signature. Inside a git hook, git can set <c>GIT_DIR</c> and
     /// <c>GIT_INDEX_FILE</c>, and they would send the command to the repository the hook runs in instead of the one the
-    /// caller names. A variable named in both lists keeps the runner's value.
+    /// caller names. A variable named in both lists keeps the runner's value. <c>MSYSTEM</c> is removed too: the real git
+    /// puts its own folders on PATH only when it is not set (<see cref="FindProgramAsync"/>).
     /// </summary>
     /// <param name="inheritedNames">The names of the variables this process has.</param>
     /// <param name="emptyConfigHome">
@@ -246,7 +247,8 @@ public static partial class GitCli
         // Variable names are case-insensitive on Windows, and removing a lower-case git_ variable elsewhere is harmless.
         var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in inheritedNames.Where(
-                     static name => name.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)))
+                     static name => name.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)
+                                    || name.Equals("MSYSTEM", StringComparison.OrdinalIgnoreCase)))
         {
             environment[name] = null;
         }
@@ -309,6 +311,34 @@ public static partial class GitCli
         return version;
     }
 
+    /// <summary>
+    /// Checks the git that <paramref name="executable"/> starts, and returns the program to start from then on. On
+    /// Windows that is the real <c>git.exe</c>: the one on PATH is usually Git for Windows' launcher, which starts the
+    /// real one and waits for it, so every call would pay for two processes. The real one needs nothing from the
+    /// launcher: it puts git's own folders, with the <c>sh</c> that runs hooks and aliases, on PATH itself, already in
+    /// <see cref="MinimumVersion"/>, as long as <c>MSYSTEM</c> is not set.
+    /// https://github.com/git-for-windows/git/blob/v2.32.0.windows.1/compat/mingw.c#L3364-L3386
+    /// </summary>
+    /// <returns>
+    /// The full path of the real <c>git.exe</c>, or <paramref name="executable"/> itself when there is none in git's
+    /// exec path, and on Linux and macOS, which have no launcher.
+    /// </returns>
+    /// <inheritdoc cref="ProbeAsync" path="/exception"/>
+    internal static async Task<string> FindProgramAsync(string executable)
+    {
+        await ProbeAsync(executable).ConfigureAwait(false);
+        if (!OperatingSystem.IsWindows())
+        {
+            return executable;
+        }
+
+        // Git prints the folder with forward slashes. The full path has backslashes, which the real git expects when it
+        // works out its own folders from the path it was started with.
+        var execPath = await AskAsync(executable, "--exec-path").ConfigureAwait(false);
+        var realGit = Path.GetFullPath(Path.Combine(execPath.Trim(), "git.exe"));
+        return File.Exists(realGit) ? realGit : executable;
+    }
+
     /// <summary>Runs <c>&lt;executable&gt; --version</c> and checks what answers.</summary>
     /// <exception cref="InvalidOperationException">
     /// The executable is not on PATH, fails, or is too old. The message says to install or update git.
@@ -316,13 +346,29 @@ public static partial class GitCli
     /// <exception cref="TimeoutException"><c>--version</c> did not finish within the probe's timeout.</exception>
     internal static async Task<Version> ProbeAsync(string executable)
     {
+        return RequireSupported(await AskAsync(executable, "--version").ConfigureAwait(false));
+    }
+
+    /// <summary>
+    /// Runs <c>&lt;executable&gt; &lt;question&gt;</c>, a question git answers about itself in any folder, and returns
+    /// the answer.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The executable is not on PATH, or fails. The message says to install git.
+    /// </exception>
+    /// <exception cref="TimeoutException">The answer did not come within the probe's timeout.</exception>
+    private static async Task<string> AskAsync(string executable, string question)
+    {
         var output = new StringBuilder();
         using var timeout = new CancellationTokenSource(ProbeTimeout);
 
         try
         {
+            // Git sets GIT_EXEC_PATH for the hooks it runs, and answers --exec-path with it. A hook's git can be
+            // another one than the git on PATH, such as the one an IDE brings, and its version was not checked.
             using var task = Cli.Wrap(executable)
-                .WithArguments("--version")
+                .WithArguments(question)
+                .WithEnvironmentVariables(static builder => builder.Set("GIT_EXEC_PATH", null))
                 .WithStandardOutputPipe(PipeTarget.ToStringBuilder(output))
                 .WithValidation(CommandResultValidation.None)
                 .ExecuteAsync(timeout.Token);
@@ -331,7 +377,7 @@ public static partial class GitCli
             if (exitCode != 0)
             {
                 throw new InvalidOperationException(
-                    $"\"{executable} --version\" exited with code {exitCode}. Install git {MinimumVersion} or "
+                    $"\"{executable} {question}\" exited with code {exitCode}. Install git {MinimumVersion} or "
                     + $"later: {InstallUrl}");
             }
         }
@@ -346,11 +392,11 @@ public static partial class GitCli
             throw new TimeoutException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"\"{executable} --version\" did not finish within {ProbeTimeout.TotalSeconds:0.##} s."),
+                    $"\"{executable} {question}\" did not finish within {ProbeTimeout.TotalSeconds:0.##} s."),
                 exception);
         }
 
-        return RequireSupported(output.ToString());
+        return output.ToString();
     }
 
     /// <summary>

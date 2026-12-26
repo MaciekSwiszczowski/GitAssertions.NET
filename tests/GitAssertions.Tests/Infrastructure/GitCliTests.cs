@@ -20,8 +20,15 @@ public sealed partial class GitCliTests
 {
     private const string FixtureAuthor = "GitAssertions Tests <tests@gitassertions.invalid>";
 
+    private const string NeedsWindows = "Only Windows has a launcher in front of the real git.";
+
+    private const string NeedsLinuxOrMacOs = "On Windows the runner looks for the real git behind the launcher.";
+
     [GeneratedRegex(@"\(PID (?<pid>\d+)\)")]
     private static partial Regex ProcessIdInMessage { get; }
+
+    /// <summary>The gate of the tests for one platform: xUnit reads it before each of them runs.</summary>
+    public static bool IsWindows => OperatingSystem.IsWindows();
 
     // Trigger: A test author adds a new file to a TempRepo, and has git stage it, because the scenario needs a step
     //          libgit2 cannot do.
@@ -250,6 +257,24 @@ public sealed partial class GitCliTests
         environment.Keys.ShouldNotContain("PATH");
     }
 
+    // Trigger: A test author runs git on Windows from a shell, or on a machine, where MSYSTEM is set and git's own
+    //          folders are not on PATH.
+    // Behavior: The runner removes it. The real git puts those folders on PATH only when MSYSTEM is not set, and without
+    //           them it finds neither the `true` that stands in for an editor nor the `sh` that runs an alias:
+    //           https://github.com/git-for-windows/git/blob/v2.32.0.windows.1/compat/mingw.c#L3364-L3386
+    // Assertion: MSYSTEM is in the environment with no value, whatever its letter case.
+    [Theory]
+    [InlineData("MSYSTEM")]
+    [InlineData("msystem")]
+    public void CreateEnvironment_InheritedMsystem_IsRemoved(string inheritedName)
+    {
+        // Act
+        var environment = GitCli.CreateEnvironment([inheritedName], "empty-config-home", TempRepo.GitCliSignature);
+
+        // Assert
+        environment.Where(static pair => pair.Value is null).Select(static pair => pair.Key).ShouldBe([inheritedName]);
+    }
+
     // Trigger: A test author runs git while GIT_EDITOR and GIT_AUTHOR_NAME are inherited from the shell, and signs the
     //          commits with a name, an email, and a date in a time zone other than UTC.
     // Behavior: The runner's own values win over inherited ones, and set everything the isolation needs: no system
@@ -400,6 +425,62 @@ public sealed partial class GitCliTests
         // Assert
         exception.Message.ShouldContain($"\"{executable} --version\" exited with code");
         exception.Message.ShouldContain("Install git 2.32 or later: https://git-scm.com/downloads");
+    }
+
+    // Trigger: A test author runs git on Windows, where the git on PATH is usually Git for Windows' launcher,
+    //          Git\cmd\git.exe, which starts the real git and waits for it.
+    // Behavior: The runner starts the real git itself, so a call costs one process instead of two.
+    // Assertion: The program is the git.exe in libexec\git-core, the folder git keeps its own programs in and the
+    //            launcher is never in: https://git-scm.com/docs/git#Documentation/git.txt---exec-pathltpathgt
+    //            Windows only: elsewhere git has no launcher, and the test below covers it.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds, Skip = NeedsWindows, SkipUnless = nameof(IsWindows))]
+    [Trait("Category", TestCategories.Integration)]
+    public async Task FindProgramAsync_GitOnPathOnWindows_ReturnsTheRealGitNotTheLauncher()
+    {
+        // Act
+        var program = await GitCli.FindProgramAsync("git");
+
+        // Assert
+        program.ShouldEndWith(@"\libexec\git-core\git.exe");
+    }
+
+    // Trigger: A test author runs git on Linux or macOS, where the git on PATH is the real one.
+    // Behavior: The runner starts the git on PATH.
+    // Assertion: The program is "git". Skipped on Windows, which the test above covers.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds, Skip = NeedsLinuxOrMacOs, SkipWhen = nameof(IsWindows))]
+    [Trait("Category", TestCategories.Integration)]
+    public async Task FindProgramAsync_GitOnPathOutsideWindows_ReturnsIt()
+    {
+        // Act
+        var program = await GitCli.FindProgramAsync("git");
+
+        // Assert
+        program.ShouldBe("git");
+    }
+
+    // Trigger: A test author runs git on Windows, and the folder the git on PATH names as its exec path holds no
+    //          git.exe, as with a git built for Cygwin, whose path is a Unix one. A script that answers as git does,
+    //          and names its own folder, stands in for it.
+    // Behavior: The runner starts the git on PATH, as it did before it looked for the real one, so the tests still run.
+    // Assertion: The program is the script itself. Windows only: elsewhere the runner never looks for a git.exe.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds, Skip = NeedsWindows, SkipUnless = nameof(IsWindows))]
+    public async Task FindProgramAsync_NoGitExeInTheExecPath_ReturnsTheGitOnPath()
+    {
+        // Arrange
+        using var folder = TemporaryDirectory.Create();
+        string script = folder.GetFullPath("git.cmd");
+        await File.WriteAllTextAsync(
+            script,
+            $"@echo off{CrLf}"
+            + $"if \"%1\"==\"--version\" echo git version 2.56.0{CrLf}"
+            + $"if \"%1\"==\"--exec-path\" echo %~dp0{CrLf}",
+            TestContext.Current.CancellationToken);
+
+        // Act
+        var program = await GitCli.FindProgramAsync(script);
+
+        // Assert
+        program.ShouldBe(script);
     }
 
     /// <summary>
