@@ -36,6 +36,13 @@
     <!-- Reads the workflows in WorkflowPinTests (T7.11), so only real `uses:` keys are checked, whatever the quoting. -->
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
+  <ItemGroup Label="Benchmarks">
+    <!--
+      Measures the checks in GitAssertions.Benchmarks (T11.1). A preview by necessity: 0.15.8, the latest stable
+      version, does not know .NET 11 and throws before the first benchmark. Move to 0.16.0 once it is out.
+    -->
+    <PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
+  </ItemGroup>
   <!--
     Referenced only under the Debug_Analyzers and Release_Analyzers configurations - see Directory.Build.props.
     Debug stays fast and runs no analyzers at all.

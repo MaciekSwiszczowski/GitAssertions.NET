@@ -4,3 +4,7 @@
 *.verified.txt text eol=lf working-tree-encoding=UTF-8
 # Trailing whitespace in a snapshot is content, so git diff --check must not flag it.
 *.verified.txt -whitespace
+
+# Benchmark reports are committed as BenchmarkDotNet wrote them, with CRLF on Windows, so git must not change them: it
+# would show a report as modified on a system with another core.autocrlf.
+benchmarks/GitAssertions.Benchmarks/Results/** -text -whitespace

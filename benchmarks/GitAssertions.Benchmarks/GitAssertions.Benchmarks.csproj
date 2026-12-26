@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The yardstick for performance work (docs/tasks.md, T11.1): how long each check takes and what it allocates. Built
+    with the solution, so a change of the library's API cannot break it unnoticed; run by hand (README, Build), never by
+    CI, whose shared machines give no steady times; and never packed.
+
+    It sees the library as a user does, through its public API. Its processes are cut off from the user's git config with
+    environment variables (BenchmarkConfig), and not through libgit2 as in GitAssertions.Tests, which would load libgit2
+    before the first call it measures.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="Meziantou.Framework.TemporaryDirectory" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GitAssertions\GitAssertions.csproj" />
+    <ProjectReference Include="..\..\src\GitAssertions.Testing\GitAssertions.Testing.csproj" />
+  </ItemGroup>
+
+  <!--
+    Shared with GitAssertions.Tests, not copied, so its performance test measures repositories of the same shape.
+    LineBreak is the library's own internal class, which the generator writes its files with.
+  -->
+  <ItemGroup>
+    <Compile Include="..\..\tests\GitAssertions.Tests\Infrastructure\GeneratedRepository.cs"
+             Link="Shared\GeneratedRepository.cs" />
+    <Compile Include="..\..\src\GitAssertions\LineBreak.cs" Link="Shared\LineBreak.cs" />
+  </ItemGroup>
+
+</Project>

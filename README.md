@@ -108,6 +108,17 @@ Integration tests run the real `git` CLI to set up what libgit2 cannot (`TempRep
 
 Two test projects: `GitAssertions.Tests` builds throwaway repositories and cuts libgit2 off from your Git config, so its results repeat on every machine. `GitAssertions.Architecture.Tests` holds rules about this repository: it runs the checks on this repository itself and reads your Git config as `git status` does. Stage your changes before you run it: it fails on an untracked file or an unstaged change.
 
+Speed is measured by hand, never on CI, with nothing else running. Both tools generate their repositories under the temp folder with the real `git`, and delete them at the end:
+
+- `GitAssertions.Benchmarks` runs `Open`, each check, and `RunAll` on 200 and 10,000 tracked files with [BenchmarkDotNet](https://benchmarkdotnet.org), warmed up and as the first call of a process. Run it before and after a change that is about speed. All of it takes about ten minutes; `--filter "*CheckBenchmarks.RunAll*"` runs a part. It is cut off from your Git config and global ignore file; Git's system-wide config is still read.
+- To keep a full run, copy the `.md` reports from `BenchmarkDotNet.Artifacts/results/`, which is ignored, to `benchmarks/GitAssertions.Benchmarks/Results/<date>-<task>/` and commit them. Compare a new run only with one from the same machine, which each report names, and compare first calls by their median.
+- `PerformanceTests` runs the checks on 100,000 tracked files, and on three other large repositories, and fails when one takes more than 30 s. The tests are explicit, so a plain `dotnet test` lists them as not run. `--output Detailed` prints the times.
+
+```
+dotnet run --project benchmarks/GitAssertions.Benchmarks -c Release -- --filter "*"
+dotnet test --project tests/GitAssertions.Tests -c Release --output Detailed -- --explicit only --filter-trait "Category=Performance"
+```
+
 ## Status
 
 Early development. Version 0.3 is a test package, kept in a local folder feed, not on nuget.org. nuget.org waits for 1.0.

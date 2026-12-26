@@ -6,6 +6,9 @@
     <BuildType Name="Release_Analyzers" />
     <Platform Name="Any CPU" />
   </Configurations>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/GitAssertions.Benchmarks/GitAssertions.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/GitAssertions/GitAssertions.csproj" />
     <Project Path="src/GitAssertions.Testing/GitAssertions.Testing.csproj" />
