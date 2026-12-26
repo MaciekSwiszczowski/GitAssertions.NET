@@ -1,4 +1,5 @@
 using LibGit2Sharp;
+
 using Meziantou.Framework;
 
 namespace GitAssertions.Tests.Infrastructure;

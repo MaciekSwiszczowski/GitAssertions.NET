@@ -35,7 +35,7 @@ public sealed class TempRepoTests
         using TempRepo repo = TempRepo.Create();
 
         // Assert
-        repo.Root.ShouldStartWith(Path.GetTempPath(), Case.Insensitive);
+        repo.Root.ShouldStartWith(Path.GetTempPath());
     }
 
     // Trigger: A test author needs a repository at a path the machine's temp folder does not give, such as one under a
@@ -58,7 +58,7 @@ public sealed class TempRepoTests
         repo.Dispose();
 
         // Assert
-        root.ShouldStartWith(parentPath + Path.DirectorySeparatorChar, Case.Insensitive);
+        root.ShouldStartWith(parentPath + Path.DirectorySeparatorChar);
         wasRepository.ShouldBeTrue();
         Directory.Exists(root).ShouldBeFalse();
         Directory.Exists(parentPath).ShouldBeTrue();

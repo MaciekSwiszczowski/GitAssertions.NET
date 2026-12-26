@@ -83,7 +83,8 @@ public sealed class GitAssertLifetimeTests
     // Trigger: A test author passes GitAssert a bare repository, such as a folder a server pushes to, which has history
     //          but no checked-out files.
     // Behavior: Open refuses, because every check reads the working tree, and the error says the repository is bare.
-    // Assertion: An ArgumentException for repoPath whose message holds the folder path and "is a bare repository".
+    // Assertion: An ArgumentException for repoPath whose message holds the folder path, "is a bare repository", and
+    //            the way out: pass the folder of a clone that has a working tree.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public void Open_BareRepository_ThrowsArgumentExceptionNamingTheFolder()
     {
@@ -96,6 +97,7 @@ public sealed class GitAssertLifetimeTests
         exception.ParamName.ShouldBe("repoPath");
         exception.Message.ShouldContain(folder.FullPath);
         exception.Message.ShouldContain("is a bare repository");
+        exception.Message.ShouldContain("Pass the folder of a clone that has one.");
     }
 
     // Trigger: A test deletes the repository folder after opening it, then runs a check on the stored instance.
@@ -131,11 +133,12 @@ public sealed class GitAssertLifetimeTests
     {
         // Arrange
         using TempRepo repo = TempRepo.Create();
-        File.WriteAllText(Path.Combine(repo.Root, ".git", "config"), $"[core{Lf}");
-        string libGit2SharpMessage = Should.Throw<LibGit2SharpException>(() => Repository.IsValid(repo.Root)).Message;
+        string root = repo.Root;
+        File.WriteAllText(Path.Combine(root, ".git", "config"), $"[core{Lf}");
+        string libGit2SharpMessage = Should.Throw<LibGit2SharpException>(() => Repository.IsValid(root)).Message;
 
         // Assert
-        ShouldRethrowWithMessageOnly(() => GitAssert.Open(repo.Root), libGit2SharpMessage);
+        ShouldRethrowWithMessageOnly(() => GitAssert.Open(root), libGit2SharpMessage);
     }
 
     // Trigger: A test author passes a path that never got a value, such as an unset variable or a blank string.

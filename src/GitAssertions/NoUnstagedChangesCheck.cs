@@ -58,7 +58,7 @@ internal static class NoUnstagedChangesCheck
             ? "1 file has unstaged changes."
             : string.Create(CultureInfo.InvariantCulture, $"{entries.Length} files have unstaged changes.");
 
-        return CheckResult.Failing(Rule, summary, entries, Fixes, [.. entries.SelectMany(static entry => entry.Paths)]);
+        return CheckResult.Failing(Rule, summary, entries, Fixes, [.. entries.Select(static entry => entry.EntryPath)]);
     }
 
     /// <summary>

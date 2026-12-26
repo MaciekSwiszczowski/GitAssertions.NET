@@ -115,7 +115,7 @@ internal static class FailureMessage
             string commandPaths = string.Join(
                 ' ',
                 listed.Where(entry => fix.AppliesTo(entry.Entry))
-                    .SelectMany(static entry => entry.Entry.Paths)
+                    .Select(static entry => entry.Entry.EntryPath)
                     .Where(IsShellSafe)
                     .Select(QuoteForCommand));
             if (commandPaths.Length > 0)
@@ -143,7 +143,7 @@ internal static class FailureMessage
         [
             .. listed
                 .Where(entry => fixes.Any(fix => fix.TakesPaths && fix.AppliesTo(entry)))
-                .SelectMany(static entry => entry.Paths)
+                .Select(static entry => entry.EntryPath)
                 .Where(static path => !IsShellSafe(path))
                 .Select(static path => Indent + Display(path)),
         ];
@@ -178,13 +178,13 @@ internal static class FailureMessage
     }
 
     /// <summary>
-    /// The entry as printed: its kind, then its paths shortened and escaped, then its detail, such as the file count of
+    /// The entry as printed: its kind, then its path shortened and escaped, then its detail, such as the file count of
     /// a folder.
     /// </summary>
     private static string EntryLine(FailureEntry entry)
     {
-        string paths = string.Join(" -> ", entry.Paths.Select(Display));
-        string line = entry.Detail is null ? paths : $"{paths} {entry.Detail}";
+        string path = Display(entry.EntryPath);
+        string line = entry.Detail is null ? path : $"{path} {entry.Detail}";
         return entry.Kind is null ? line : $"{entry.Kind}: {line}";
     }
 

@@ -322,6 +322,24 @@ public sealed class FailureMessageSafetyTests
         result.Message.ShouldEndWith($"{Lf}{TruncationLine}");
     }
 
+    // Trigger: A message is one character over the limit, and its rule line and first ten entries, with the line breaks
+    //          after them, take exactly the room the marker leaves.
+    // Behavior: The tenth entry still fits, so it stays, and the cut message is as long as the limit allows.
+    // Assertion: The message is 16,000 characters long and has 12 lines: the rule line, ten whole entries, and
+    //            "  ...message truncated." last.
+    [Fact]
+    public void Failing_LastKeptLineFillsTheRoomExactly_KeepsThatLine()
+    {
+        // Act
+        // A summary 11 characters shorter than the other tests', and a last path that makes up for it.
+        CheckResult result = FailWithEntriesThatFillTheLimit(lastPathLength: 22, summary: "Found.");
+
+        // Assert
+        result.Message.Length.ShouldBe(MessageLimit);
+        result.Message.Split(Lf).Length.ShouldBe(12);
+        result.Message.ShouldEndWith($"{Lf}{TruncationLine}");
+    }
+
     private static CheckResult Fail(params string[] paths)
     {
         return CheckResult.Failing(
@@ -342,16 +360,17 @@ public sealed class FailureMessageSafetyTests
     /// Ten paths of 199 bidirectional overrides and one letter, which print as 199 x 8 + 1 = 1,593 characters (each
     /// override is the eight characters <c>\u{202E}</c>), 1,595 with the indent, and are under the 200 characters
     /// after which a path is shortened; then one more path, of plain letters, that sorts after them. With no fix
-    /// block, the message is the rule line (27 characters) and eleven lines joined by eleven line breaks: 27 + 10 x
-    /// 1,595 + (2 + <paramref name="lastPathLength"/>) + 11 characters, which is 16,000 for a last path of 10.
+    /// block, the message is the rule line (27 characters with the usual summary) and eleven lines joined by eleven
+    /// line breaks: 27 + 10 x 1,595 + (2 + <paramref name="lastPathLength"/>) + 11 characters, which is 16,000 for a
+    /// last path of 10.
     /// </summary>
-    private static CheckResult FailWithEntriesThatFillTheLimit(int lastPathLength)
+    private static CheckResult FailWithEntriesThatFillTheLimit(int lastPathLength, string summary = Summary)
     {
         string[] paths =
         [
             .. "abcdefghij".Select(static letter => new string('‮', 199) + letter),
             new string('z', lastPathLength),
         ];
-        return CheckResult.Failing(Rule, Summary, [.. paths.Select(FailureEntry.Path)], [], paths);
+        return CheckResult.Failing(Rule, summary, [.. paths.Select(FailureEntry.Path)], [], paths);
     }
 }

@@ -25,7 +25,7 @@
       exact, so no automatic update moves it, and .github/dependabot.yml ignores the package, so no PR proposes the
       next one. https://github.com/VerifyTests/Verify/blob/main/docs/maintenance-fee.md
     -->
-    <PackageVersion Include="Verify.XunitV3" Version="32.0.1" />
+    <PackageVersion Include="Verify.XunitV3" Version="[32.0.0]" />
     <!-- A disposable temp folder whose delete handles read-only files and links; used by the TempRepo test fixture. -->
     <PackageVersion Include="Meziantou.Framework.TemporaryDirectory" Version="3.0.22" />
     <!--

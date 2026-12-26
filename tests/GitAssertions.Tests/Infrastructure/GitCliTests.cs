@@ -382,6 +382,26 @@ public sealed partial class GitCliTests
         await Should.ThrowAsync<Win32Exception>(GitCli.ProbeAsync(executable));
     }
 
+    // Trigger: What answers to "git" starts but fails when asked for its version, as a broken install can. A program
+    //          every system has, and that fails when asked, stands in for it: where on Windows, false elsewhere.
+    // Behavior: The runner refuses it, and the error names the command and its exit code and says to install git.
+    // Assertion: An InvalidOperationException whose message names the failed command, and says to install git
+    //            2.32 or later, with the download page.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task ProbeAsync_VersionCallFails_ThrowsSayingToInstallGit()
+    {
+        // Arrange
+        string executable = OperatingSystem.IsWindows() ? "where" : "false";
+
+        // Act
+        InvalidOperationException exception =
+            await Should.ThrowAsync<InvalidOperationException>(GitCli.ProbeAsync(executable));
+
+        // Assert
+        exception.Message.ShouldContain($"\"{executable} --version\" exited with code");
+        exception.Message.ShouldContain("Install git 2.32 or later: https://git-scm.com/downloads");
+    }
+
     /// <summary>
     /// The lines of <c>git config --list --show-origin</c>: each setting git reads, with the place it read it from.
     /// </summary>
