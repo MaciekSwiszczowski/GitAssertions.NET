@@ -24,6 +24,9 @@ jobs:
   build-and-test:
     name: build-and-test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # A leg takes under two minutes. On 2026-12-26 the macOS leg lost its runner three times, and each time GitHub
+    # failed the job only after 45 minutes.
+    timeout-minutes: 10
     strategy:
       # One platform failing must not hide how the others do: each leg reports its own result.
       fail-fast: false
