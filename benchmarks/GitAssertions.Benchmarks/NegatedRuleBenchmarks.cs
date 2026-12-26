@@ -5,8 +5,7 @@ namespace GitAssertions.Benchmarks;
 /// <summary>
 /// The two checks that read ignore rules, on 10,000 tracked files with a <c>!</c> rule in each of 100 nested
 /// <c>.gitignore</c> files. Next to the same rows of <see cref="CheckBenchmarks"/>, whose repository differs only in
-/// those rules, it shows what T9.22 (docs/tasks.md) costs once it gives back the rules libgit2 drops. Until then the
-/// rows are the same.
+/// those rules, it shows what it costs to give back the rules libgit2 drops (docs/specification.md, Ignore rules).
 /// </summary>
 [MemoryDiagnoser]
 [MaxIterationCount(BenchmarkRepositories.MaxIterations)]

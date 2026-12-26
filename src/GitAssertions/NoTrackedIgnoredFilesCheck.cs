@@ -10,13 +10,14 @@ namespace GitAssertions;
 /// so a file committed before its rule, or forced in with <c>git add -f</c>, stays tracked and is reported. libgit2
 /// reads the same rule sources as that command (the repository's <c>.gitignore</c> files, <c>.git/info/exclude</c>, and
 /// the file <c>core.excludesFile</c> names) and answers by the rules alone, whether or not the file is tracked. A file
-/// a <c>!</c> rule brings back is not ignored, so it is not reported.
+/// a <c>!</c> rule brings back is not ignored, so it is not reported. Where libgit2 reads <c>!</c> rules differently
+/// from Git, the check makes up for it (<see cref="DroppedIgnoreRules"/>, <see cref="IgnoredFolders"/>).
 /// <para>
-/// A folder that is itself ignored and holds no tracked file the check does not report, such as <c>bin/</c>, is one
-/// entry, with its file count, and the fix command removes the folder recursively. A folder is never grouped when that
-/// would untrack a file the message did not list (<c>bin/*</c> with <c>!bin/keep.txt</c>: the folder is not ignored,
-/// only what is inside it). It reads an open repository: <see cref="GitAssert"/> opens one for this check alone, also
-/// when <see cref="GitAssert.RunAll"/> calls it, and closes it when the check returns.
+/// A folder that is itself ignored, such as <c>bin/</c>, is one entry, with its file count, and the fix command removes
+/// the folder recursively. That never untracks a file the message did not count, because every tracked file in an
+/// ignored folder is reported. With <c>bin/*</c> and <c>!bin/keep.txt</c> the folder is not ignored, only what is inside
+/// it, so its files are entries of their own. It reads an open repository: <see cref="GitAssert"/> opens one for this
+/// check alone, also when <see cref="GitAssert.RunAll"/> calls it, and closes it when the check returns.
 /// </para>
 /// </summary>
 internal static class NoTrackedIgnoredFilesCheck
@@ -32,25 +33,28 @@ internal static class NoTrackedIgnoredFilesCheck
     {
         // A conflicted file has up to three index entries under one path.
         string[] tracked = [.. repository.Index.Select(static entry => entry.Path).Distinct(StringComparer.Ordinal)];
-        string[] ignored = [.. tracked.Where(repository.Ignore.IsPathIgnored)];
-
+        var ignored = FindIgnored(repository, new IgnoredFolders(repository), tracked);
         if (ignored.Length == 0)
         {
             return CheckResult.Healthy(Rule);
         }
 
-        // Every folder that holds a tracked file this check does not report. Such a folder is never one entry: the
-        // fix command would untrack that file too.
-        var foldersWithKeptFiles = new HashSet<string>(
-            tracked.Except(ignored, StringComparer.Ordinal).SelectMany(FoldersOf),
-            StringComparer.Ordinal);
+        // Without the "!" rules it drops, libgit2 ignores too much and never too little, so only the files found above
+        // are asked about again. Asking about every file with the rules given back took 3.5 s, and this takes 2.3, on
+        // 10,000 files with the .gitignore of "dotnet new gitignore", where libgit2 drops nothing (2026-12-26).
+        DroppedIgnoreRules.GiveBack(repository, tracked);
+        var ignoredFolders = new IgnoredFolders(repository);
+        ignored = FindIgnored(repository, ignoredFolders, ignored);
+        if (ignored.Length == 0)
+        {
+            return CheckResult.Healthy(Rule);
+        }
 
-        var folderIgnored = new Dictionary<string, bool>(StringComparer.Ordinal);
         var groupedFileCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         List<FailureEntry> entries = [];
         foreach (var path in ignored)
         {
-            var folder = TopmostGroupableFolder(repository, path, foldersWithKeptFiles, folderIgnored);
+            var folder = ignoredFolders.TopmostAbove(path);
             if (folder is null)
             {
                 entries.Add(FailureEntry.Path(path));
@@ -71,51 +75,14 @@ internal static class NoTrackedIgnoredFilesCheck
     }
 
     /// <summary>
-    /// The topmost folder above <paramref name="path"/> that can stand for all its files: ignored itself, and holding
-    /// no tracked file that is not reported. Null when there is none, and the file is an entry of its own. Under Git's
-    /// rules the first condition implies the second, because nothing inside an ignored folder can be brought back;
-    /// the second is kept as a guard against libgit2 reading a rule differently from Git.
+    /// The <paramref name="paths"/> that a rule ignores, by themselves or with a folder above them.
     /// </summary>
-    private static string? TopmostGroupableFolder(
-        Repository repository,
-        string path,
-        HashSet<string> foldersWithKeptFiles,
-        Dictionary<string, bool> folderIgnored)
+    private static string[] FindIgnored(Repository repository, IgnoredFolders ignoredFolders, string[] paths)
     {
-        foreach (var folder in FoldersOf(path))
-        {
-            if (foldersWithKeptFiles.Contains(folder))
-            {
-                continue;
-            }
-
-            // Asked once per folder, not once per file in it: a build folder can hold thousands.
-            if (!folderIgnored.TryGetValue(folder, out var isIgnored))
-            {
-                isIgnored = repository.Ignore.IsPathIgnored(folder);
-                folderIgnored[folder] = isIgnored;
-            }
-
-            if (isIgnored)
-            {
-                return folder;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// The folders above <paramref name="path"/>, outermost first, each with its trailing slash: <c>a/</c>, then
-    /// <c>a/b/</c> for <c>a/b/c.txt</c>. Empty for a path in the repository root.
-    /// </summary>
-    private static IEnumerable<string> FoldersOf(string path)
-    {
-        for (var slash = path.IndexOf('/', StringComparison.Ordinal);
-             slash >= 0;
-             slash = path.IndexOf('/', slash + 1))
-        {
-            yield return path[..(slash + 1)];
-        }
+        return
+        [
+            .. paths.Where(path =>
+                ignoredFolders.TopmostAbove(path) is not null || repository.Ignore.IsPathIgnored(path)),
+        ];
     }
 }

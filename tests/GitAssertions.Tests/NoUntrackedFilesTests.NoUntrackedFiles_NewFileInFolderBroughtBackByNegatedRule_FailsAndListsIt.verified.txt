@@ -1,0 +1,11 @@
+﻿Rule: NoUntrackedFiles
+IsHealthy: False
+Files (1):
+  tools/bin/run.txt
+Message:
+NoUntrackedFiles: 1 untracked file found.
+  tools/bin/run.txt
+Fix:
+  git add -- tools/bin/run.txt
+Or ignore them: add the paths to .gitignore.
+Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.

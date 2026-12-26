@@ -1,3 +1,5 @@
+using System.Text;
+
 using GitAssertions.Tests.Infrastructure;
 
 namespace GitAssertions.Tests;
@@ -204,6 +206,144 @@ public sealed class NoTrackedIgnoredFilesTests
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
+    }
+
+    // Trigger: A repository ignores every bin or Bin folder but brings one back by its path, and tracks a file in it.
+    // Behavior: The folder is not ignored, so its tracked file is not a tracked ignored file, and the check passes.
+    // Assertion: Every row matches the shared healthy snapshot: a healthy result with no files.
+    [Theory(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [InlineData("!/tools/bin/", "tools/bin/run.txt")]
+    [InlineData(@"!/app/\[id\]/bin/", "app/[id]/bin/run.txt")]
+    public async Task NoTrackedIgnoredFiles_FolderBroughtBackByNegatedRule_IsHealthy(string negatedRule, string path)
+    {
+        // Arrange
+        // libgit2 does not see that the second rule negates the first, and throws it away:
+        // https://github.com/libgit2/libgit2/issues/7284. In the second row the backslashes make the brackets plain
+        // characters, so the rule holds no wildcard, although it looks as if it did.
+        using var repo = TempRepo.Create();
+        repo.AddFile(path).Stage(path).Commit("Add a tool");
+        IgnoreAfterTheFact(repo, "[Bb]in/", negatedRule);
+
+        // Act
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+
+        // Assert
+        await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
+    }
+
+    // Trigger: A .gitignore ignores every packages folder, a deeper one brings the packages folder beside it back, and a
+    //          file in that folder is tracked. In the second row the deeper folder is a route group of a web app,
+    //          src/(app), and its .gitignore sorts before the one above it.
+    // Behavior: A deeper .gitignore wins over the one above it, so the file is not ignored, and the check passes.
+    // Assertion: Every row matches the shared healthy snapshot: a healthy result with no files.
+    [Theory(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [InlineData("", "src/")]
+    [InlineData("src/", "src/(app)/")]
+    public async Task NoTrackedIgnoredFiles_FolderBroughtBackByNestedGitIgnore_IsHealthy(
+        string folder, string deeperFolder)
+    {
+        // Arrange
+        // libgit2 looks for the negated rule in the same file only, finds none, and throws the ! rule away:
+        // https://github.com/libgit2/libgit2/issues/7284
+        using var repo = TempRepo.Create();
+        repo.AddFile($"{deeperFolder}packages/list.txt").Stage($"{deeperFolder}packages/list.txt");
+        repo.AddFile($"{folder}.gitignore", $"packages/{Lf}").AddFile($"{deeperFolder}.gitignore", $"!packages/{Lf}");
+        repo.Stage($"{folder}.gitignore", $"{deeperFolder}.gitignore").Commit("Ignore packages but one");
+
+        // Act
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+
+        // Assert
+        await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
+    }
+
+    // Trigger: src/.gitignore starts with a byte order mark, as Windows PowerShell saves UTF-8, and its first rule brings
+    //          back src/packages, which the root .gitignore ignores.
+    // Behavior: Git skips the mark, so the rule counts, the tracked file in src/packages is not ignored, and the check
+    //           passes.
+    // Assertion: The shared healthy snapshot: a healthy result with no files.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_GitIgnoreStartsWithByteOrderMark_IsHealthy()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.AddFile("src/packages/list.txt").AddFile("src/.gitignore", $"\uFEFF!packages/{Lf}");
+        repo.Stage("src/packages/list.txt", "src/.gitignore").Commit("Add packages");
+        IgnoreAfterTheFact(repo, "packages/");
+
+        // Act
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+
+        // Assert
+        await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
+    }
+
+    // Trigger: An agent writes docs/.gitignore with > in Windows PowerShell, which saves it as UTF-16, in a repository
+    //          whose root and src folders have a .gitignore with ! rules.
+    // Behavior: Git reads no rule from a UTF-16 file, and the files around it count as before: src/bin is brought back,
+    //           docs/debug.log is not ignored, and the check passes.
+    // Assertion: The shared healthy snapshot: a healthy result with no files.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_GitIgnoreSavedAsUtf16_IsHealthy()
+    {
+        // Arrange
+        // Out-File, and so >, writes UTF-16 in Windows PowerShell:
+        // https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_character_encoding
+        using var repo = TempRepo.Create();
+        repo.AddFile("src/bin/run.txt").AddFile("docs/debug.log").AddFile("src/.gitignore", $"!bin/{Lf}");
+        await File.WriteAllTextAsync(
+            Path.Combine(repo.Root, "docs", ".gitignore"),
+            $"*.log{CrLf}*.log{CrLf}",
+            Encoding.Unicode,
+            TestContext.Current.CancellationToken);
+        repo.Stage("src/bin/run.txt", "docs/debug.log", "src/.gitignore", "docs/.gitignore").Commit("Add files");
+        IgnoreAfterTheFact(repo, "[Bb]in/", "!/tools/bin/");
+
+        // Act
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+
+        // Assert
+        await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
+    }
+
+    // Trigger: debug.log is tracked although .gitignore says *.log, and an agent deletes .gitignore from the disk.
+    // Behavior: Git reads the rules from the working tree, where there are none left, so the check passes. The deleted
+    //           file is the unstaged-changes check's business.
+    // Assertion: The shared healthy snapshot: a healthy result with no files.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_GitIgnoreDeletedFromDisk_IsHealthy()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.AddFile("debug.log").Stage("debug.log").Commit("Add log");
+        IgnoreAfterTheFact(repo, "*.log");
+        repo.Delete(".gitignore");
+
+        // Act
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+
+        // Assert
+        await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
+    }
+
+    // Trigger: The root .gitignore ignores every bin or Bin folder and brings tools/bin back, but tools/.gitignore
+    //          ignores bin/ again, and tools/bin/run.txt is tracked.
+    // Behavior: The deepest .gitignore has the last word, so the file is ignored, and the check fails and lists it.
+    // Assertion: The snapshot lists tools/bin/run.txt in Files, and tools/bin/ (1 file) as the one entry.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_FolderBroughtBackThenIgnoredDeeper_FailsAndListsIt()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.AddFile("tools/bin/run.txt").Stage("tools/bin/run.txt").Commit("Add a tool");
+        repo.AddFile("tools/.gitignore", $"bin/{Lf}").Stage("tools/.gitignore");
+        IgnoreAfterTheFact(repo, "[Bb]in/", "!/tools/bin/");
+
+        // Act
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+
+        // Assert
+        await CheckResultSnapshot.Verify(result);
     }
 
     // Trigger: bin/keep.txt and bin/app.dll are tracked, and .gitignore says bin/* and !bin/keep.txt.

@@ -1,0 +1,11 @@
+﻿Rule: NoUntrackedFiles
+IsHealthy: False
+Files (1):
+  src/packages/list.txt
+Message:
+NoUntrackedFiles: 1 untracked file found.
+  src/packages/list.txt
+Fix:
+  git add -- src/packages/list.txt
+Or ignore them: add the paths to .gitignore.
+Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.

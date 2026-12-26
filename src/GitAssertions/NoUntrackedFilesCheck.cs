@@ -6,8 +6,10 @@ namespace GitAssertions;
 
 /// <summary>
 /// The NoUntrackedFiles check (docs/specification.md, Checks): fails for every file in the working tree that Git
-/// neither tracks nor ignores. It reads an open repository: <see cref="GitAssert"/> opens one for this check alone,
-/// also when <see cref="GitAssert.RunAll"/> calls it, and closes it when the check returns.
+/// neither tracks nor ignores. Where libgit2 reads <c>!</c> rules differently from Git, the check makes up for it
+/// (<see cref="DroppedIgnoreRules"/>, <see cref="IgnoredFolders"/>). It reads an open repository:
+/// <see cref="GitAssert"/> opens one for this check alone, also when <see cref="GitAssert.RunAll"/> calls it, and
+/// closes it when the check returns.
 /// </summary>
 internal static class NoUntrackedFilesCheck
 {
@@ -28,11 +30,17 @@ internal static class NoUntrackedFilesCheck
 
     public static CheckResult Run(Repository repository)
     {
+        DroppedIgnoreRules.GiveBack(repository, repository.Index.Select(static entry => entry.Path));
+        var ignoredFolders = new IgnoredFolders(repository);
+
         string[] paths =
         [
             .. repository.RetrieveStatus(CreateStatusOptions())
                 .Where(static entry => entry.State.HasFlag(FileStatus.NewInWorkdir))
-                .Select(static entry => entry.FilePath),
+                .Select(static entry => entry.FilePath)
+
+                // libgit2 walks into an ignored folder that holds a tracked file, and lists what a "!" rule matches.
+                .Where(path => ignoredFolders.TopmostAbove(path) is null),
         ];
 
         if (paths.Length == 0)

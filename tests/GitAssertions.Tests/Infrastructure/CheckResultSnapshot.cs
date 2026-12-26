@@ -20,7 +20,10 @@ internal static class CheckResultSnapshot
     /// </summary>
     private const string GitBlockEnd = "---";
 
-    private static readonly char[] NotInFileNames = Path.GetInvalidFileNameChars();
+    /// <summary>
+    /// The backslash is named because Linux allows it in a file name, and Verify refuses it there too.
+    /// </summary>
+    private static readonly char[] NotInFileNames = [.. Path.GetInvalidFileNameChars(), '\\'];
 
     /// <summary>
     /// Verifies <paramref name="result"/> against the snapshot of the calling test,

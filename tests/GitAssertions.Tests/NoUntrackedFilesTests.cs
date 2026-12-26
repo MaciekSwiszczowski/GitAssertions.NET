@@ -123,6 +123,75 @@ public sealed class NoUntrackedFilesTests
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUntrackedFiles), result);
     }
 
+    // Trigger: A repository ignores every bin or Bin folder but brings tools/bin back, and an agent creates
+    //          tools/bin/run.txt and never adds it.
+    // Behavior: The folder is not ignored, so its new file is untracked, as in git status, and the check fails.
+    // Assertion: The snapshot lists tools/bin/run.txt in Files and the one-file message.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoUntrackedFiles_NewFileInFolderBroughtBackByNegatedRule_FailsAndListsIt()
+    {
+        // Arrange
+        // libgit2 does not see that the second rule negates the first, and throws it away:
+        // https://github.com/libgit2/libgit2/issues/7284
+        using var repo = TempRepo.Create();
+        repo.AddGitIgnore("[Bb]in/", "!/tools/bin/").Stage(".gitignore").Commit("Ignore build output but the tools");
+        repo.AddFile("tools/bin/run.txt");
+
+        // Act
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+
+        // Assert
+        await CheckResultSnapshot.Verify(result);
+    }
+
+    // Trigger: The root .gitignore ignores every packages folder, src/.gitignore brings src/packages back, and an agent
+    //          creates src/packages/list.txt and never adds it.
+    // Behavior: A deeper .gitignore wins over the one above it, so the new file is untracked, as in git status, and the
+    //           check fails.
+    // Assertion: The snapshot lists src/packages/list.txt in Files and the one-file message.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoUntrackedFiles_NewFileInFolderBroughtBackByNestedGitIgnore_FailsAndListsIt()
+    {
+        // Arrange
+        // libgit2 looks for the negated rule in the same file only, finds none, and throws the ! rule away:
+        // https://github.com/libgit2/libgit2/issues/7284
+        using var repo = TempRepo.Create();
+        repo.AddGitIgnore("packages/").AddFile("src/.gitignore", $"!packages/{Lf}");
+        repo.Stage(".gitignore", "src/.gitignore").Commit("Ignore packages but those in src");
+        repo.AddFile("src/packages/list.txt");
+
+        // Act
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+
+        // Assert
+        await CheckResultSnapshot.Verify(result);
+    }
+
+    // Trigger: bin/ is ignored, but bin/app.dll was committed before that. A build leaves bin/notes.txt, which a ! rule
+    //          matches.
+    // Behavior: Nothing brings back a file whose folder is ignored, so the new file is ignored, as in git status, and
+    //           the check passes.
+    // Assertion: Every row matches the shared healthy snapshot: a healthy result with no files.
+    [Theory(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [InlineData("!*.txt")]
+    [InlineData("!bin/notes.txt")]
+    public async Task NoUntrackedFiles_NewFileMatchingNegatedRuleInIgnoredFolder_IsHealthy(string negatedRule)
+    {
+        // Arrange
+        // "It is not possible to re-include a file if a parent directory of that file is excluded":
+        // https://git-scm.com/docs/gitignore. The tracked file matters: without one, libgit2 never looks into bin/.
+        using var repo = TempRepo.Create();
+        repo.AddFile("bin/app.dll").Stage("bin/app.dll").Commit("Add build output");
+        repo.AddGitIgnore("bin/", negatedRule).Stage(".gitignore").Commit("Ignore build output");
+        repo.AddFile("bin/notes.txt");
+
+        // Act
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+
+        // Assert
+        await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUntrackedFiles), result);
+    }
+
     // Trigger: An agent creates empty folders and puts no file in them.
     // Behavior: Git tracks files, not folders, so an empty folder is not untracked, as in git status.
     // Assertion: The snapshot shows a healthy result with no files.

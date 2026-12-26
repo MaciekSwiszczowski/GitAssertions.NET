@@ -1,0 +1,135 @@
+using System.Text;
+
+using LibGit2Sharp;
+
+namespace GitAssertions;
+
+/// <summary>
+/// Gives back the <c>!</c> rules that libgit2 drops (docs/specification.md, Ignore rules). libgit2 throws a <c>!</c>
+/// rule away when it finds no earlier rule in the same file that it negates, and it overlooks many: with
+/// <c>[Bb]in/</c> and <c>!/tools/bin/</c> it still ignores <c>tools/bin/</c>, which Git does not.
+/// <para>
+/// Delete this class, and keep its tests, once LibGit2Sharp ships a libgit2 without the error:
+/// https://github.com/libgit2/libgit2/issues/7284.
+/// </para>
+/// </summary>
+internal static class DroppedIgnoreRules
+{
+    private const string FileName = ".gitignore";
+
+    /// <summary>The characters with a meaning of their own in a rule, which a folder's name can hold too.</summary>
+    private const string SpecialCharacters = @"\*?[";
+
+    /// <summary>
+    /// Adds every rule from the first <c>!</c> rule on again, to the open <paramref name="repository"/>'s memory only.
+    /// The dropped rules alone are not enough: a rule in memory beats every file, so a later or deeper rule that
+    /// ignores the path again would lose. The rules before the first <c>!</c> need nothing, because libgit2 asks the
+    /// files when no rule in memory matches.
+    /// </summary>
+    /// <param name="repository">The repository the check has open. The rules are gone when it is closed.</param>
+    /// <param name="trackedPaths">
+    /// Every path in the index, which names the <c>.gitignore</c> files without a walk through the working tree. So a
+    /// <c>.gitignore</c> that is not in the index yet gets no dropped rule back.
+    /// </param>
+    public static void GiveBack(Repository repository, IEnumerable<string> trackedPaths)
+    {
+        // The last match wins, and in Git a deeper file wins over the ones above it, so the root file goes first. The
+        // folders are sorted, not the paths: "src/(app)/.gitignore" sorts before "src/.gitignore".
+        var folders = trackedPaths
+            .Where(static path => Path.GetFileName(path.AsSpan()) is FileName)
+            .Select(static path => path[..^FileName.Length])
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+
+        var root = repository.Info.WorkingDirectory;
+        List<string> rules = [];
+        foreach (var folder in folders)
+        {
+            var place = $"/{Escape(folder)}";
+            foreach (var line in ReadLines(Path.Combine(root, folder, FileName)))
+            {
+                AddRule(rules, place, line);
+            }
+        }
+
+        if (rules.Count > 0)
+        {
+            repository.Ignore.AddTemporaryRules(rules);
+        }
+    }
+
+    /// <summary>
+    /// Adds the rule in <paramref name="line"/>, written for the root of the repository, unless it is a comment,
+    /// matches nothing, or stands before the first <c>!</c> rule.
+    /// </summary>
+    /// <param name="rules">The rules so far, empty until the first <c>!</c> rule.</param>
+    /// <param name="place">
+    /// The folder of the <c>.gitignore</c>, from the root and escaped: <c>/</c> or <c>/src/</c>.
+    /// </param>
+    /// <param name="line">The line as the file has it.</param>
+    private static void AddRule(List<string> rules, string place, string line)
+    {
+        var negated = line.StartsWith('!');
+        if (line.StartsWith('#') || (rules.Count == 0 && !negated))
+        {
+            return;
+        }
+
+        // A file saved as UTF-16 has a NUL in every line. Git reads no rule from it, and in memory a NUL would end the
+        // rules of every file after this one.
+        if (line.Contains('\0'))
+        {
+            return;
+        }
+
+        // Git leaves out the spaces at the end. So does libgit2, which also knows when a backslash keeps one, so only
+        // the tests below look at the name without them.
+        var rule = negated ? line[1..] : line;
+        var name = rule.TrimEnd(' ');
+        if (name is "" or "/")
+        {
+            return;
+        }
+
+        // A slash before the end ties a rule to the folder of its file. Without one, it matches at any depth below it.
+        var isTied = name.AsSpan(0, name.Length - 1).Contains('/');
+        rule = isTied ? $"{place}{(rule.StartsWith('/') ? rule[1..] : rule)}" : $"{place}**/{rule}";
+
+        // libgit2 keeps a "!" rule that negates the rule right before it. That one decides nothing, because the last
+        // match wins and both match the same paths.
+        rules.Add(rule);
+        if (negated)
+        {
+            rules.Add($"!{rule}");
+        }
+    }
+
+    /// <summary>
+    /// The lines of a <c>.gitignore</c> as Git splits them. None when the file cannot be read, such as one deleted from
+    /// the working tree: Git and libgit2 take no rule from it either, and go on.
+    /// </summary>
+    private static IEnumerable<string> ReadLines(string path)
+    {
+        try
+        {
+            // Not File.ReadLines, which recognizes UTF-16, and would find rules where Git finds none.
+            return Encoding.UTF8.GetString(File.ReadAllBytes(path))
+                .TrimStart('\uFEFF')
+                .Split(LineBreak.Lf)
+                .Select(static line => line.EndsWith(LineBreak.Cr, StringComparison.Ordinal) ? line[..^1] : line);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// The folder's name as a rule that matches only that name: <c>app/[id]/</c> gives <c>app/\[id]/</c>.
+    /// </summary>
+    private static string Escape(string folder)
+    {
+        return string.Concat(folder.Select(static character =>
+            SpecialCharacters.Contains(character, StringComparison.Ordinal) ? $@"\{character}" : $"{character}"));
+    }
+}
