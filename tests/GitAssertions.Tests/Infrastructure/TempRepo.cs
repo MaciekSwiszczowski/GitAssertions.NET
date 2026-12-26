@@ -59,7 +59,7 @@ internal sealed class TempRepo : IDisposable
     /// </param>
     public static TempRepo Create(string? parentFolder = null)
     {
-        TempRepo repo = CreateUnborn(parentFolder);
+        var repo = CreateUnborn(parentFolder);
         try
         {
             return repo.AddFile(InitialFile, $"initial{Lf}").Stage(InitialFile).Commit("Initial commit");
@@ -79,7 +79,7 @@ internal sealed class TempRepo : IDisposable
     /// <param name="parentFolder">The folder to make the repository's own folder in; see <see cref="Create"/>.</param>
     public static TempRepo CreateUnborn(string? parentFolder = null)
     {
-        TemporaryDirectory directory = parentFolder is null
+        var directory = parentFolder is null
             ? TemporaryDirectory.Create()
             : TemporaryDirectory.Create(FullPath.FromPath(parentFolder));
         Repository? repository = null;
@@ -123,7 +123,7 @@ internal sealed class TempRepo : IDisposable
     /// </summary>
     public TempRepo Commit(string message = "Commit")
     {
-        Signature signature = NextSignature();
+        var signature = NextSignature();
         Repo.Commit(message, signature, signature);
         return this;
     }
@@ -279,7 +279,7 @@ internal sealed class TempRepo : IDisposable
     /// </summary>
     private Signature NextSignature()
     {
-        DateTimeOffset when = FixtureEpoch.AddMinutes(_commitCount++);
+        var when = FixtureEpoch.AddMinutes(_commitCount++);
         return new Signature(AuthorName, AuthorEmail, when);
     }
 

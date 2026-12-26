@@ -54,7 +54,7 @@ public sealed class CheckResult
         IReadOnlyList<FixStep> fixes,
         IReadOnlyList<string> files)
     {
-        string message = FailureMessage.Format(rule, summary, entries, fixes);
+        var message = FailureMessage.Format(rule, summary, entries, fixes);
 
         // A sorted copy: the caller's list may change later, and a read-only list cannot be cast back and edited.
         return new CheckResult(rule, isHealthy: false, message, [.. files.Order(StringComparer.Ordinal)]);

@@ -21,7 +21,7 @@ internal static class NoOperationInProgressCheck
 
     public static CheckResult Run(Repository repository)
     {
-        CurrentOperation operation = repository.Info.CurrentOperation;
+        var operation = repository.Info.CurrentOperation;
 
         if (operation == CurrentOperation.None)
         {
@@ -39,7 +39,7 @@ internal static class NoOperationInProgressCheck
                 files: []);
         }
 
-        string? command = CommandOf(operation);
+        var command = CommandOf(operation);
         if (command is null)
         {
             // An operation with no command of its own yet (git am): libgit2's name for it, and a pointer to git

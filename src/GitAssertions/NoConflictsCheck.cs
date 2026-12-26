@@ -31,7 +31,7 @@ internal static class NoConflictsCheck
             return CheckResult.Healthy(Rule);
         }
 
-        string summary = paths.Length == 1
+        var summary = paths.Length == 1
             ? "1 file has unresolved conflicts."
             : string.Create(CultureInfo.InvariantCulture, $"{paths.Length} files have unresolved conflicts.");
 

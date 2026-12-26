@@ -50,14 +50,14 @@ public sealed class ScriptTests
     public async Task RunAll_AfterScript_MatchesItsVerifiedFile(string script)
     {
         // Arrange
-        string fileName = FilePrefix + script;
-        using TemporaryDirectory directory = TemporaryDirectory.Create();
+        var fileName = FilePrefix + script;
+        using var directory = TemporaryDirectory.Create();
         await GitScript.PlayAsync(Path.Combine(ScriptDirectory(), fileName + GitScript.Extension), directory.FullPath);
 
         // Act
-        RunAllResult result = GitAssert.Open(directory.FullPath).RunAll();
+        var result = GitAssert.Open(directory.FullPath).RunAll();
         List<GitAnswer> gitAnswers = [];
-        foreach (string[] question in GitQuestions)
+        foreach (var question in GitQuestions)
         {
             gitAnswers.Add(new GitAnswer(
                 $"git {string.Join(' ', question)}",

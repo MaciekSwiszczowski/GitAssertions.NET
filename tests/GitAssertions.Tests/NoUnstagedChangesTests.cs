@@ -32,10 +32,10 @@ public sealed class NoUnstagedChangesTests
     public async Task NoUnstagedChanges_CleanRepository_IsHealthy()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUnstagedChanges), result);
@@ -50,10 +50,10 @@ public sealed class NoUnstagedChangesTests
     public async Task NoUnstagedChanges_RepositoryWithNoCommits_IsHealthy()
     {
         // Arrange
-        using TempRepo repo = TempRepo.CreateUnborn();
+        using var repo = TempRepo.CreateUnborn();
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUnstagedChanges), result);
@@ -66,11 +66,11 @@ public sealed class NoUnstagedChangesTests
     public async Task NoUnstagedChanges_EditedTrackedFile_FailsAsModified()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile(TempRepo.InitialFile, $"changed{Lf}");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -84,11 +84,11 @@ public sealed class NoUnstagedChangesTests
     public async Task NoUnstagedChanges_DeletedTrackedFile_FailsAsDeleted()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.Delete(TempRepo.InitialFile);
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -101,12 +101,12 @@ public sealed class NoUnstagedChangesTests
     public async Task NoUnstagedChanges_DeletedAndEditedFiles_PrintsSpecExample()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("old.txt").Stage("old.txt").Commit("Add old.txt");
         repo.Delete("old.txt").AddFile(TempRepo.InitialFile, $"changed{Lf}");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -121,12 +121,12 @@ public sealed class NoUnstagedChangesTests
     public async Task NoUnstagedChanges_DeletedFileNamedAsShellCommandAndEditedFile_LeavesItOutOfCommands()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("$(rm -rf ~).txt").Stage("$(rm -rf ~).txt").Commit("Add the file");
         repo.Delete("$(rm -rf ~).txt").AddFile(TempRepo.InitialFile, $"changed{Lf}");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -140,12 +140,12 @@ public sealed class NoUnstagedChangesTests
     public async Task NoUnstagedChanges_OnlyUntrackedOrStagedChanges_IsHealthy()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("untracked.txt").AddFile("staged.txt").Stage("staged.txt");
         repo.AddFile(TempRepo.InitialFile, $"changed{Lf}").Stage(TempRepo.InitialFile);
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUnstagedChanges), result);
@@ -159,11 +159,11 @@ public sealed class NoUnstagedChangesTests
     public async Task NoUnstagedChanges_FileMovedWithoutGit_ListsOldPathAsDeleted()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("docs/readme.txt", $"initial{Lf}").Delete(TempRepo.InitialFile);
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -179,12 +179,12 @@ public sealed class NoUnstagedChangesTests
     {
         // Arrange
         // The two edits differ in length, so the second is a change whatever time the file system stamps on it.
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile(TempRepo.InitialFile, $"staged edit{Lf}").Stage(TempRepo.InitialFile);
         repo.AddFile(TempRepo.InitialFile, $"edited again after staging{Lf}");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -199,12 +199,12 @@ public sealed class NoUnstagedChangesTests
     {
         // Arrange
         // The two versions differ in length, so the second is a change whatever time the file system stamps on it.
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("new.txt", $"staged{Lf}").Stage("new.txt");
         repo.AddFile("new.txt", $"edited after staging{Lf}");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -218,11 +218,11 @@ public sealed class NoUnstagedChangesTests
     public async Task NoUnstagedChanges_NewFileStagedThenDeleted_FailsAsDeleted()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("new.txt").Stage("new.txt").Delete("new.txt");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -239,12 +239,12 @@ public sealed class NoUnstagedChangesTests
         // Arrange
         // The content differs in size from the empty file, so the write is a change whatever time the file system
         // stamps on it. LibGit2Sharp cannot record git add -N, and a real one is the script Intent_to_add_file.
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("notes.txt", string.Empty).Stage("notes.txt");
         repo.AddFile("notes.txt", $"notes{Lf}");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -259,12 +259,12 @@ public sealed class NoUnstagedChangesTests
     public async Task NoUnstagedChanges_EmptyFileStagedThenWrittenAndFileEdited_PrintsSpecExample()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("notes.txt", string.Empty).Stage("notes.txt");
         repo.AddFile("notes.txt", $"notes{Lf}").AddFile(TempRepo.InitialFile, $"changed{Lf}");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -279,12 +279,12 @@ public sealed class NoUnstagedChangesTests
     public async Task NoUnstagedChanges_EmptyFileStagedThenWrittenWithNoCommits_FailsAsIntentToAdd()
     {
         // Arrange
-        using TempRepo repo = TempRepo.CreateUnborn();
+        using var repo = TempRepo.CreateUnborn();
         repo.AddFile("notes.txt", string.Empty).Stage("notes.txt");
         repo.AddFile("notes.txt", $"notes{Lf}");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -300,12 +300,12 @@ public sealed class NoUnstagedChangesTests
     public async Task NoUnstagedChanges_EmptyCommittedFileWritten_FailsAsModified()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("empty.txt", string.Empty).Stage("empty.txt").Commit("Add empty.txt");
         repo.AddFile("empty.txt", $"written{Lf}");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -322,7 +322,7 @@ public sealed class NoUnstagedChangesTests
         // Arrange
         // Measured on 2026-11-20 with LibGit2Sharp 0.32.0: the status of a conflicted file reads Conflicted alone, with
         // no ModifiedInWorkdir, in the work-directory-only status this check reads.
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.CreateBranch("feature")
             .Checkout("feature")
             .AddFile(TempRepo.InitialFile, $"feature{Lf}")
@@ -335,7 +335,7 @@ public sealed class NoUnstagedChangesTests
             .Merge("feature");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUnstagedChanges), result);
@@ -352,7 +352,7 @@ public sealed class NoUnstagedChangesTests
         // Arrange
         // With core.autocrlf=true, Git commits LF and checks files out with CRLF, so the committed blob holds LF and
         // the file on disk holds CRLF: https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreautocrlf
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.Repo.Config.Set("core.autocrlf", true);
         repo.AddFile("windows.txt", $"line{CrLf}").Stage("windows.txt").Commit("Add windows.txt");
 
@@ -362,7 +362,7 @@ public sealed class NoUnstagedChangesTests
         File.SetLastWriteTimeUtc(Path.Combine(repo.Root, "windows.txt"), SavedAt);
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUnstagedChanges), result);
@@ -380,13 +380,13 @@ public sealed class NoUnstagedChangesTests
         // Arrange
         // Measured on 2026-11-19 with Git for Windows 2.56.0: git status lists the file as modified, and git diff
         // prints no change, only the warning "LF will be replaced by CRLF the next time Git touches it".
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.Repo.Config.Set("core.autocrlf", true);
         repo.AddFile("windows.txt", $"line{CrLf}").Stage("windows.txt").Commit("Add windows.txt");
         repo.AddFile("windows.txt", $"line{Lf}");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -406,12 +406,12 @@ public sealed class NoUnstagedChangesTests
         // https://git-scm.com/docs/git-config#Documentation/git-config.txt-corefileMode
         // TempRepo's Repository.Init sets it on Windows too. It is set here as well, so the test means the same on a
         // file system that can hold the bit.
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.Repo.Config.Set("core.filemode", false);
         repo.AddFile("build.sh", $"echo build{Lf}").StageAsExecutable("build.sh").Commit("Add build.sh");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUnstagedChanges), result);

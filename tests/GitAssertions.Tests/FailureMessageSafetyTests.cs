@@ -69,7 +69,7 @@ public sealed class FailureMessageSafetyTests
     public void Failing_PathWithShellCharacter_IsListedButLeftOutOfCommands(string path)
     {
         // Act
-        CheckResult result = Fail(path, PlainPath);
+        var result = Fail(path, PlainPath);
 
         // Assert
         result.Message.ShouldBe(
@@ -101,7 +101,7 @@ public sealed class FailureMessageSafetyTests
     public void Failing_PathWithControlFormatOrBackslash_PrintsEscapedOnOneLine(string path, string printed)
     {
         // Act
-        CheckResult result = Fail(path, PlainPath);
+        var result = Fail(path, PlainPath);
 
         // Assert
         result.Message.ShouldBe(
@@ -121,7 +121,7 @@ public sealed class FailureMessageSafetyTests
     public void Failing_NoPathIsShellSafe_PrintsNoCommandLinesOnlyTheNote()
     {
         // Act
-        CheckResult result = CheckResult.Failing(
+        var result = CheckResult.Failing(
             Rule,
             Summary,
             [FailureEntry.Path("$(touch pwned).txt"), FailureEntry.Path("a;b.txt")],
@@ -146,7 +146,7 @@ public sealed class FailureMessageSafetyTests
     public void Failing_UnsafePathAndNoCommandTakesPaths_HasNoNote()
     {
         // Act
-        CheckResult result = CheckResult.Failing(
+        var result = CheckResult.Failing(
             Rule, Summary, [FailureEntry.Path("a;b.txt")], [FixStep.WithCommand("Fix:", "git commit")], ["a;b.txt"]);
 
         // Assert
@@ -165,7 +165,7 @@ public sealed class FailureMessageSafetyTests
     public void Failing_FolderWithShellCharacter_IsListedButLeftOutOfCommands()
     {
         // Act
-        CheckResult result = CheckResult.Failing(
+        var result = CheckResult.Failing(
             Rule,
             Summary,
             [FailureEntry.Folder("$(touch pwned)/", 3), FailureEntry.Folder("bin/", 12)],
@@ -190,7 +190,7 @@ public sealed class FailureMessageSafetyTests
     public void Failing_PathWithNewline_FilesHoldsTheRawPath()
     {
         // Act
-        CheckResult result = Fail($"a{Lf}b.txt");
+        var result = Fail($"a{Lf}b.txt");
 
         // Assert
         result.Files.ShouldBe([$"a{Lf}b.txt"]);
@@ -207,7 +207,7 @@ public sealed class FailureMessageSafetyTests
         string[] paths = [.. Enumerable.Range(0, 25).Select(static number => $"{number:00}{new string('m', 298)}")];
 
         // Act
-        CheckResult result = Fail(paths);
+        var result = Fail(paths);
 
         // Assert
         result.Files.ShouldBe(paths);
@@ -223,10 +223,10 @@ public sealed class FailureMessageSafetyTests
     public void Failing_PathOverTheLengthLimit_IsShortenedAndLeftOutOfCommands(int length)
     {
         // Arrange
-        string path = LongPath(length);
+        var path = LongPath(length);
 
         // Act
-        CheckResult result = Fail(path, PlainPath);
+        var result = Fail(path, PlainPath);
 
         // Assert
         result.Message.ShouldBe(
@@ -249,12 +249,12 @@ public sealed class FailureMessageSafetyTests
     {
         // Arrange
         const string emoji = "\U0001F600";
-        string path = new string('a', ShortenedHead - 1) + emoji + new string('m', 40) + emoji +
+        var path = new string('a', ShortenedHead - 1) + emoji + new string('m', 40) + emoji +
                       new string('z', ShortenedTail - 1);
-        string printed = new string('a', ShortenedHead - 1) + "..." + new string('z', ShortenedTail - 1);
+        var printed = new string('a', ShortenedHead - 1) + "..." + new string('z', ShortenedTail - 1);
 
         // Act
-        CheckResult result = Fail(path, PlainPath);
+        var result = Fail(path, PlainPath);
 
         // Assert
         path.Length.ShouldBe(202);
@@ -275,10 +275,10 @@ public sealed class FailureMessageSafetyTests
     public void Failing_PathOfExactlyTheLengthLimit_IsListedWholeAndKeptInCommands()
     {
         // Arrange
-        string path = LongPath(LongestWholePath);
+        var path = LongPath(LongestWholePath);
 
         // Act
-        CheckResult result = Fail(path, PlainPath);
+        var result = Fail(path, PlainPath);
 
         // Assert
         result.Message.ShouldBe(
@@ -297,7 +297,7 @@ public sealed class FailureMessageSafetyTests
     public void Failing_MessageOfExactlyTheLimit_IsNotCut()
     {
         // Act
-        CheckResult result = FailWithEntriesThatFillTheLimit(lastPathLength: 10);
+        var result = FailWithEntriesThatFillTheLimit(lastPathLength: 10);
 
         // Assert
         result.Message.Length.ShouldBe(MessageLimit);
@@ -314,7 +314,7 @@ public sealed class FailureMessageSafetyTests
     public void Failing_MessageOneCharacterOverTheLimit_IsCutAtAFullLineAndMarked()
     {
         // Act
-        CheckResult result = FailWithEntriesThatFillTheLimit(lastPathLength: 11);
+        var result = FailWithEntriesThatFillTheLimit(lastPathLength: 11);
 
         // Assert
         result.Message.Length.ShouldBe(14_415);
@@ -332,7 +332,7 @@ public sealed class FailureMessageSafetyTests
     {
         // Act
         // A summary 11 characters shorter than the other tests', and a last path that makes up for it.
-        CheckResult result = FailWithEntriesThatFillTheLimit(lastPathLength: 22, summary: "Found.");
+        var result = FailWithEntriesThatFillTheLimit(lastPathLength: 22, summary: "Found.");
 
         // Assert
         result.Message.Length.ShouldBe(MessageLimit);

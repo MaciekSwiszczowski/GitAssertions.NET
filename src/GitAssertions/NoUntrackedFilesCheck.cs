@@ -40,7 +40,7 @@ internal static class NoUntrackedFilesCheck
             return CheckResult.Healthy(Rule);
         }
 
-        string summary = paths.Length == 1
+        var summary = paths.Length == 1
             ? "1 untracked file found."
             : string.Create(CultureInfo.InvariantCulture, $"{paths.Length} untracked files found.");
 

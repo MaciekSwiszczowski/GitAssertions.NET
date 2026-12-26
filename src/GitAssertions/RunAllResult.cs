@@ -49,7 +49,7 @@ public sealed class RunAllResult
         // array or a List<T> and edited, as an array assigned here would be.
         IReadOnlyList<CheckResult> failures = [.. results.Where(static result => !result.IsHealthy)];
 
-        string message = failures.Count == 0
+        var message = failures.Count == 0
             ? HealthyMessage
             : string.Create(CultureInfo.InvariantCulture, $"{failures.Count} of {results.Count} Git checks failed.")
               + string.Concat(failures.Select(static failure => LineBreak.Lf + LineBreak.Lf + failure.Message));

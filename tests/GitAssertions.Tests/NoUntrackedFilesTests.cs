@@ -20,10 +20,10 @@ public sealed class NoUntrackedFilesTests
     public async Task NoUntrackedFiles_CleanRepository_IsHealthy()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUntrackedFiles), result);
@@ -37,10 +37,10 @@ public sealed class NoUntrackedFilesTests
     public async Task NoUntrackedFiles_RepositoryWithNoCommits_IsHealthy()
     {
         // Arrange
-        using TempRepo repo = TempRepo.CreateUnborn();
+        using var repo = TempRepo.CreateUnborn();
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUntrackedFiles), result);
@@ -53,11 +53,11 @@ public sealed class NoUntrackedFilesTests
     public async Task NoUntrackedFiles_NewFileInRoot_FailsAndListsIt()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("notes.txt");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -71,11 +71,11 @@ public sealed class NoUntrackedFilesTests
     public async Task NoUntrackedFiles_TwoFilesInNewFolders_PrintsSpecExample()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("tmp/notes.txt").AddFile("docs/my notes.md");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -91,11 +91,11 @@ public sealed class NoUntrackedFilesTests
         // Arrange
         // The check matches git status --untracked-files=all, which lists each file in a new folder; the default
         // mode lists only the folder: https://git-scm.com/docs/git-status
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("tmp/a.txt").AddFile("tmp/sub/deeper/b.txt");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -113,11 +113,11 @@ public sealed class NoUntrackedFilesTests
         // Arrange
         // One row per gitignore pattern shape: a glob, a trailing slash (a folder and all below it), and a leading
         // slash (anchored to the folder of the .gitignore): https://git-scm.com/docs/gitignore
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddGitIgnore(pattern).Stage(".gitignore").Commit("Ignore build output").AddFile(path);
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUntrackedFiles), result);
@@ -130,11 +130,11 @@ public sealed class NoUntrackedFilesTests
     public async Task NoUntrackedFiles_EmptyFolders_IsHealthy()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         Directory.CreateDirectory(Path.Combine(repo.Root, "empty", "nested"));
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUntrackedFiles), result);
@@ -148,12 +148,12 @@ public sealed class NoUntrackedFilesTests
     public async Task NoUntrackedFiles_OnlyTrackedOrStagedChanges_IsHealthy()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("edited.txt").AddFile("deleted.txt").Stage("edited.txt", "deleted.txt").Commit("Add two files");
         repo.AddFile("edited.txt", $"changed{Lf}").Delete("deleted.txt").AddFile("staged.txt").Stage("staged.txt");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUntrackedFiles), result);
@@ -167,11 +167,11 @@ public sealed class NoUntrackedFilesTests
     public async Task NoUntrackedFiles_FileMovedWithoutGit_ListsNewPath()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("docs/readme.txt", $"initial{Lf}").Delete(TempRepo.InitialFile);
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -187,11 +187,11 @@ public sealed class NoUntrackedFilesTests
     public async Task NoUntrackedFiles_FileNamedAsShellCommandNextToPlainFile_LeavesItOutOfCommands()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("$(rm -rf ~).txt").AddFile("tmp/notes.txt");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -205,11 +205,11 @@ public sealed class NoUntrackedFilesTests
     public async Task NoUntrackedFiles_OnlyFileNamedAsShellCommand_PrintsNoCommands()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("$(rm -rf ~).txt");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
 
         // Assert
         await CheckResultSnapshot.Verify(result);

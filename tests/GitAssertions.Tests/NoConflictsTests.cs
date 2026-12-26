@@ -27,10 +27,10 @@ public sealed class NoConflictsTests
     public async Task NoConflicts_CleanRepository_IsHealthy()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = GitAssert.Open(repo.Root).NoConflicts();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoConflicts), result);
@@ -43,10 +43,10 @@ public sealed class NoConflictsTests
     public async Task NoConflicts_RepositoryWithNoCommits_IsHealthy()
     {
         // Arrange
-        using TempRepo repo = TempRepo.CreateUnborn();
+        using var repo = TempRepo.CreateUnborn();
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = GitAssert.Open(repo.Root).NoConflicts();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoConflicts), result);
@@ -60,7 +60,7 @@ public sealed class NoConflictsTests
     public async Task NoConflicts_MergeEditedSameLine_PrintsSpecExample()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile(Program, $"Console.WriteLine(\"base\");{Lf}").Stage(Program).Commit("Add Program.cs");
         MergeDivergedBranches(
             repo,
@@ -68,7 +68,7 @@ public sealed class NoConflictsTests
             onMain: static branch => branch.AddFile(Program, $"Console.WriteLine(\"main\");{Lf}").Stage(Program));
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = GitAssert.Open(repo.Root).NoConflicts();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -82,7 +82,7 @@ public sealed class NoConflictsTests
     public async Task NoConflicts_MergeConflictsInTwoFiles_ListsBoth()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile(Program, $"Console.WriteLine(\"base\");{Lf}").Stage(Program).Commit("Add Program.cs");
         MergeDivergedBranches(
             repo,
@@ -96,7 +96,7 @@ public sealed class NoConflictsTests
                 .Stage(TempRepo.InitialFile, Program));
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = GitAssert.Open(repo.Root).NoConflicts();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -113,7 +113,7 @@ public sealed class NoConflictsTests
         // Arrange
         // A healthy result cannot show that the merge stopped first. That this merge leaves readme.txt conflicted is
         // pinned by TempRepoScenarioTests.Merge_BranchEditedSameLine_LeavesConflictAndMergeInProgress.
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         MergeDivergedBranches(
             repo,
             onFeature: static branch => branch.AddFile(TempRepo.InitialFile, $"feature{Lf}").Stage(TempRepo.InitialFile),
@@ -121,7 +121,7 @@ public sealed class NoConflictsTests
         repo.AddFile(TempRepo.InitialFile, $"resolved{Lf}").Stage(TempRepo.InitialFile);
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = GitAssert.Open(repo.Root).NoConflicts();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoConflicts), result);
@@ -138,7 +138,7 @@ public sealed class NoConflictsTests
         // Arrange
         // That this merge writes conflict markers into readme.txt is pinned by
         // TempRepoScenarioTests.Merge_BranchEditedSameLine_LeavesConflictAndMergeInProgress.
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         MergeDivergedBranches(
             repo,
             onFeature: static branch => branch.AddFile(TempRepo.InitialFile, $"feature{Lf}").Stage(TempRepo.InitialFile),
@@ -146,7 +146,7 @@ public sealed class NoConflictsTests
         repo.Stage(TempRepo.InitialFile);
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = GitAssert.Open(repo.Root).NoConflicts();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoConflicts), result);
@@ -164,14 +164,14 @@ public sealed class NoConflictsTests
         // Arrange
         // Measured on 2026-11-20 with Git for Windows 2.56.0: git ls-files -u lists stages 1 and 3 only, and git add
         // resolves the file whether it was kept or deleted.
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         MergeDivergedBranches(
             repo,
             onFeature: static branch => branch.AddFile(TempRepo.InitialFile, $"feature{Lf}").Stage(TempRepo.InitialFile),
             onMain: static branch => branch.Delete(TempRepo.InitialFile).Stage(TempRepo.InitialFile));
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = GitAssert.Open(repo.Root).NoConflicts();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -189,14 +189,14 @@ public sealed class NoConflictsTests
         // stage 3 theirs: https://git-scm.com/docs/git-merge#_how_conflicts_are_presented
         // Measured on 2026-11-20 with Git for Windows 2.56.0: for this conflict git ls-files -u lists stages 2 and 3
         // only, because the file has no ancestor.
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         MergeDivergedBranches(
             repo,
             onFeature: static branch => branch.AddFile("new.txt", $"feature{Lf}").Stage("new.txt"),
             onMain: static branch => branch.AddFile("new.txt", $"main{Lf}").Stage("new.txt"));
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = GitAssert.Open(repo.Root).NoConflicts();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -215,7 +215,7 @@ public sealed class NoConflictsTests
         // https://git-scm.com/docs/gitattributes#_marking_files_as_binary
         // Measured on 2026-11-20 with Git for Windows 2.56.0: git merge prints "Cannot merge binary files", git status
         // shows UU, and the file holds no conflict markers.
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("data.bin", "\0base").Stage("data.bin").Commit("Add data.bin");
         MergeDivergedBranches(
             repo,
@@ -223,7 +223,7 @@ public sealed class NoConflictsTests
             onMain: static branch => branch.AddFile("data.bin", "\0main").Stage("data.bin"));
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = GitAssert.Open(repo.Root).NoConflicts();
 
         // Assert
         await CheckResultSnapshot.Verify(result);

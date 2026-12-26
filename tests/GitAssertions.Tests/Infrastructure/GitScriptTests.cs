@@ -19,11 +19,11 @@ public sealed class GitScriptTests
     public async Task PlayAsync_UnknownInstruction_ThrowsNamingTheLine()
     {
         // Arrange
-        await using TemporaryDirectory directory = TemporaryDirectory.Create();
+        await using var directory = TemporaryDirectory.Create();
 
         // Act
-        InvalidOperationException exception = await Should.ThrowAsync<InvalidOperationException>(
-            PlayAsync(directory, $"# comment{Lf}rm readme.txt{Lf}"));
+        var exception = await Should.ThrowAsync<InvalidOperationException>(
+            () => PlayAsync(directory, $"# comment{Lf}rm readme.txt{Lf}"));
 
         // Assert
         exception.Message.ShouldBe(
@@ -86,11 +86,11 @@ public sealed class GitScriptTests
     public async Task PlayAsync_MalformedLine_ThrowsNamingTheLine(string line, string expectedMessage)
     {
         // Arrange
-        await using TemporaryDirectory directory = TemporaryDirectory.Create();
+        await using var directory = TemporaryDirectory.Create();
 
         // Act
-        InvalidOperationException exception = await Should.ThrowAsync<InvalidOperationException>(
-            PlayAsync(directory, line + Lf));
+        var exception = await Should.ThrowAsync<InvalidOperationException>(
+            () => PlayAsync(directory, line + Lf));
 
         // Assert
         exception.Message.ShouldBe(expectedMessage);
@@ -105,11 +105,11 @@ public sealed class GitScriptTests
     public async Task PlayAsync_ConvertingMissingFile_ThrowsNamingTheFile(string instruction)
     {
         // Arrange
-        await using TemporaryDirectory directory = TemporaryDirectory.Create();
+        await using var directory = TemporaryDirectory.Create();
 
         // Act
-        InvalidOperationException exception = await Should.ThrowAsync<InvalidOperationException>(
-            PlayAsync(directory, $"{instruction} readme.txt{Lf}"));
+        var exception = await Should.ThrowAsync<InvalidOperationException>(
+            () => PlayAsync(directory, $"{instruction} readme.txt{Lf}"));
 
         // Assert
         exception.Message.ShouldBe(
@@ -124,7 +124,7 @@ public sealed class GitScriptTests
     public async Task PlayAsync_EchoIntoNewFolder_WritesContentAndLineBreak()
     {
         // Arrange
-        await using TemporaryDirectory directory = TemporaryDirectory.Create();
+        await using var directory = TemporaryDirectory.Create();
 
         // Act
         await PlayAsync(directory, $"echo notes tmp/notes.txt{Lf}");
@@ -141,7 +141,7 @@ public sealed class GitScriptTests
     public async Task PlayAsync_EchoQuotedContent_WritesOneLineWithTheSpaces()
     {
         // Arrange
-        await using TemporaryDirectory directory = TemporaryDirectory.Create();
+        await using var directory = TemporaryDirectory.Create();
 
         // Act
         await PlayAsync(directory, $"echo \"* text=auto\" .gitattributes{Lf}");
@@ -157,7 +157,7 @@ public sealed class GitScriptTests
     public async Task PlayAsync_EchoQuotedPath_WritesTheFileNamedWithTheSpace()
     {
         // Arrange
-        await using TemporaryDirectory directory = TemporaryDirectory.Create();
+        await using var directory = TemporaryDirectory.Create();
 
         // Act
         await PlayAsync(directory, $"echo notes \"my notes.txt\"{Lf}");
@@ -173,7 +173,7 @@ public sealed class GitScriptTests
     public async Task PlayAsync_EchoEmptyQuotes_WritesOnlyTheLineBreak()
     {
         // Arrange
-        await using TemporaryDirectory directory = TemporaryDirectory.Create();
+        await using var directory = TemporaryDirectory.Create();
 
         // Act
         await PlayAsync(directory, $"echo \"\" blank.txt{Lf}");
@@ -189,7 +189,7 @@ public sealed class GitScriptTests
     public async Task PlayAsync_EchoIntoExistingFile_ReplacesItsContent()
     {
         // Arrange
-        await using TemporaryDirectory directory = TemporaryDirectory.Create();
+        await using var directory = TemporaryDirectory.Create();
 
         // Act
         await PlayAsync(directory, $"echo first notes.txt{Lf}echo second notes.txt{Lf}");
@@ -206,7 +206,7 @@ public sealed class GitScriptTests
     public async Task PlayAsync_AppendToExistingFile_AddsALineAtTheEnd()
     {
         // Arrange
-        await using TemporaryDirectory directory = TemporaryDirectory.Create();
+        await using var directory = TemporaryDirectory.Create();
 
         // Act
         await PlayAsync(directory, $"echo bin/* .gitignore{Lf}append !bin/keep.txt .gitignore{Lf}");
@@ -222,7 +222,7 @@ public sealed class GitScriptTests
     public async Task PlayAsync_AppendToMissingFile_CreatesItAndItsFolder()
     {
         // Arrange
-        await using TemporaryDirectory directory = TemporaryDirectory.Create();
+        await using var directory = TemporaryDirectory.Create();
 
         // Act
         await PlayAsync(directory, $"append \"first line\" docs/notes.txt{Lf}");
@@ -252,7 +252,7 @@ public sealed class GitScriptTests
         string instruction, string description, string content, string expected)
     {
         // Arrange
-        await using TemporaryDirectory directory = TemporaryDirectory.Create();
+        await using var directory = TemporaryDirectory.Create();
         string path = directory.GetFullPath("readme.txt");
         await File.WriteAllBytesAsync(path, Encoding.UTF8.GetBytes(content), TestContext.Current.CancellationToken);
 
@@ -260,7 +260,7 @@ public sealed class GitScriptTests
         await PlayAsync(directory, $"{instruction} readme.txt{Lf}");
 
         // Assert
-        byte[] bytes = await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken);
+        var bytes = await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken);
         Encoding.UTF8.GetString(bytes).ShouldBe(expected, description);
     }
 
@@ -273,8 +273,8 @@ public sealed class GitScriptTests
     public async Task PlayAsync_ConvertFileWithBom_KeepsTheBom(string instruction, string content, string expected)
     {
         // Arrange
-        await using TemporaryDirectory directory = TemporaryDirectory.Create();
-        byte[] bom = Encoding.UTF8.GetPreamble();
+        await using var directory = TemporaryDirectory.Create();
+        var bom = Encoding.UTF8.GetPreamble();
         string path = directory.GetFullPath("readme.txt");
         await File.WriteAllBytesAsync(
             path, [.. bom, .. Encoding.UTF8.GetBytes(content)], TestContext.Current.CancellationToken);
@@ -283,7 +283,7 @@ public sealed class GitScriptTests
         await PlayAsync(directory, $"{instruction} readme.txt{Lf}");
 
         // Assert
-        byte[] bytes = await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken);
+        var bytes = await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken);
         bytes.ShouldBe([.. bom, .. Encoding.UTF8.GetBytes(expected)]);
     }
 
@@ -297,7 +297,7 @@ public sealed class GitScriptTests
     public async Task PlayAsync_ConvertFileAlreadyConverted_RewritesIt(string instruction, string content)
     {
         // Arrange
-        await using TemporaryDirectory directory = TemporaryDirectory.Create();
+        await using var directory = TemporaryDirectory.Create();
         string path = directory.GetFullPath("readme.txt");
         await File.WriteAllTextAsync(path, content, TestContext.Current.CancellationToken);
         File.SetLastWriteTimeUtc(path, LongAgo);

@@ -49,7 +49,7 @@ internal sealed class FailureEntry
     /// </summary>
     public static FailureEntry Folder(string folder, int fileCount)
     {
-        string files = fileCount == 1 ? "1 file" : string.Create(CultureInfo.InvariantCulture, $"{fileCount} files");
+        var files = fileCount == 1 ? "1 file" : string.Create(CultureInfo.InvariantCulture, $"{fileCount} files");
         return new FailureEntry(kind: null, folder, $"({files})");
     }
 }

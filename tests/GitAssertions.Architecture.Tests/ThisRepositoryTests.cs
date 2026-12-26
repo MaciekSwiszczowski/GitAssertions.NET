@@ -33,7 +33,7 @@ public sealed class ThisRepositoryTests
     public Task NoUntrackedFiles_ThisRepository_IsHealthy()
     {
         // Act
-        CheckResult result = GitAssert.Open(RepositoryRoot).NoUntrackedFiles();
+        var result = GitAssert.Open(RepositoryRoot).NoUntrackedFiles();
 
         // Assert
         return CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUntrackedFiles), result);
@@ -47,7 +47,7 @@ public sealed class ThisRepositoryTests
     public Task NoUnstagedChanges_ThisRepository_IsHealthy()
     {
         // Act
-        CheckResult result = GitAssert.Open(RepositoryRoot).NoUnstagedChanges();
+        var result = GitAssert.Open(RepositoryRoot).NoUnstagedChanges();
 
         // Assert
         return CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUnstagedChanges), result);
@@ -62,7 +62,7 @@ public sealed class ThisRepositoryTests
     public Task NoConflicts_ThisRepository_IsHealthy()
     {
         // Act
-        CheckResult result = GitAssert.Open(RepositoryRoot).NoConflicts();
+        var result = GitAssert.Open(RepositoryRoot).NoConflicts();
 
         // Assert
         return CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoConflicts), result);
@@ -77,7 +77,7 @@ public sealed class ThisRepositoryTests
     public Task NoOperationInProgress_ThisRepository_IsHealthy()
     {
         // Act
-        CheckResult result = GitAssert.Open(RepositoryRoot).NoOperationInProgress();
+        var result = GitAssert.Open(RepositoryRoot).NoOperationInProgress();
 
         // Assert
         return CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoOperationInProgress), result);
@@ -92,7 +92,7 @@ public sealed class ThisRepositoryTests
     public Task NoTrackedIgnoredFiles_ThisRepository_IsHealthy()
     {
         // Act
-        CheckResult result = GitAssert.Open(RepositoryRoot).NoTrackedIgnoredFiles();
+        var result = GitAssert.Open(RepositoryRoot).NoTrackedIgnoredFiles();
 
         // Assert
         return CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -106,7 +106,7 @@ public sealed class ThisRepositoryTests
     public Task RunAll_ThisRepository_IsHealthy()
     {
         // Act
-        RunAllResult result = GitAssert.Open(RepositoryRoot).RunAll();
+        var result = GitAssert.Open(RepositoryRoot).RunAll();
 
         // Assert
         return CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.RunAll), result);

@@ -41,7 +41,7 @@ public sealed class GitAssert
     public static GitAssert Open(string repoPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(repoPath);
-        string fullPath = Path.GetFullPath(repoPath);
+        var fullPath = Path.GetFullPath(repoPath);
 
         if (!WithoutLibGit2SharpExceptions(() => Repository.IsValid(fullPath)))
         {
@@ -50,7 +50,7 @@ public sealed class GitAssert
                 nameof(repoPath));
         }
 
-        GitAssert git = new(fullPath);
+        var git = new GitAssert(fullPath);
 
         // Every check reads the working tree. Without this, a bare repository would pass here and fail every check.
         if (git.Read(static repository => repository.Info.IsBare))
@@ -171,7 +171,7 @@ public sealed class GitAssert
     {
         return WithoutLibGit2SharpExceptions(() =>
         {
-            using Repository repository = new(_repoPath);
+            using var repository = new Repository(_repoPath);
             return read(repository);
         });
     }

@@ -76,7 +76,7 @@ internal sealed class CommandTraps
     /// </summary>
     public static async Task<CommandTraps> ArmAsync(TempRepo repo)
     {
-        CancellationToken cancellation = TestContext.Current.CancellationToken;
+        var cancellation = TestContext.Current.CancellationToken;
 
         repo.AddFile(TrappedFile, CommittedContent)
             .AddFile(ProcessedFile, CommittedContent)
@@ -84,10 +84,10 @@ internal sealed class CommandTraps
             .Stage(TrappedFile, ProcessedFile, ".gitattributes")
             .Commit("Add the files the traps watch");
 
-        string gitFolder = Path.Combine(repo.Root, ".git");
-        string markerFolder = Path.Combine(gitFolder, "trap-markers");
+        var gitFolder = Path.Combine(repo.Root, ".git");
+        var markerFolder = Path.Combine(gitFolder, "trap-markers");
         Directory.CreateDirectory(markerFolder);
-        CommandTraps traps = new(markerFolder);
+        var traps = new CommandTraps(markerFolder);
 
         Directory.CreateDirectory(Path.Combine(gitFolder, "hooks"));
         await traps.WriteScriptAsync(Path.Combine(gitFolder, "hooks", PreCommit), PreCommit, cancellation);

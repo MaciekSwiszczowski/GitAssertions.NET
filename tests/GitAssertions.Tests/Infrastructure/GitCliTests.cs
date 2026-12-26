@@ -33,7 +33,7 @@ public sealed partial class GitCliTests
     public async Task GitAsync_AddNewFile_ChangesStatusToNewInIndex()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("new.txt");
 
         // Act
@@ -55,11 +55,11 @@ public sealed partial class GitCliTests
     public async Task GitAsync_Commit_UsesTheFixedAuthorAndCommitter()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
         await repo.GitAsync("commit", "--allow-empty", "-m", "Empty");
-        string log = await repo.GitAsync("log", "-1", "--date=unix", "--format=%an <%ae> %ad | %cn <%ce> %cd");
+        var log = await repo.GitAsync("log", "-1", "--date=unix", "--format=%an <%ae> %ad | %cn <%ce> %cd");
 
         // Assert
         log.TrimEnd().ShouldBe($"{FixtureAuthor} 1577880000 | {FixtureAuthor} 1577880000");
@@ -75,10 +75,10 @@ public sealed partial class GitCliTests
     public async Task GitAsync_ConfigList_ReadsOnlyTheRepositoryAndTheCommandLine()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
-        string[] lines = await ConfigListAsync(repo);
+        var lines = await ConfigListAsync(repo);
 
         // Assert
         lines.ShouldNotBeEmpty();
@@ -97,10 +97,10 @@ public sealed partial class GitCliTests
     public async Task GitAsync_ConfigList_HoldsTheFiveCommandLineValues()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
-        string[] lines = await ConfigListAsync(repo);
+        var lines = await ConfigListAsync(repo);
 
         // Assert
         lines.Where(static line => line.StartsWith("command line:", StringComparison.Ordinal))
@@ -126,11 +126,11 @@ public sealed partial class GitCliTests
     public async Task GitAsync_CommitWithoutMessage_DoesNotWaitForAnEditor()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
         await repo.GitAsync("commit", "--allow-empty", "--allow-empty-message");
-        string subject = await repo.GitAsync("log", "-1", "--format=%s");
+        var subject = await repo.GitAsync("log", "-1", "--format=%s");
 
         // Assert
         subject.Trim().ShouldBeEmpty();
@@ -146,11 +146,11 @@ public sealed partial class GitCliTests
     public async Task GitAsync_FailingCommand_ThrowsNamingTheCommandItsExitCodeAndWhatGitSaid()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
-        InvalidOperationException exception =
-            await Should.ThrowAsync<InvalidOperationException>(repo.GitAsync("no-such-command"));
+        var exception = await Should.ThrowAsync<InvalidOperationException>(
+            async () => await repo.GitAsync("no-such-command"));
 
         // Assert
         exception.Message.ShouldContain("git no-such-command");
@@ -169,11 +169,11 @@ public sealed partial class GitCliTests
     public async Task RunAsync_CommandOutlivesTheTimeout_KillsGitAndThrowsTimeoutException()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
-        TimeoutException exception = await Should.ThrowAsync<TimeoutException>(
-            GitCli.RunAsync(
+        var exception = await Should.ThrowAsync<TimeoutException>(
+            async () => await GitCli.RunAsync(
                 repo.Root,
                 ["-c", "alias.hang=!sleep 600", "hang"],
                 TempRepo.GitCliSignature,
@@ -182,7 +182,7 @@ public sealed partial class GitCliTests
 
         // Assert
         exception.Message.ShouldContain("git -c alias.hang=!sleep 600 hang");
-        Match processId = ProcessIdInMessage.Match(exception.Message);
+        var processId = ProcessIdInMessage.Match(exception.Message);
         processId.Success.ShouldBeTrue(exception.Message);
         Should.Throw<ArgumentException>(() => Process.GetProcessById(int.Parse(processId.Groups["pid"].Value)));
     }
@@ -197,14 +197,17 @@ public sealed partial class GitCliTests
     public async Task RunAsync_CallerCancels_KillsGitAndThrowsOperationCanceledException()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
-        using CancellationTokenSource cancellation =
-            CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var repo = TempRepo.Create();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cancellation.CancelAfter(TimeSpan.FromSeconds(1));
 
         // Act and assert
         await Should.ThrowAsync<OperationCanceledException>(
-            GitCli.RunAsync(repo.Root, ["-c", "alias.hang=!sleep 600", "hang"], TempRepo.GitCliSignature, cancellation.Token));
+            async () => await GitCli.RunAsync(
+                repo.Root,
+                ["-c", "alias.hang=!sleep 600", "hang"],
+                TempRepo.GitCliSignature,
+                cancellation.Token));
     }
 
     // Trigger: A test author runs a git command that writes 300,000 bytes to standard error, as git does with a
@@ -217,10 +220,10 @@ public sealed partial class GitCliTests
     public async Task GitAsync_CommandFillsStandardErrorPipe_CompletesInsteadOfDeadlocking()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
-        string output = await repo.GitAsync("-c", "alias.noisy=!yes error | head -c 300000 >&2", "noisy");
+        var output = await repo.GitAsync("-c", "alias.noisy=!yes error | head -c 300000 >&2", "noisy");
 
         // Assert
         output.ShouldBeEmpty();
@@ -235,7 +238,7 @@ public sealed partial class GitCliTests
     public void CreateEnvironment_InheritedGitVariables_AreRemovedAndNothingElseIsTouched()
     {
         // Act
-        IReadOnlyDictionary<string, string?> environment = GitCli.CreateEnvironment(
+        var environment = GitCli.CreateEnvironment(
             ["GIT_DIR", "GIT_INDEX_FILE", "git_work_tree", "GITHUB_ACTIONS", "PATH"],
             "empty-config-home",
             TempRepo.GitCliSignature);
@@ -258,12 +261,11 @@ public sealed partial class GitCliTests
     public void CreateEnvironment_InheritedVariableTheRunnerSets_KeepsTheRunnersValue()
     {
         // Arrange
-        GitSignature signature =
-            new("Fixture", "fixture@example.com", new DateTimeOffset(2021, 6, 30, 12, 0, 0, TimeSpan.FromHours(2)));
+        var signature = new GitSignature(
+            "Fixture", "fixture@example.com", new DateTimeOffset(2021, 6, 30, 12, 0, 0, TimeSpan.FromHours(2)));
 
         // Act
-        IReadOnlyDictionary<string, string?> environment =
-            GitCli.CreateEnvironment(["GIT_EDITOR", "GIT_AUTHOR_NAME"], "empty-config-home", signature);
+        var environment = GitCli.CreateEnvironment(["GIT_EDITOR", "GIT_AUTHOR_NAME"], "empty-config-home", signature);
 
         // Assert
         environment.Where(static pair => pair.Value is not null && pair.Key != "GIT_CONFIG_GLOBAL")
@@ -296,11 +298,10 @@ public sealed partial class GitCliTests
     public void CreateEnvironment_Always_PointsTheGlobalConfigAtTheNullDevice()
     {
         // Act
-        IReadOnlyDictionary<string, string?> environment =
-            GitCli.CreateEnvironment([], "empty-config-home", TempRepo.GitCliSignature);
+        var environment = GitCli.CreateEnvironment([], "empty-config-home", TempRepo.GitCliSignature);
 
         // Assert
-        environment["GIT_CONFIG_GLOBAL"].ShouldBeOneOf("NUL", "/dev/null");
+        environment["GIT_CONFIG_GLOBAL"].ShouldBeOneOf(["NUL", "/dev/null"]);
     }
 
     // Trigger: A test author runs the integration tests on a machine with git 2.32 or later, which is the first
@@ -314,7 +315,7 @@ public sealed partial class GitCliTests
     public void RequireSupported_GitFrom2_32_ReturnsItsVersion(string output, int major, int minor, int patch)
     {
         // Act
-        Version version = GitCli.RequireSupported(output);
+        var version = GitCli.RequireSupported(output);
 
         // Assert
         version.ShouldBe(new Version(major, minor, patch));
@@ -329,7 +330,7 @@ public sealed partial class GitCliTests
     public void RequireSupported_GitOlderThan2_32_ThrowsSayingToUpdateGit()
     {
         // Assert
-        InvalidOperationException exception =
+        var exception =
             Should.Throw<InvalidOperationException>(static () => GitCli.RequireSupported("git version 2.31.1"));
         exception.Message.ShouldContain("git 2.31.1 is older than 2.32");
         exception.Message.ShouldContain("Update git");
@@ -342,8 +343,7 @@ public sealed partial class GitCliTests
     public void RequireSupported_OutputWithoutAVersion_ThrowsSayingToInstallGit()
     {
         // Assert
-        InvalidOperationException exception =
-            Should.Throw<InvalidOperationException>(static () => GitCli.RequireSupported("hello world"));
+        var exception = Should.Throw<InvalidOperationException>(static () => GitCli.RequireSupported("hello world"));
         exception.Message.ShouldBe(
             "Could not read the git version from \"hello world\". Install git 2.32 or later: "
             + "https://git-scm.com/downloads");
@@ -357,8 +357,8 @@ public sealed partial class GitCliTests
     public async Task ProbeAsync_ExecutableNotOnPath_ThrowsSayingToInstallGit()
     {
         // Act
-        InvalidOperationException exception =
-            await Should.ThrowAsync<InvalidOperationException>(GitCli.ProbeAsync("git-that-is-not-installed"));
+        var exception = await Should.ThrowAsync<InvalidOperationException>(
+            static async () => await GitCli.ProbeAsync("git-that-is-not-installed"));
 
         // Assert
         exception.Message.ShouldContain("\"git-that-is-not-installed\" was not found on PATH");
@@ -374,12 +374,12 @@ public sealed partial class GitCliTests
     public async Task ProbeAsync_FileThatCannotRun_ThrowsTheStartFailure()
     {
         // Arrange
-        using TemporaryDirectory folder = TemporaryDirectory.Create();
+        using var folder = TemporaryDirectory.Create();
         string executable = folder.GetFullPath("not-a-program.txt");
         await File.WriteAllTextAsync(executable, $"text{Lf}", TestContext.Current.CancellationToken);
 
         // Act and assert
-        await Should.ThrowAsync<Win32Exception>(GitCli.ProbeAsync(executable));
+        await Should.ThrowAsync<Win32Exception>(async () => await GitCli.ProbeAsync(executable));
     }
 
     // Trigger: What answers to "git" starts but fails when asked for its version, as a broken install can. A program
@@ -391,11 +391,11 @@ public sealed partial class GitCliTests
     public async Task ProbeAsync_VersionCallFails_ThrowsSayingToInstallGit()
     {
         // Arrange
-        string executable = OperatingSystem.IsWindows() ? "where" : "false";
+        var executable = OperatingSystem.IsWindows() ? "where" : "false";
 
         // Act
-        InvalidOperationException exception =
-            await Should.ThrowAsync<InvalidOperationException>(GitCli.ProbeAsync(executable));
+        var exception = await Should.ThrowAsync<InvalidOperationException>(
+            async () => await GitCli.ProbeAsync(executable));
 
         // Assert
         exception.Message.ShouldContain($"\"{executable} --version\" exited with code");
@@ -407,7 +407,7 @@ public sealed partial class GitCliTests
     /// </summary>
     private static async Task<string[]> ConfigListAsync(TempRepo repo)
     {
-        string output = await repo.GitAsync("config", "--list", "--show-origin");
+        var output = await repo.GitAsync("config", "--list", "--show-origin");
         return output.Split(LineBreak.Lf, StringSplitOptions.RemoveEmptyEntries);
     }
 }

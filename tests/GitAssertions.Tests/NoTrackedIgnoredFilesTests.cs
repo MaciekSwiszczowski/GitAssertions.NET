@@ -23,10 +23,10 @@ public sealed class NoTrackedIgnoredFilesTests
     public async Task NoTrackedIgnoredFiles_CleanRepository_IsHealthy()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -41,10 +41,10 @@ public sealed class NoTrackedIgnoredFilesTests
     public async Task NoTrackedIgnoredFiles_RepositoryWithNoCommits_IsHealthy()
     {
         // Arrange
-        using TempRepo repo = TempRepo.CreateUnborn();
+        using var repo = TempRepo.CreateUnborn();
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -57,11 +57,11 @@ public sealed class NoTrackedIgnoredFilesTests
     public async Task NoTrackedIgnoredFiles_TrackedFileNoRuleMatches_IsHealthy()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddGitIgnore("*.log").AddFile("src/app.txt").Stage(".gitignore", "src/app.txt").Commit("Add app");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -74,11 +74,11 @@ public sealed class NoTrackedIgnoredFilesTests
     public async Task NoTrackedIgnoredFiles_IgnoredFileNobodyTracks_IsHealthy()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddGitIgnore("*.log").Stage(".gitignore").Commit("Ignore logs").AddFile("debug.log");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -94,12 +94,12 @@ public sealed class NoTrackedIgnoredFilesTests
         // Arrange
         // An ignore rule only hides untracked files; a file already in the index stays tracked:
         // https://git-scm.com/docs/gitignore
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("debug.log").Stage("debug.log").Commit("Add log");
         IgnoreAfterTheFact(repo, "*.log");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -113,12 +113,12 @@ public sealed class NoTrackedIgnoredFilesTests
     {
         // Arrange
         // git add -f stages a file an ignore rule matches: https://git-scm.com/docs/git-add
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddGitIgnore("*.settings.json").Stage(".gitignore").Commit("Ignore local settings");
         repo.AddFile("config/local.settings.json").StageForced("config/local.settings.json").Commit("Force settings");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -134,13 +134,13 @@ public sealed class NoTrackedIgnoredFilesTests
     public async Task NoTrackedIgnoredFiles_BuildFolderAndSecretCommittedBeforeRules_PrintsSpecExample()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         string[] buildFiles =
         [
             .. new[] { "Debug", "Release" }.SelectMany(static configuration =>
                 Enumerable.Range(1, 6).Select(index => $"bin/{configuration}/lib{index}.dll")),
         ];
-        foreach (string path in buildFiles)
+        foreach (var path in buildFiles)
         {
             repo.AddFile(path);
         }
@@ -149,7 +149,7 @@ public sealed class NoTrackedIgnoredFilesTests
         IgnoreAfterTheFact(repo, "bin/", "secrets.json");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -164,7 +164,7 @@ public sealed class NoTrackedIgnoredFilesTests
     public async Task NoTrackedIgnoredFiles_BinAndObjUnderProject_GroupsEachTopmostFolder()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         string[] paths =
         [
             "src/App/Program.cs",
@@ -172,7 +172,7 @@ public sealed class NoTrackedIgnoredFilesTests
             "src/App/bin/Debug/app.pdb",
             "src/App/obj/project.assets.json",
         ];
-        foreach (string path in paths)
+        foreach (var path in paths)
         {
             repo.AddFile(path);
         }
@@ -181,7 +181,7 @@ public sealed class NoTrackedIgnoredFilesTests
         IgnoreAfterTheFact(repo, "bin/", "obj/");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -195,12 +195,12 @@ public sealed class NoTrackedIgnoredFilesTests
     {
         // Arrange
         // A rule that starts with ! re-includes a file an earlier rule excluded: https://git-scm.com/docs/gitignore
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("keep.log").Stage("keep.log").Commit("Add log");
         IgnoreAfterTheFact(repo, "*.log", "!keep.log");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -217,12 +217,12 @@ public sealed class NoTrackedIgnoredFilesTests
         // Arrange
         // "bin/*" matches the files in bin/ and not the folder, which is why "!bin/keep.txt" can bring a file back; with
         // "bin/" the folder is ignored and nothing in it can be: https://git-scm.com/docs/gitignore
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("bin/keep.txt").AddFile("bin/app.dll").Stage("bin/keep.txt", "bin/app.dll").Commit("Add bin");
         IgnoreAfterTheFact(repo, "bin/*", "!bin/keep.txt");
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -237,7 +237,7 @@ public sealed class NoTrackedIgnoredFilesTests
     {
         // Arrange
         // .git/info/exclude holds patterns that apply to this clone only: https://git-scm.com/docs/gitignore
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("notes.tmp").Stage("notes.tmp").Commit("Add notes");
         await File.AppendAllTextAsync(
             Path.Combine(repo.Root, ".git", "info", "exclude"),
@@ -245,7 +245,7 @@ public sealed class NoTrackedIgnoredFilesTests
             TestContext.Current.CancellationToken);
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -263,14 +263,14 @@ public sealed class NoTrackedIgnoredFilesTests
         // core.excludesFile names a file of patterns that apply in every repository of the user, and is read after the
         // repository's own sources: https://git-scm.com/docs/gitignore. It is set in the repository's own config here:
         // the test process hides the machine's and the user's config, which is where it normally lives.
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("cache.bak").Stage("cache.bak").Commit("Add cache");
-        string excludesFile = Path.Combine(repo.Root, ".git", "global-excludes");
+        var excludesFile = Path.Combine(repo.Root, ".git", "global-excludes");
         await File.WriteAllTextAsync(excludesFile, $"*.bak{Lf}", TestContext.Current.CancellationToken);
         repo.Repo.Config.Set("core.excludesFile", excludesFile);
 
         // Act
-        CheckResult result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
 
         // Assert
         await CheckResultSnapshot.Verify(result);

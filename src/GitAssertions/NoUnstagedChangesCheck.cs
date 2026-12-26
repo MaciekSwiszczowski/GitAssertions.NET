@@ -54,7 +54,7 @@ internal static class NoUnstagedChangesCheck
             return CheckResult.Healthy(Rule);
         }
 
-        string summary = entries.Length == 1
+        var summary = entries.Length == 1
             ? "1 file has unstaged changes."
             : string.Create(CultureInfo.InvariantCulture, $"{entries.Length} files have unstaged changes.");
 
@@ -67,10 +67,10 @@ internal static class NoUnstagedChangesCheck
     /// </summary>
     private static FailureEntry? ToFailureEntry(Repository repository, StatusEntry entry)
     {
-        FileStatus state = entry.State;
+        var state = entry.State;
         if (state.HasFlag(FileStatus.ModifiedInWorkdir))
         {
-            string kind = IsIntentToAdd(repository, entry.FilePath) ? IntentToAddKind : "modified";
+            var kind = IsIntentToAdd(repository, entry.FilePath) ? IntentToAddKind : "modified";
             return FailureEntry.Change(kind, entry.FilePath);
         }
 

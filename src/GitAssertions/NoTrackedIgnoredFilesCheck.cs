@@ -41,16 +41,16 @@ internal static class NoTrackedIgnoredFilesCheck
 
         // Every folder that holds a tracked file this check does not report. Such a folder is never one entry: the
         // fix command would untrack that file too.
-        HashSet<string> foldersWithKeptFiles = new(
+        var foldersWithKeptFiles = new HashSet<string>(
             tracked.Except(ignored, StringComparer.Ordinal).SelectMany(FoldersOf),
             StringComparer.Ordinal);
 
-        Dictionary<string, bool> folderIgnored = new(StringComparer.Ordinal);
-        Dictionary<string, int> groupedFileCounts = new(StringComparer.Ordinal);
+        var folderIgnored = new Dictionary<string, bool>(StringComparer.Ordinal);
+        var groupedFileCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         List<FailureEntry> entries = [];
-        foreach (string path in ignored)
+        foreach (var path in ignored)
         {
-            string? folder = TopmostGroupableFolder(repository, path, foldersWithKeptFiles, folderIgnored);
+            var folder = TopmostGroupableFolder(repository, path, foldersWithKeptFiles, folderIgnored);
             if (folder is null)
             {
                 entries.Add(FailureEntry.Path(path));
@@ -63,7 +63,7 @@ internal static class NoTrackedIgnoredFilesCheck
 
         entries.AddRange(groupedFileCounts.Select(static group => FailureEntry.Folder(group.Key, group.Value)));
 
-        string summary = entries.Count == 1
+        var summary = entries.Count == 1
             ? "1 tracked path matches ignore rules."
             : string.Create(CultureInfo.InvariantCulture, $"{entries.Count} tracked paths match ignore rules.");
 
@@ -82,7 +82,7 @@ internal static class NoTrackedIgnoredFilesCheck
         HashSet<string> foldersWithKeptFiles,
         Dictionary<string, bool> folderIgnored)
     {
-        foreach (string folder in FoldersOf(path))
+        foreach (var folder in FoldersOf(path))
         {
             if (foldersWithKeptFiles.Contains(folder))
             {
@@ -90,7 +90,7 @@ internal static class NoTrackedIgnoredFilesCheck
             }
 
             // Asked once per folder, not once per file in it: a build folder can hold thousands.
-            if (!folderIgnored.TryGetValue(folder, out bool isIgnored))
+            if (!folderIgnored.TryGetValue(folder, out var isIgnored))
             {
                 isIgnored = repository.Ignore.IsPathIgnored(folder);
                 folderIgnored[folder] = isIgnored;
@@ -111,7 +111,7 @@ internal static class NoTrackedIgnoredFilesCheck
     /// </summary>
     private static IEnumerable<string> FoldersOf(string path)
     {
-        for (int slash = path.IndexOf('/', StringComparison.Ordinal);
+        for (var slash = path.IndexOf('/', StringComparison.Ordinal);
              slash >= 0;
              slash = path.IndexOf('/', slash + 1))
         {

@@ -19,7 +19,7 @@ public sealed class TempRepoScenarioTests
     public void AddFile_NewPath_IsNewInWorkdir(string path)
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
         repo.AddFile(path);
@@ -35,7 +35,7 @@ public sealed class TempRepoScenarioTests
     public void AddFile_TrackedPath_IsModifiedInWorkdir()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
         repo.AddFile(TempRepo.InitialFile, $"changed{Lf}");
@@ -51,7 +51,7 @@ public sealed class TempRepoScenarioTests
     public void Stage_NewFile_IsNewInIndex()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("new.txt");
 
         // Act
@@ -68,7 +68,7 @@ public sealed class TempRepoScenarioTests
     public void Stage_DeletedFile_IsDeletedFromIndex()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.Delete(TempRepo.InitialFile);
 
         // Act
@@ -87,7 +87,7 @@ public sealed class TempRepoScenarioTests
     public void Commit_StagedFile_AddsCommitAndLeavesTreeClean()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("new.txt").Stage("new.txt");
 
         // Act
@@ -106,7 +106,7 @@ public sealed class TempRepoScenarioTests
     public void Commit_StampsFixedTimesOneMinuteApart()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("new.txt").Stage("new.txt");
 
         // Act
@@ -131,7 +131,7 @@ public sealed class TempRepoScenarioTests
     public void Delete_TrackedFile_IsDeletedFromWorkdir()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
         repo.Delete(TempRepo.InitialFile);
@@ -149,7 +149,7 @@ public sealed class TempRepoScenarioTests
     public void StageAsExecutable_NewFile_IndexRecordsExecutableMode()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("build.sh");
 
         // Act
@@ -168,12 +168,12 @@ public sealed class TempRepoScenarioTests
     {
         // Arrange
         // An ignored file is skipped by `git add` and added by `git add -f`: https://git-scm.com/docs/git-add
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddGitIgnore("*.log").AddFile("debug.log");
 
         // Act
         repo.Stage("debug.log");
-        FileStatus afterStage = repo.Repo.RetrieveStatus("debug.log");
+        var afterStage = repo.Repo.RetrieveStatus("debug.log");
         repo.StageForced("debug.log");
 
         // Assert
@@ -188,8 +188,8 @@ public sealed class TempRepoScenarioTests
     public void CreateBranch_PointsAtHeadAndStaysOnMain()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
-        string initialSha = repo.Repo.Head.Tip.Sha;
+        using var repo = TempRepo.Create();
+        var initialSha = repo.Repo.Head.Tip.Sha;
 
         // Act
         repo.CreateBranch("feature");
@@ -207,7 +207,7 @@ public sealed class TempRepoScenarioTests
     public void Checkout_Branch_MovesHead()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.CreateBranch("feature");
 
         // Act
@@ -225,7 +225,7 @@ public sealed class TempRepoScenarioTests
     public void Checkout_BackToMain_RemovesFileCommittedOnBranch()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.CreateBranch("feature")
             .Checkout("feature")
             .AddFile("feature.txt")
@@ -251,7 +251,7 @@ public sealed class TempRepoScenarioTests
     public void Merge_BranchEditedSameLine_LeavesConflictAndMergeInProgress()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.CreateBranch("feature")
             .Checkout("feature")
             .AddFile(TempRepo.InitialFile, $"feature{Lf}")
@@ -261,7 +261,7 @@ public sealed class TempRepoScenarioTests
             .AddFile(TempRepo.InitialFile, $"main{Lf}")
             .Stage(TempRepo.InitialFile)
             .Commit("Edit on main");
-        string mainTip = repo.Repo.Head.Tip.Sha;
+        var mainTip = repo.Repo.Head.Tip.Sha;
 
         // Act
         repo.Merge("feature");
@@ -281,8 +281,8 @@ public sealed class TempRepoScenarioTests
     public void Diverge_ChangesOnBothBranches_LeavesMainCheckedOutWithBothCommits()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
-        string initialSha = repo.Repo.Head.Tip.Sha;
+        using var repo = TempRepo.Create();
+        var initialSha = repo.Repo.Head.Tip.Sha;
 
         // Act
         repo.Diverge(
@@ -293,7 +293,7 @@ public sealed class TempRepoScenarioTests
         // Assert
         repo.Repo.Head.FriendlyName.ShouldBe(TempRepo.MainBranch);
         File.ReadAllText(Path.Combine(repo.Root, TempRepo.InitialFile)).ShouldBe($"main{Lf}");
-        Commit featureTip = repo.Repo.Branches["feature"].Tip;
+        var featureTip = repo.Repo.Branches["feature"].Tip;
         ((Blob)featureTip[TempRepo.InitialFile].Target).GetContentText().ShouldBe($"feature{Lf}");
         featureTip.Parents.Select(static parent => parent.Sha).ShouldBe([initialSha]);
         repo.Repo.Head.Tip.Parents.Select(static parent => parent.Sha).ShouldBe([initialSha]);
@@ -310,13 +310,13 @@ public sealed class TempRepoScenarioTests
     public void Rebase_BranchEditedSameLine_LeavesConflictAndRebaseInProgress()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.Diverge(
             "feature",
             onFeature: static branch => branch.AddFile(TempRepo.InitialFile, $"feature{Lf}").Stage(TempRepo.InitialFile),
             onMain: static branch => branch.AddFile(TempRepo.InitialFile, $"main{Lf}").Stage(TempRepo.InitialFile));
         repo.Checkout("feature");
-        string featureTip = repo.Repo.Head.Tip.Sha;
+        var featureTip = repo.Repo.Head.Tip.Sha;
 
         // Act
         repo.Rebase(TempRepo.MainBranch);
@@ -338,12 +338,12 @@ public sealed class TempRepoScenarioTests
     public void CherryPick_CommitEditedSameLine_LeavesConflictAndCherryPickInProgress()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.Diverge(
             "feature",
             onFeature: static branch => branch.AddFile(TempRepo.InitialFile, $"feature{Lf}").Stage(TempRepo.InitialFile),
             onMain: static branch => branch.AddFile(TempRepo.InitialFile, $"main{Lf}").Stage(TempRepo.InitialFile));
-        string mainTip = repo.Repo.Head.Tip.Sha;
+        var mainTip = repo.Repo.Head.Tip.Sha;
 
         // Act
         repo.CherryPick("feature");
@@ -365,10 +365,10 @@ public sealed class TempRepoScenarioTests
     public void Revert_EarlierCommitEditedAgainLater_LeavesConflictAndRevertInProgress()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile(TempRepo.InitialFile, $"first{Lf}").Stage(TempRepo.InitialFile).Commit("Edit first")
             .AddFile(TempRepo.InitialFile, $"second{Lf}").Stage(TempRepo.InitialFile).Commit("Edit second");
-        string laterTip = repo.Repo.Head.Tip.Sha;
+        var laterTip = repo.Repo.Head.Tip.Sha;
 
         // Act
         repo.Revert("HEAD~1");
@@ -387,7 +387,7 @@ public sealed class TempRepoScenarioTests
     public void AddGitIgnore_MatchingFile_IsIgnored()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
         repo.AddGitIgnore("*.log").AddFile("build.log");
@@ -404,7 +404,7 @@ public sealed class TempRepoScenarioTests
     public void AddGitIgnore_CalledTwice_KeepsBothRules()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
         // A pattern that ends in a slash matches a folder and everything under it, which is why tmp/notes.txt is

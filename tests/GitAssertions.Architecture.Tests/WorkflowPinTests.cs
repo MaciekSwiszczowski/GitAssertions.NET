@@ -97,7 +97,7 @@ public sealed partial class WorkflowPinTests
     public void Workflows_ThisRepository_RunOnlyPinnedActions()
     {
         // Arrange
-        string github = Path.Combine(RepositoryRoot, ".github");
+        var github = Path.Combine(RepositoryRoot, ".github");
 
         // Act
         List<(string Place, string Value, bool Pinned)> uses =
@@ -127,18 +127,18 @@ public sealed partial class WorkflowPinTests
     {
         YamlStream stream = [];
         stream.Load(new StringReader(yaml));
-        string[] lines = yaml.Split(Lf);
+        var lines = yaml.Split(Lf);
         return stream.Documents
             .SelectMany(static document => document.AllNodes.OfType<YamlMappingNode>())
             .SelectMany(static mapping => mapping.Children)
             .Where(static entry => entry.Key is YamlScalarNode { Value: "uses" })
             .Select(entry =>
             {
-                long line = entry.Key.Start.Line;
-                string value = (entry.Value as YamlScalarNode)?.Value ?? string.Empty;
-                bool atCommit = !value.StartsWith("./", StringComparison.Ordinal) &&
+                var line = entry.Key.Start.Line;
+                var value = (entry.Value as YamlScalarNode)?.Value ?? string.Empty;
+                var atCommit = !value.StartsWith("./", StringComparison.Ordinal) &&
                     !value.StartsWith("docker://", StringComparison.Ordinal);
-                bool commented = lines[line - 1].Contains(" #", StringComparison.Ordinal);
+                var commented = lines[line - 1].Contains(" #", StringComparison.Ordinal);
                 return (line, value, PinnedForm().IsMatch(value) && (!atCommit || commented));
             });
     }

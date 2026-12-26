@@ -16,7 +16,7 @@
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <!-- The assertion library for value tests: a failure prints the expected and the actual value. -->
-    <PackageVersion Include="Shouldly" Version="4.3.0" />
+    <PackageVersion Include="Shouldly" Version="5.0.0-preview.2" />
     <!--
       Snapshot tests: every check scenario pins its whole CheckResult in a reviewed .verified.txt file.
       Pinned to the last free version, an exception to "take the latest". The next version is not free: Verify's Open

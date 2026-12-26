@@ -78,14 +78,14 @@ internal static class CheckResultSnapshot
         RunAllResult result,
         [CallerFilePath] string sourceFile = "")
     {
-        VerifySettings settings = new();
+        var settings = new VerifySettings();
         settings.UseFileName(fileName);
         return Compare(Render(gitAnswers) + Render(result), settings, sourceFile);
     }
 
     private static VerifySettings SharedHealthySettings(string rule)
     {
-        VerifySettings settings = new();
+        var settings = new VerifySettings();
         settings.UseTypeName(rule);
         settings.UseMethodName("IsHealthy");
 
@@ -112,8 +112,8 @@ internal static class CheckResultSnapshot
     /// </summary>
     private static string ReceivedFileName()
     {
-        IXunitTest test = (IXunitTest)TestContext.Current.Test!;
-        string name = $"{test.TestCase.TestClassSimpleName}.{test.TestCase.TestMethodName}{string.Concat(
+        var test = (IXunitTest)TestContext.Current.Test!;
+        var name = $"{test.TestCase.TestClassSimpleName}.{test.TestCase.TestMethodName}{string.Concat(
             test.TestMethodArguments.Select(static argument =>
                 $"_{Convert.ToString(argument, CultureInfo.InvariantCulture)}"))}";
         return string.Concat(name.Select(static character => NotInFileNames.Contains(character) ? '-' : character));
@@ -127,11 +127,11 @@ internal static class CheckResultSnapshot
     /// </summary>
     private static string Render(IReadOnlyList<GitAnswer> gitAnswers)
     {
-        StringBuilder text = new();
-        foreach (GitAnswer answer in gitAnswers)
+        var text = new StringBuilder();
+        foreach (var answer in gitAnswers)
         {
             text.Append(CultureInfo.InvariantCulture, $"{answer.Command}:{Lf}");
-            using StringReader lines = new(answer.Output);
+            using var lines = new StringReader(answer.Output);
             while (lines.ReadLine() is { } line)
             {
                 text.Append(CultureInfo.InvariantCulture, $"  {line}{Lf}");
@@ -147,11 +147,11 @@ internal static class CheckResultSnapshot
     /// </summary>
     private static string Render(CheckResult result)
     {
-        StringBuilder text = new();
+        var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"Rule: {result.Rule}{Lf}");
         text.Append(CultureInfo.InvariantCulture, $"IsHealthy: {result.IsHealthy}{Lf}");
         text.Append(CultureInfo.InvariantCulture, $"Files ({result.Files.Count}):{Lf}");
-        foreach (string file in result.Files)
+        foreach (var file in result.Files)
         {
             text.Append(CultureInfo.InvariantCulture, $"  {file}{Lf}");
         }
@@ -168,22 +168,22 @@ internal static class CheckResultSnapshot
     /// </summary>
     private static string Render(RunAllResult result)
     {
-        StringBuilder text = new();
+        var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"IsHealthy: {result.IsHealthy}{Lf}");
         text.Append(CultureInfo.InvariantCulture, $"Results ({result.Results.Count}):{Lf}");
-        foreach (CheckResult check in result.Results)
+        foreach (var check in result.Results)
         {
             text.Append(
                 CultureInfo.InvariantCulture,
                 $"  {check.Rule}: IsHealthy {check.IsHealthy}, Files ({check.Files.Count}):{Lf}");
-            foreach (string file in check.Files)
+            foreach (var file in check.Files)
             {
                 text.Append(CultureInfo.InvariantCulture, $"    {file}{Lf}");
             }
         }
 
         text.Append(CultureInfo.InvariantCulture, $"Failures ({result.Failures.Count}):{Lf}");
-        foreach (CheckResult failure in result.Failures)
+        foreach (var failure in result.Failures)
         {
             text.Append(CultureInfo.InvariantCulture, $"  {failure.Rule}{Lf}");
         }

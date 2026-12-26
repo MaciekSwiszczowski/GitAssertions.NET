@@ -22,7 +22,7 @@ public sealed class CheckResultTests
     public void Healthy_AnyRule_ReportsRuleOkAndNoFiles()
     {
         // Act
-        CheckResult result = CheckResult.Healthy("SomeRule");
+        var result = CheckResult.Healthy("SomeRule");
 
         // Assert
         result.Rule.ShouldBe("SomeRule");
@@ -39,7 +39,7 @@ public sealed class CheckResultTests
     public void Failing_OnePath_ReportsUnhealthyRuleLineEntryAndFix()
     {
         // Act
-        CheckResult result = CheckResult.Failing(
+        var result = CheckResult.Failing(
             "SomeRule", "1 path found.", [FailureEntry.Path("a.txt")], [FixStep.WithPaths("Fix:", "git add")],
             ["a.txt"]);
 
@@ -65,7 +65,7 @@ public sealed class CheckResultTests
         string[] paths = [.. Enumerable.Range(1, ListedEntryLimit + 1).Select(static number => $"f{number:00}")];
 
         // Act
-        CheckResult result = CheckResult.Failing(
+        var result = CheckResult.Failing(
             "SomeRule", "21 paths found.", [.. paths.Select(FailureEntry.Path)],
             [FixStep.WithPaths("Fix:", "git add")], paths);
 
@@ -93,7 +93,7 @@ public sealed class CheckResultTests
         string[] paths = [.. Enumerable.Range(1, ListedEntryLimit).Select(static number => $"f{number:00}")];
 
         // Act
-        CheckResult result = CheckResult.Failing(
+        var result = CheckResult.Failing(
             "SomeRule", "20 paths found.", [.. paths.Select(FailureEntry.Path)],
             [FixStep.WithPaths("Fix:", "git add")], paths);
 
@@ -113,7 +113,7 @@ public sealed class CheckResultTests
         string[] paths = ["b.txt", "a.txt", "_x.txt", "B.txt"];
 
         // Act
-        CheckResult result = CheckResult.Failing(
+        var result = CheckResult.Failing(
             "SomeRule", "4 paths found.", [.. paths.Select(FailureEntry.Path)],
             [FixStep.WithPaths("Fix:", "git add")], paths);
 
@@ -136,10 +136,10 @@ public sealed class CheckResultTests
     public void Failing_FilesCastToWritableList_RefusesChange()
     {
         // Arrange
-        CheckResult result = CheckResult.Failing(
+        var result = CheckResult.Failing(
             "SomeRule", "1 path found.", [FailureEntry.Path("a.txt")],
             [FixStep.WithPaths("Fix:", "git add")], ["a.txt"]);
-        IList<string> files = (IList<string>)result.Files;
+        var files = (IList<string>)result.Files;
 
         // Assert
         Should.Throw<NotSupportedException>(() => files[0] = "changed.txt");
@@ -166,7 +166,7 @@ public sealed class CheckResultTests
     public void Failing_PathInCommand_QuotedUnlessPlain(string path, string expectedCommandLine)
     {
         // Act
-        CheckResult result = CheckResult.Failing(
+        var result = CheckResult.Failing(
             "SomeRule", "1 path found.", [FailureEntry.Path(path)],
             [FixStep.WithPaths("Fix:", "git add")], [path]);
 

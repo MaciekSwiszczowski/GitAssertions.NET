@@ -18,7 +18,7 @@ public sealed class TempRepoTests
     public void Create_FolderExistsAndIsRepository()
     {
         // Act
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Assert
         Directory.Exists(repo.Root).ShouldBeTrue();
@@ -32,7 +32,7 @@ public sealed class TempRepoTests
     public void Create_FolderIsUnderTempPath()
     {
         // Act
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Assert
         repo.Root.ShouldStartWith(Path.GetTempPath());
@@ -48,13 +48,13 @@ public sealed class TempRepoTests
     public void Create_ParentFolderGiven_RepositoryIsInsideItAndDisposeLeavesTheParent()
     {
         // Arrange
-        using TemporaryDirectory parent = TemporaryDirectory.Create();
+        using var parent = TemporaryDirectory.Create();
         string parentPath = parent.FullPath;
 
         // Act
-        TempRepo repo = TempRepo.Create(parentPath);
-        string root = repo.Root;
-        bool wasRepository = Repository.IsValid(root);
+        var repo = TempRepo.Create(parentPath);
+        var root = repo.Root;
+        var wasRepository = Repository.IsValid(root);
         repo.Dispose();
 
         // Assert
@@ -71,8 +71,8 @@ public sealed class TempRepoTests
     public void Create_EachRepoGetsItsOwnFolder()
     {
         // Act
-        using TempRepo first = TempRepo.Create();
-        using TempRepo second = TempRepo.Create();
+        using var first = TempRepo.Create();
+        using var second = TempRepo.Create();
 
         // Assert
         second.Root.ShouldNotBe(first.Root);
@@ -85,7 +85,7 @@ public sealed class TempRepoTests
     public void Create_MakesOneInitialCommitOnMain()
     {
         // Act
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Assert
         repo.Repo.Commits.Select(static commit => commit.MessageShort).ShouldBe(["Initial commit"]);
@@ -101,7 +101,7 @@ public sealed class TempRepoTests
     public void CreateUnborn_HasNoCommitsAndHeadNamesMain()
     {
         // Act
-        using TempRepo repo = TempRepo.CreateUnborn();
+        using var repo = TempRepo.CreateUnborn();
 
         // Assert
         repo.Repo.Info.IsHeadUnborn.ShouldBeTrue();
@@ -116,7 +116,7 @@ public sealed class TempRepoTests
     public void Create_WorkingTreeIsClean()
     {
         // Act
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Assert
         repo.Repo.RetrieveStatus().Select(static entry => entry.FilePath).ShouldBeEmpty();
@@ -129,7 +129,7 @@ public sealed class TempRepoTests
     public void Create_ReadsNoMachineLevelGitConfig()
     {
         // Act
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Assert
         repo.Repo.Config.Select(static entry => entry.Level).Distinct().ShouldBe([ConfigurationLevel.Local]);
@@ -142,8 +142,8 @@ public sealed class TempRepoTests
     public void Dispose_DeletesFolder()
     {
         // Arrange
-        TempRepo repo = TempRepo.Create();
-        string root = repo.Root;
+        var repo = TempRepo.Create();
+        var root = repo.Root;
 
         // Act
         repo.Dispose();
@@ -159,7 +159,7 @@ public sealed class TempRepoTests
     public void Dispose_Twice_DoesNotThrow()
     {
         // Arrange
-        TempRepo repo = TempRepo.Create();
+        var repo = TempRepo.Create();
         repo.Dispose();
 
         // Assert

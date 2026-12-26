@@ -53,8 +53,8 @@ public sealed class RepositoryCommandsTests
     public async Task Trap_GitRunsItsCommand_LeavesItsMarker(string trap, string arguments)
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
-        CommandTraps traps = await CommandTraps.ArmAsync(repo);
+        using var repo = TempRepo.Create();
+        var traps = await CommandTraps.ArmAsync(repo);
 
         // Act
         await GitCli.RunLineAsync(
@@ -76,10 +76,10 @@ public sealed class RepositoryCommandsTests
     public async Task Trap_RepositoryPathHoldsApostrophe_LeavesItsMarker(string trap, string arguments)
     {
         // Arrange
-        using TemporaryDirectory parent = TemporaryDirectory.Create();
-        string folder = Directory.CreateDirectory(parent.GetFullPath(FolderWithApostrophe)).FullName;
-        using TempRepo repo = TempRepo.Create(folder);
-        CommandTraps traps = await CommandTraps.ArmAsync(repo);
+        using var parent = TemporaryDirectory.Create();
+        var folder = Directory.CreateDirectory(parent.GetFullPath(FolderWithApostrophe)).FullName;
+        using var repo = TempRepo.Create(folder);
+        var traps = await CommandTraps.ArmAsync(repo);
 
         // Act
         await GitCli.RunLineAsync(
@@ -100,8 +100,8 @@ public sealed class RepositoryCommandsTests
     public async Task OpenAndRunAll_RepositoryCarriesTraps_RunsNoneOfThem()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
-        CommandTraps traps = await CommandTraps.ArmAsync(repo);
+        using var repo = TempRepo.Create();
+        var traps = await CommandTraps.ArmAsync(repo);
 
         // Act
         GitAssert.Open(repo.Root).RunAll();
@@ -120,7 +120,7 @@ public sealed class RepositoryCommandsTests
     public void OpenAndRunAll_Always_LeavesOwnerValidationOn()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
         GitAssert.Open(repo.Root).RunAll();

@@ -25,10 +25,10 @@ public sealed class RunAllTests
     public async Task RunAll_CleanRepository_IsHealthy()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
 
         // Act
-        RunAllResult result = GitAssert.Open(repo.Root).RunAll();
+        var result = GitAssert.Open(repo.Root).RunAll();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.RunAll), result);
@@ -43,10 +43,10 @@ public sealed class RunAllTests
     public async Task RunAll_RepositoryWithNoCommits_IsHealthy()
     {
         // Arrange
-        using TempRepo repo = TempRepo.CreateUnborn();
+        using var repo = TempRepo.CreateUnborn();
 
         // Act
-        RunAllResult result = GitAssert.Open(repo.Root).RunAll();
+        var result = GitAssert.Open(repo.Root).RunAll();
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.RunAll), result);
@@ -62,11 +62,11 @@ public sealed class RunAllTests
     public async Task RunAll_UntrackedFileAndEditedFile_FailsTwoChecksAndPrintsSpecExample()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("tmp/notes.txt").AddFile(TempRepo.InitialFile, $"changed{Lf}");
 
         // Act
-        RunAllResult result = GitAssert.Open(repo.Root).RunAll();
+        var result = GitAssert.Open(repo.Root).RunAll();
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -83,18 +83,18 @@ public sealed class RunAllTests
     public void RunAll_RepositoryDeletedAfterOpen_ThrowsTheCheckExceptionUnchanged()
     {
         // Arrange
-        TempRepo repo = TempRepo.Create();
-        string root = repo.Root;
+        var repo = TempRepo.Create();
+        var root = repo.Root;
         GitAssert git;
         using (repo)
         {
             git = GitAssert.Open(root);
         }
 
-        string libGit2SharpMessage = Should.Throw<RepositoryNotFoundException>(() => new Repository(root)).Message;
+        var libGit2SharpMessage = Should.Throw<RepositoryNotFoundException>(() => new Repository(root)).Message;
 
         // Assert
-        InvalidOperationException exception = Should.Throw<InvalidOperationException>(() => git.RunAll());
+        var exception = Should.Throw<InvalidOperationException>(() => git.RunAll());
         exception.GetType().ShouldBe(typeof(InvalidOperationException));
         exception.InnerException.ShouldBeNull();
         exception.Message.ShouldBe(libGit2SharpMessage);
@@ -109,13 +109,13 @@ public sealed class RunAllTests
     public void Create_ResultsAndFailuresCastToWritableLists_RefuseChange()
     {
         // Arrange
-        CheckResult healthy = CheckResult.Healthy("HealthyRule");
-        CheckResult failing = CheckResult.Failing(
+        var healthy = CheckResult.Healthy("HealthyRule");
+        var failing = CheckResult.Failing(
             "FailingRule", "1 path found.", [FailureEntry.Path("a.txt")],
             [FixStep.WithPaths("Fix:", "git add")], ["a.txt"]);
-        RunAllResult result = RunAllResult.Create([healthy, failing]);
-        IList<CheckResult> results = (IList<CheckResult>)result.Results;
-        IList<CheckResult> failures = (IList<CheckResult>)result.Failures;
+        var result = RunAllResult.Create([healthy, failing]);
+        var results = (IList<CheckResult>)result.Results;
+        var failures = (IList<CheckResult>)result.Failures;
 
         // Assert
         Should.Throw<NotSupportedException>(() => results[0] = failing);

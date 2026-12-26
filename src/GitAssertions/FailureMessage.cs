@@ -83,7 +83,7 @@ internal static class FailureMessage
         List<string> lines = [$"{rule}: {summary}"];
         lines.AddRange(listed.Select(static entry => Indent + entry.Line));
 
-        int unlisted = entries.Count - listed.Length;
+        var unlisted = entries.Count - listed.Length;
         if (unlisted > 0)
         {
             lines.Add(string.Create(
@@ -91,7 +91,7 @@ internal static class FailureMessage
                 $"{Indent}...and {unlisted} more. Run the check again after fixing these."));
         }
 
-        foreach (FixStep fix in fixes)
+        foreach (var fix in fixes)
         {
             if (!fix.TakesPaths)
             {
@@ -112,7 +112,7 @@ internal static class FailureMessage
             // A command takes the paths of the listed entries it is right for, and of those only the shell-safe ones.
             // With none left it is not printed at all, label included: a label over no command would offer a fix that
             // does nothing.
-            string commandPaths = string.Join(
+            var commandPaths = string.Join(
                 ' ',
                 listed.Where(entry => fix.AppliesTo(entry.Entry))
                     .Select(static entry => entry.Entry.EntryPath)
@@ -162,7 +162,7 @@ internal static class FailureMessage
     /// </summary>
     private static string Limit(List<string> lines)
     {
-        string message = string.Join(LineBreak.Lf, lines);
+        var message = string.Join(LineBreak.Lf, lines);
         if (message.Length <= MessageLimit)
         {
             return message;
@@ -171,9 +171,9 @@ internal static class FailureMessage
         // Each kept line is followed by a line break, because the marker line comes after it, so a line costs its
         // length plus one break. The predicate keeps a running total, which is right because string.Join walks the
         // sequence exactly once.
-        int room = MessageLimit - TruncationLine.Length;
-        int used = 0;
-        IEnumerable<string> kept = lines.TakeWhile(line => (used += line.Length + LineBreak.Lf.Length) <= room);
+        var room = MessageLimit - TruncationLine.Length;
+        var used = 0;
+        var kept = lines.TakeWhile(line => (used += line.Length + LineBreak.Lf.Length) <= room);
         return string.Join(LineBreak.Lf, kept.Append(TruncationLine));
     }
 
@@ -183,8 +183,8 @@ internal static class FailureMessage
     /// </summary>
     private static string EntryLine(FailureEntry entry)
     {
-        string path = Display(entry.EntryPath);
-        string line = entry.Detail is null ? path : $"{path} {entry.Detail}";
+        var path = Display(entry.EntryPath);
+        var line = entry.Detail is null ? path : $"{path} {entry.Detail}";
         return entry.Kind is null ? line : $"{entry.Kind}: {line}";
     }
 
@@ -206,7 +206,7 @@ internal static class FailureMessage
         ReadOnlySpan<char> rest = path;
         while (!rest.IsEmpty)
         {
-            _ = Rune.DecodeFromUtf16(rest, out Rune rune, out int consumed);
+            _ = Rune.DecodeFromUtf16(rest, out var rune, out var consumed);
             if (!Rune.IsLetterOrDigit(rune) && !(rune.IsBmp && SafePunctuation.Contains((char)rune.Value)))
             {
                 return false;
@@ -226,12 +226,12 @@ internal static class FailureMessage
     /// </summary>
     private static string Display(string path)
     {
-        string shown = path.Length > LongestWholePath ? Shorten(path) : path;
-        StringBuilder text = new(shown.Length);
+        var shown = path.Length > LongestWholePath ? Shorten(path) : path;
+        var text = new StringBuilder(shown.Length);
         ReadOnlySpan<char> rest = shown;
         while (!rest.IsEmpty)
         {
-            _ = Rune.DecodeFromUtf16(rest, out Rune rune, out int consumed);
+            _ = Rune.DecodeFromUtf16(rest, out var rune, out var consumed);
             AppendEscaped(text, rune);
             rest = rest[consumed..];
         }
@@ -241,8 +241,8 @@ internal static class FailureMessage
 
     private static string Shorten(string path)
     {
-        ReadOnlySpan<char> head = path.AsSpan(0, ShortenedHeadLength);
-        ReadOnlySpan<char> tail = path.AsSpan(path.Length - ShortenedTailLength);
+        var head = path.AsSpan(0, ShortenedHeadLength);
+        var tail = path.AsSpan(path.Length - ShortenedTailLength);
 
         // The cut may fall inside a surrogate pair, a character outside the Basic Multilingual Plane such as an emoji;
         // the half that is left over would print as a broken character, so it goes.
@@ -281,7 +281,7 @@ internal static class FailureMessage
                 text.Append(Backslash).Append('t');
                 break;
             default:
-                UnicodeCategory category = Rune.GetUnicodeCategory(rune);
+                var category = Rune.GetUnicodeCategory(rune);
                 if (category is UnicodeCategory.Control or UnicodeCategory.Format)
                 {
                     text.Append(Backslash).Append("u{")

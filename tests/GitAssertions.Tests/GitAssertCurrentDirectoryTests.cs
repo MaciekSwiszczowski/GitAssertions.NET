@@ -20,10 +20,10 @@ public sealed class GitAssertCurrentDirectoryTests : IDisposable
     public void Read_AfterCurrentDirectoryChanges_ReadsRepositoryNamedAtOpen()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("only-here.txt").Stage("only-here.txt").Commit("Add only-here.txt");
         Environment.CurrentDirectory = Path.GetDirectoryName(repo.Root)!;
-        GitAssert git = GitAssert.Open(Path.GetFileName(repo.Root));
+        var git = GitAssert.Open(Path.GetFileName(repo.Root));
 
         // Act
         Environment.CurrentDirectory = AppContext.BaseDirectory;

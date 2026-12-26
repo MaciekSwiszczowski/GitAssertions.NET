@@ -26,11 +26,11 @@ public sealed class GitAssertLifetimeTests
     public void Open_RepositoryRoot_ReadsThatRepository()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("only-here.txt").Stage("only-here.txt").Commit("Add only-here.txt");
 
         // Act
-        GitAssert git = GitAssert.Open(repo.Root);
+        var git = GitAssert.Open(repo.Root);
 
         // Assert
         // The history identifies the repository. The working folder cannot: libgit2 reports the long form of a path
@@ -47,7 +47,7 @@ public sealed class GitAssertLifetimeTests
     public void Open_FolderWithoutRepository_ThrowsArgumentExceptionNamingTheFolder()
     {
         // Arrange
-        using TemporaryDirectory folder = TemporaryDirectory.Create();
+        using var folder = TemporaryDirectory.Create();
 
         // Assert
         ShouldRefuseAsNotARepository(folder.FullPath);
@@ -60,7 +60,7 @@ public sealed class GitAssertLifetimeTests
     public void Open_PathThatDoesNotExist_ThrowsArgumentExceptionNamingThePath()
     {
         // Arrange
-        using TemporaryDirectory folder = TemporaryDirectory.Create();
+        using var folder = TemporaryDirectory.Create();
 
         // Assert
         ShouldRefuseAsNotARepository(Path.Combine(folder.FullPath, "no-such-folder"));
@@ -73,7 +73,7 @@ public sealed class GitAssertLifetimeTests
     public void Open_SubfolderOfRepository_ThrowsArgumentExceptionNamingTheSubfolder()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
+        using var repo = TempRepo.Create();
         repo.AddFile("src/new.txt");
 
         // Assert
@@ -89,11 +89,11 @@ public sealed class GitAssertLifetimeTests
     public void Open_BareRepository_ThrowsArgumentExceptionNamingTheFolder()
     {
         // Arrange
-        using TemporaryDirectory folder = TemporaryDirectory.Create();
+        using var folder = TemporaryDirectory.Create();
         Repository.Init(folder.FullPath, isBare: true);
 
         // Assert
-        ArgumentException exception = Should.Throw<ArgumentException>(() => GitAssert.Open(folder.FullPath));
+        var exception = Should.Throw<ArgumentException>(() => GitAssert.Open(folder.FullPath));
         exception.ParamName.ShouldBe("repoPath");
         exception.Message.ShouldContain(folder.FullPath);
         exception.Message.ShouldContain("is a bare repository");
@@ -109,15 +109,15 @@ public sealed class GitAssertLifetimeTests
     public void Check_RepositoryDeletedAfterOpen_ThrowsInvalidOperationExceptionWithLibGit2SharpMessage()
     {
         // Arrange
-        TempRepo repo = TempRepo.Create();
-        string root = repo.Root;
+        var repo = TempRepo.Create();
+        var root = repo.Root;
         GitAssert git;
         using (repo)
         {
             git = GitAssert.Open(root);
         }
 
-        string libGit2SharpMessage = Should.Throw<RepositoryNotFoundException>(() => new Repository(root)).Message;
+        var libGit2SharpMessage = Should.Throw<RepositoryNotFoundException>(() => new Repository(root)).Message;
 
         // Assert
         ShouldRethrowWithMessageOnly(() => git.NoUntrackedFiles(), libGit2SharpMessage);
@@ -132,10 +132,10 @@ public sealed class GitAssertLifetimeTests
     public void Open_RepositoryWithBrokenConfig_ThrowsInvalidOperationExceptionWithLibGit2SharpMessage()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
-        string root = repo.Root;
+        using var repo = TempRepo.Create();
+        var root = repo.Root;
         File.WriteAllText(Path.Combine(root, ".git", "config"), $"[core{Lf}");
-        string libGit2SharpMessage = Should.Throw<LibGit2SharpException>(() => Repository.IsValid(root)).Message;
+        var libGit2SharpMessage = Should.Throw<LibGit2SharpException>(() => Repository.IsValid(root)).Message;
 
         // Assert
         ShouldRethrowWithMessageOnly(() => GitAssert.Open(root), libGit2SharpMessage);
@@ -152,7 +152,7 @@ public sealed class GitAssertLifetimeTests
     {
         // Assert
         // The null-forgiving operator is the point of the test: a caller who ignores nullable warnings passes null.
-        ArgumentException exception = Should.Throw<ArgumentException>(() => GitAssert.Open(path!));
+        var exception = Should.Throw<ArgumentException>(() => GitAssert.Open(path!));
         exception.ParamName.ShouldBe("repoPath");
     }
 
@@ -163,9 +163,9 @@ public sealed class GitAssertLifetimeTests
     public void Read_OneInstanceSharedByParallelTests_EachReadsItIntact()
     {
         // Arrange
-        using TempRepo repo = TempRepo.Create();
-        GitAssert shared = GitAssert.Open(repo.Root);
-        int[] commitCounts = new int[ParallelReaderCount];
+        using var repo = TempRepo.Create();
+        var shared = GitAssert.Open(repo.Root);
+        var commitCounts = new int[ParallelReaderCount];
 
         // Act
         Parallel.For(0, ParallelReaderCount, index =>
@@ -181,7 +181,7 @@ public sealed class GitAssertLifetimeTests
     /// </summary>
     private static void ShouldRefuseAsNotARepository(string path)
     {
-        ArgumentException exception = Should.Throw<ArgumentException>(() => GitAssert.Open(path));
+        var exception = Should.Throw<ArgumentException>(() => GitAssert.Open(path));
         exception.ParamName.ShouldBe("repoPath");
         exception.Message.ShouldContain(path);
         exception.Message.ShouldContain("is not a Git repository");
@@ -194,7 +194,7 @@ public sealed class GitAssertLifetimeTests
     /// </summary>
     private static void ShouldRethrowWithMessageOnly(Func<object> call, string libGit2SharpMessage)
     {
-        InvalidOperationException exception = Should.Throw<InvalidOperationException>(call);
+        var exception = Should.Throw<InvalidOperationException>(call);
         exception.GetType().ShouldBe(typeof(InvalidOperationException));
         exception.InnerException.ShouldBeNull();
         exception.Message.ShouldBe(libGit2SharpMessage);

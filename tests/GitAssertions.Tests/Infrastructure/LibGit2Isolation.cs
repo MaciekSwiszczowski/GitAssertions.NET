@@ -21,7 +21,7 @@ internal static class LibGit2Isolation
     [ModuleInitializer]
     internal static void Initialize()
     {
-        foreach (ConfigurationLevel level in new[]
+        foreach (var level in new[]
         {
             ConfigurationLevel.ProgramData,
             ConfigurationLevel.System,

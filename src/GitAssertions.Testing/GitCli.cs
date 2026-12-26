@@ -143,10 +143,10 @@ public static partial class GitCli
         TimeSpan timeout,
         CancellationToken cancellation)
     {
-        string command = $"{Executable} {string.Join(' ', arguments)}";
-        string argumentText = new ArgumentsBuilder().Add(ConfigArguments).Add(arguments).Build();
+        var command = $"{Executable} {string.Join(' ', arguments)}";
+        var argumentText = new ArgumentsBuilder().Add(ConfigArguments).Add(arguments).Build();
 
-        GitRun run = await ExecuteAsync(workingDirectory, command, argumentText, signature, timeout, cancellation)
+        var run = await ExecuteAsync(workingDirectory, command, argumentText, signature, timeout, cancellation)
             .ConfigureAwait(false);
         if (run.ExitCode != 0)
         {
@@ -177,7 +177,7 @@ public static partial class GitCli
         GitSignature signature,
         CancellationToken cancellation)
     {
-        string argumentText = new ArgumentsBuilder().Add(ConfigArguments).Build() + " " + arguments;
+        var argumentText = new ArgumentsBuilder().Add(ConfigArguments).Build() + " " + arguments;
         return ExecuteAsync(
             workingDirectory, $"{Executable} {arguments}", argumentText, signature, DefaultTimeout, cancellation);
     }
@@ -192,16 +192,14 @@ public static partial class GitCli
     {
         await InstalledVersion.Value.WaitAsync(cancellation).ConfigureAwait(false);
 
-        StringBuilder standardOutput = new();
-        StringBuilder standardError = new();
-        IReadOnlyDictionary<string, string?> environment =
-            CreateEnvironment(InheritedNames(), EmptyConfigHome.Value, signature);
+        var standardOutput = new StringBuilder();
+        var standardError = new StringBuilder();
+        var environment = CreateEnvironment(InheritedNames(), EmptyConfigHome.Value, signature);
 
-        using CancellationTokenSource timeoutSource = new(timeout);
-        using CancellationTokenSource forceful =
-            CancellationTokenSource.CreateLinkedTokenSource(cancellation, timeoutSource.Token);
+        using var timeoutSource = new CancellationTokenSource(timeout);
+        using var forceful = CancellationTokenSource.CreateLinkedTokenSource(cancellation, timeoutSource.Token);
 
-        using CommandTask<CommandResult> task = Cli.Wrap(Executable)
+        using var task = Cli.Wrap(Executable)
             .WithWorkingDirectory(workingDirectory)
             .WithArguments(argumentText)
             .WithEnvironmentVariables(builder => builder.Set(environment))
@@ -209,11 +207,11 @@ public static partial class GitCli
             .WithStandardErrorPipe(PipeTarget.ToStringBuilder(standardError))
             .WithValidation(CommandResultValidation.None)
             .ExecuteAsync(forceful.Token);
-        int processId = task.ProcessId;
+        var processId = task.ProcessId;
 
         try
         {
-            int exitCode = (await task.ConfigureAwait(false)).ExitCode;
+            var exitCode = (await task.ConfigureAwait(false)).ExitCode;
             return new GitRun(exitCode, standardOutput.ToString(), standardError.ToString());
         }
         catch (OperationCanceledException exception) when (
@@ -246,8 +244,8 @@ public static partial class GitCli
         GitSignature signature)
     {
         // Variable names are case-insensitive on Windows, and removing a lower-case git_ variable elsewhere is harmless.
-        Dictionary<string, string?> environment = new(StringComparer.OrdinalIgnoreCase);
-        foreach (string name in inheritedNames.Where(
+        var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in inheritedNames.Where(
                      static name => name.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)))
         {
             environment[name] = null;
@@ -272,7 +270,7 @@ public static partial class GitCli
 
         // A commit is signed as the caller says, never from the machine's config or clock, so it is the same on every
         // machine. Both dates, because git log sorts by the committer date.
-        string date = signature.When.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
+        var date = signature.When.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
         environment["GIT_AUTHOR_NAME"] = signature.Name;
         environment["GIT_AUTHOR_EMAIL"] = signature.Email;
         environment["GIT_AUTHOR_DATE"] = date;
@@ -292,7 +290,7 @@ public static partial class GitCli
     /// </exception>
     internal static Version RequireSupported(string versionOutput)
     {
-        Match match = VersionInOutput.Match(versionOutput);
+        var match = VersionInOutput.Match(versionOutput);
         if (!match.Success)
         {
             throw new InvalidOperationException(
@@ -300,7 +298,7 @@ public static partial class GitCli
                 + $"later: {InstallUrl}");
         }
 
-        Version version = Version.Parse(match.Groups["version"].Value);
+        var version = Version.Parse(match.Groups["version"].Value);
         if (version < MinimumVersion)
         {
             throw new InvalidOperationException(
@@ -318,17 +316,17 @@ public static partial class GitCli
     /// <exception cref="TimeoutException"><c>--version</c> did not finish within the probe's timeout.</exception>
     internal static async Task<Version> ProbeAsync(string executable)
     {
-        StringBuilder output = new();
-        using CancellationTokenSource timeout = new(ProbeTimeout);
+        var output = new StringBuilder();
+        using var timeout = new CancellationTokenSource(ProbeTimeout);
 
         try
         {
-            using CommandTask<CommandResult> task = Cli.Wrap(executable)
+            using var task = Cli.Wrap(executable)
                 .WithArguments("--version")
                 .WithStandardOutputPipe(PipeTarget.ToStringBuilder(output))
                 .WithValidation(CommandResultValidation.None)
                 .ExecuteAsync(timeout.Token);
-            int exitCode = (await task.ConfigureAwait(false)).ExitCode;
+            var exitCode = (await task.ConfigureAwait(false)).ExitCode;
 
             if (exitCode != 0)
             {
@@ -373,7 +371,7 @@ public static partial class GitCli
 
     private static string CreateEmptyConfigHome()
     {
-        string path = Directory.CreateTempSubdirectory("git-config-home-").FullName;
+        var path = Directory.CreateTempSubdirectory("git-config-home-").FullName;
         AppDomain.CurrentDomain.ProcessExit += (_, _) => DeleteEmptyFolder(path);
         return path;
     }
