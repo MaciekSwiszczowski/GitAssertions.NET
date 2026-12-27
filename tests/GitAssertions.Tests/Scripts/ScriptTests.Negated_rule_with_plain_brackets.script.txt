@@ -1,0 +1,9 @@
+# In the rule that brings app/[id] back, the route folder of a web app, backslashes make the brackets plain characters.
+# libgit2 throws the rule away, and somebody adds a file to the folder. To git the folder is not ignored, so the file is
+# untracked.
+git init
+echo \[*/ .gitignore
+append !/app/\[id\]/ .gitignore
+git add .gitignore
+git commit -m "Ignore folders that start with a bracket but one"
+echo page app/[id]/page.txt

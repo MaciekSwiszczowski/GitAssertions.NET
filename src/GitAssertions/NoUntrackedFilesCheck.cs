@@ -5,9 +5,8 @@ using LibGit2Sharp;
 namespace GitAssertions;
 
 /// <summary>
-/// The NoUntrackedFiles check: fails for every file in the working tree that Git neither tracks nor ignores. Where
-/// libgit2 reads <c>!</c> rules differently from Git, the check makes up for it: <see cref="DroppedIgnoreRules"/>
-/// before it reads the status, and <see cref="IgnoredFolders"/> on what the status reports.
+/// The NoUntrackedFiles check: fails for every file in the working tree that Git neither tracks nor ignores. The files
+/// that no rule ignores come from <see cref="WorkingTreeWalk"/>, and the check leaves out those that the index holds.
 /// </summary>
 internal static class NoUntrackedFilesCheck
 {
@@ -26,22 +25,9 @@ internal static class NoUntrackedFilesCheck
             "so an agent may need a person to confirm it."),
     ];
 
-    public static CheckResult Run(Repository repository)
+    public static CheckResult Run(Repository repository, string repoPath)
     {
-        DroppedIgnoreRules.GiveBack(repository, repository.Index.Select(static entry => entry.Path));
-        var ignoredFolders = new IgnoredFolders(repository);
-
-        string[] paths =
-        [
-            .. repository.RetrieveStatus(CreateStatusOptions())
-                .Where(static entry => entry.State.HasFlag(FileStatus.NewInWorkdir))
-                .Select(static entry => entry.FilePath)
-
-                // libgit2 walks into an ignored folder that holds a tracked file, and lists what a "!" rule matches
-                // there. In Git the ignored folder decides, so those files are left out.
-                .Where(path => ignoredFolders.TopmostAbove(path) is null),
-        ];
-
+        var paths = FindUntracked(repository, repoPath);
         if (paths.Length == 0)
         {
             return CheckResult.Healthy(Rule);
@@ -54,30 +40,64 @@ internal static class NoUntrackedFilesCheck
         return CheckResult.Failing(Rule, summary, [.. paths.Select(FailureEntry.Path)], Fixes, paths);
     }
 
-    /// <summary>
-    /// A new instance per read: <see cref="StatusOptions"/> is mutable, and one <see cref="GitAssert"/> may be shared
-    /// by tests that run in parallel, so no two reads may use the same instance.
-    /// </summary>
-    private static StatusOptions CreateStatusOptions()
+    private static string[] FindUntracked(Repository repository, string repoPath)
     {
-        return new StatusOptions
+        IndexEntry[] entries = [.. repository.Index];
+        var trackedPaths = entries.Select(static entry => entry.Path);
+        var comparer = GitPathComparer.For(repository);
+        var tracked = entries.Select(WorkingTreeWalk.PathOnDisk).ToHashSet(comparer);
+
+        // Known gap on Linux, not fixed: two names that are not valid UTF-8 and differ only in the invalid bytes read
+        // as the same name. When Git tracks one of them, the other is not reported.
+        string[] untracked =
+        [
+            .. WorkingTreeWalk.FindVisible(repository, repoPath, trackedPaths)
+                .Where(path => !tracked.Contains(path) && !IsInSubmodule(path)),
+        ];
+
+        // After "git init sub", where the index holds sub/a.txt, the walk stops at "sub/", but Git goes on looking into
+        // it for untracked files. libgit2 does so too when it has the real index.
+        return untracked.Any(HoldsTrackedFile) ? FindUntrackedWithIndex(repository, trackedPaths) : untracked;
+
+        // The folder of a submodule that was never fetched is a plain folder to the walk. To Git, everything in it
+        // belongs to the submodule. Only a submodule has a trailing slash in the set.
+        bool IsInSubmodule(string path)
         {
-            // An untracked file shows when the working tree is compared with the index. Comparing HEAD with the index
-            // is not needed.
-            Show = StatusShowOption.WorkDirOnly,
-            IncludeUntracked = true,
+            for (var slash = path.IndexOf('/', StringComparison.Ordinal);
+                 slash >= 0;
+                 slash = path.IndexOf('/', slash + 1))
+            {
+                if (tracked.Contains(path[..(slash + 1)]))
+                {
+                    return true;
+                }
+            }
 
-            // Without this, a new folder is reported as "tmp/", not as the files in it, and the fix commands would
-            // name a folder.
-            RecurseUntrackedDirs = true,
+            return false;
+        }
 
-            // Not needed for the result: an ignored file reads Ignored, never NewInWorkdir, so the filter drops it
-            // either way. Off, libgit2 does not list ignored files at all, such as every file under bin/ and obj/.
-            IncludeIgnored = false,
+        bool HoldsTrackedFile(string path)
+        {
+            return path.EndsWith('/')
+                && tracked.Any(file => file.Length > path.Length && comparer.Equals(file[..path.Length], path));
+        }
+    }
 
-            // git status lists a file moved without git mv as a deleted path plus an untracked one. With rename
-            // detection on, libgit2 would pair the two, and the new path would no longer read as untracked.
-            DetectRenamesInWorkDir = false,
-        };
+    /// <summary>
+    /// The same files, found by comparing the working tree with the real index, as <c>git status</c> does. Slower when
+    /// the index is stale, because libgit2 then reads the tracked files.
+    /// </summary>
+    private static string[] FindUntrackedWithIndex(Repository repository, IEnumerable<string> trackedPaths)
+    {
+        DroppedIgnoreRules.GiveBack(repository, trackedPaths);
+        var ignoredFolders = new IgnoredFolders(repository);
+
+        // libgit2 walks into an ignored folder that holds a tracked file, and lists what a "!" rule matches there. In
+        // Git the ignored folder decides, so those files are left out.
+        return
+        [
+            .. WorkingTreeWalk.FindUntracked(repository)
+                .Where(path => ignoredFolders.TopmostAbove(path) is null),
+        ];
     }
 }

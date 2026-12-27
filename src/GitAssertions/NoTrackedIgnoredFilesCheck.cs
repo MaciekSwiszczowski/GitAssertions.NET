@@ -31,36 +31,47 @@ internal static class NoTrackedIgnoredFilesCheck
         FixStep.WithPaths("Fix (the files stay on disk), then commit:", "git rm -r --cached"),
     ];
 
-    public static CheckResult Run(Repository repository)
+    public static CheckResult Run(Repository repository, string repoPath)
     {
-        // A conflicted file has up to three index entries under one path.
-        string[] tracked = [.. repository.Index.Select(static entry => entry.Path).Distinct(StringComparer.Ordinal)];
-        var ignored = FindIgnored(repository, new IgnoredFolders(repository), tracked);
+        IndexEntry[] entries = [.. repository.Index];
+        var trackedPaths = entries.Select(static entry => entry.Path);
+
+        // A file the walk finds is not ignored. That leaves the ignored files, and those the walk has no answer about,
+        // such as one deleted from disk or left out by a sparse checkout. A conflicted file has up to three index
+        // entries under one path.
+        var visible = WorkingTreeWalk.FindVisible(repository, repoPath, trackedPaths)
+            .ToHashSet(GitPathComparer.For(repository));
+        string[] ignored =
+        [
+            .. entries.Where(entry => !visible.Contains(WorkingTreeWalk.PathOnDisk(entry)))
+                .Select(static entry => entry.Path)
+                .Distinct(StringComparer.Ordinal)
+                .Where(new IgnoredFolders(repository).IsIgnored),
+        ];
         if (ignored.Length == 0)
         {
             return CheckResult.Healthy(Rule);
         }
 
         // Without the "!" rules it drops, libgit2 ignores too much and never too little, so only the files found above
-        // are asked about again. Asking about every file with the rules given back took 3.5 s, and this takes 2.3, on
-        // 10,000 files with the .gitignore of "dotnet new gitignore", where libgit2 drops nothing (LibGit2Sharp
-        // 0.32.0).
-        DroppedIgnoreRules.GiveBack(repository, tracked);
+        // are asked about again. Asking about every file with the rules given back took 2.7 s instead of 1.9, for the
+        // 10,000 files that a sparse checkout left out, with the .gitignore of "dotnet new gitignore".
+        DroppedIgnoreRules.GiveBack(repository, trackedPaths);
         var ignoredFolders = new IgnoredFolders(repository);
-        ignored = FindIgnored(repository, ignoredFolders, ignored);
+        ignored = [.. ignored.Where(ignoredFolders.IsIgnored)];
         if (ignored.Length == 0)
         {
             return CheckResult.Healthy(Rule);
         }
 
         var groupedFileCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-        List<FailureEntry> entries = [];
+        List<FailureEntry> failures = [];
         foreach (var path in ignored)
         {
             var folder = ignoredFolders.TopmostAbove(path);
             if (folder is null)
             {
-                entries.Add(FailureEntry.Path(path));
+                failures.Add(FailureEntry.Path(path));
             }
             else
             {
@@ -68,24 +79,12 @@ internal static class NoTrackedIgnoredFilesCheck
             }
         }
 
-        entries.AddRange(groupedFileCounts.Select(static group => FailureEntry.Folder(group.Key, group.Value)));
+        failures.AddRange(groupedFileCounts.Select(static group => FailureEntry.Folder(group.Key, group.Value)));
 
-        var summary = entries.Count == 1
+        var summary = failures.Count == 1
             ? "1 tracked path matches ignore rules."
-            : string.Create(CultureInfo.InvariantCulture, $"{entries.Count} tracked paths match ignore rules.");
+            : string.Create(CultureInfo.InvariantCulture, $"{failures.Count} tracked paths match ignore rules.");
 
-        return CheckResult.Failing(Rule, summary, entries, Fixes, ignored);
-    }
-
-    /// <summary>
-    /// The <paramref name="paths"/> that a rule ignores, by themselves or with a folder above them.
-    /// </summary>
-    private static string[] FindIgnored(Repository repository, IgnoredFolders ignoredFolders, string[] paths)
-    {
-        return
-        [
-            .. paths.Where(path =>
-                ignoredFolders.TopmostAbove(path) is not null || repository.Ignore.IsPathIgnored(path)),
-        ];
+        return CheckResult.Failing(Rule, summary, failures, Fixes, ignored);
     }
 }

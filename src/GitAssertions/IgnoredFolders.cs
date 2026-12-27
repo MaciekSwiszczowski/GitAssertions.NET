@@ -15,6 +15,12 @@ internal sealed class IgnoredFolders(Repository repository)
 {
     private readonly Dictionary<string, bool> _known = new(StringComparer.Ordinal);
 
+    /// <summary>Whether a rule ignores <paramref name="path"/>, by itself or with a folder above it.</summary>
+    public bool IsIgnored(string path)
+    {
+        return TopmostAbove(path) is not null || repository.Ignore.IsPathIgnored(path);
+    }
+
     /// <summary>
     /// The topmost ignored folder above <paramref name="path"/>, with its trailing slash: <c>bin/</c> for
     /// <c>bin/Debug/app.dll</c>. Null when no folder above it is ignored; a rule may still ignore the path itself.

@@ -36,7 +36,12 @@ internal static class DroppedIgnoreRules
     /// Every path in the index, which names the <c>.gitignore</c> files without a walk through the working tree. So a
     /// <c>.gitignore</c> that is not in the index yet gets no dropped rule back.
     /// </param>
-    public static void GiveBack(Repository repository, IEnumerable<string> trackedPaths)
+    /// <returns>
+    /// Tells whether a rule given back may bring a path back, by the last name in it: <c>!/tools/bin/</c> matches
+    /// nothing that is not called <c>bin</c>. It can say yes too often, but never no by mistake. So a caller with
+    /// thousands of ignored paths asks libgit2, which takes about 0.15 ms each time, only about a few.
+    /// </returns>
+    public static Func<string, bool> GiveBack(Repository repository, IEnumerable<string> trackedPaths)
     {
         // The last match wins, and in Git a deeper file wins over the ones above it, so the root file goes first. The
         // folders are sorted, not the paths: "src/(app)/.gitignore" sorts before "src/.gitignore".
@@ -63,6 +68,23 @@ internal static class DroppedIgnoreRules
         {
             repository.Ignore.AddTemporaryRules(rules);
         }
+
+        // A wildcard in a name needs no care, because libgit2 drops no rule that has one.
+        var names = rules
+            .Where(static rule => rule.StartsWith('!'))
+            .Select(LastName)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return path => names.Contains(LastName(path));
+    }
+
+    /// <summary>
+    /// The last name in a rule or a path, without what a rule may write differently: the backslashes that make a
+    /// character plain, and the spaces at the end.
+    /// </summary>
+    private static string LastName(string ruleOrPath)
+    {
+        var trimmed = ruleOrPath.TrimEnd(' ', '/');
+        return trimmed[(trimmed.LastIndexOf('/') + 1)..].Replace(@"\", string.Empty, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -76,6 +98,8 @@ internal static class DroppedIgnoreRules
     /// <param name="line">The line as the file has it.</param>
     private static void AddRule(List<string> rules, string place, string line)
     {
+        // Never trim the start of the line. To Git a space or a tab there is part of the name, so " !/tools/bin/" is no
+        // "!" rule, and bringing the folder back would hide that Git still ignores it.
         var negated = line.StartsWith('!');
         if (line.StartsWith('#') || (rules.Count == 0 && !negated))
         {

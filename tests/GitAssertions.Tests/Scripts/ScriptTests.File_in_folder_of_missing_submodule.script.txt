@@ -1,0 +1,8 @@
+# A clone without --recurse-submodules leaves the folder of a submodule empty, and somebody writes a file into it. Git
+# leaves everything in that folder to the submodule, even before it is there, so the file is not untracked.
+# The submodule is recorded in the index directly, because a script has no second repository to add it from. The commit
+# it names does not have to exist.
+git init
+git update-index --add --cacheinfo 160000,1111111111111111111111111111111111111111,lib
+git commit -m "Add the submodule lib"
+echo notes lib/notes.txt

@@ -1,0 +1,11 @@
+# The rule that should bring tools/bin back starts with a space, typed by mistake. Git leaves out only the spaces at the
+# end of a rule, so to git this is no "!" rule, only a name that starts with a space. The folder stays ignored, and the
+# file committed there before is listed.
+git init
+echo tool tools/bin/run.txt
+git add tools/bin/run.txt
+git commit -m "Add a tool"
+echo [Bb]in/ .gitignore
+append " !/tools/bin/" .gitignore
+git add .gitignore
+git commit -m "Ignore build output but the tools"

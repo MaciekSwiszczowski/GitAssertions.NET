@@ -759,6 +759,8 @@ Linux keeps `Notes.txt` and `notes.txt` as two files. Windows, and macOS by defa
     - a character that Windows does not allow: `what?.txt`, `a:b.txt`, `a\b.txt`, and names with `*`, `<`, `|` or `"`;
     - a dot or a space at the end.
 
+    It also refuses a name that is not valid UTF-8, such as `café.txt` with the `é` in Latin-1, from an old archive. Git for Windows takes that one, but writes it to disk under another name. So right after a clone, git shows the file as deleted, and an untracked `café.txt` beside it.
+
     T10.16 is about untracked files with such names, and can share the list.
   - **Proof.** Snapshot tests, one for each kind of name, added as in T12.2.
 - [ ] **T12.6 A check for a rename that git hides (Windows and macOS, after T11.4).** You rename `Readme.md` to `README.md` on Windows, and nobody on Linux ever gets the new name.
@@ -822,23 +824,38 @@ T11.3 to T11.5 make the library faster. T11.7 and T11.9 are about GitAssertions.
   - **What is wrong.** `Open` opens the repository twice: once to see that it is valid, and once to see that it is not bare. NoConflicts lists the conflicts even when there are none, which is nearly always: 188 ms and 39 MB on 100,000 files.
   - **What changes.** `Open` opens the repository once. NoConflicts first asks `Index.IsFullyMerged`, and lists the conflicts only when there are some: 80 ms and 2 KB.
   - **Proof.** The benchmark before and after. No verified file changes.
-- [ ] **T11.4 One walk over the disk instead of a question about every file.** On a large repository `RunAll` then takes seconds less.
-  - **What is wrong.** NoTrackedIgnoredFiles asks libgit2 about the tracked files one by one: does a rule ignore this one? In the review that took about 0.2 ms a file, 61% of the time on this repository and 95% on 100,000 files. (T11.1 explains why its own numbers are lower.)
-  - **What changes.** The repository is opened a second time, with an index file that does not exist, so that nothing is tracked. One walk then sorts every file on disk into untracked and ignored, and the real index says which of them are tracked. That answers two checks at once:
+- [x] **T11.4 One walk over the disk instead of a question about every file.** On 100,000 files `RunAll` takes about 2 s instead of 5.5.
+  - **What was wrong.** NoTrackedIgnoredFiles asked libgit2 about the tracked files one by one: does a rule ignore this one? In the review that took about 0.2 ms a file, 61% of the time on this repository and 95% on 100,000 files. (T11.1 explains why its own numbers are lower.)
+  - **What changed.** The two checks that need the ignore rules open the repository a second time, with an index file that does not exist, so that nothing is tracked (`WorkingTreeWalk`). One walk then lists every file on disk that no rule ignores, and the real index says which of them are tracked:
 
-    | The walk says | Tracked in the real index | Not tracked |
+    | The walk | Tracked in the real index | Not tracked |
     |---|---|---|
-    | untracked | healthy | NoUntrackedFiles reports it |
-    | ignored | NoTrackedIgnoredFiles reports it | healthy |
+    | lists the file | healthy | NoUntrackedFiles reports it |
+    | does not list it | NoTrackedIgnoredFiles asks libgit2 about it | healthy |
 
-    The walk reads no file contents. So with a stale index only NoUnstagedChanges still reads every file, and `RunAll` takes half as long. The [prototype](review-2026-12-25-prototype.md) has the class.
-    - **Letter case.** The names on disk are matched to the index as git matches them, ignoring case when `core.ignorecase` is true. The prototype compares them letter for letter, so on Windows it reports an untracked file where `git status` is clean: `README.md`, after `Readme.md` was renamed without `git mv`, and `Src/a.txt`, when the index spells the folder both `src/` and `Src/`.
-    - **`IgnoredFolders`**, the class of T9.22 that asks about the folders above a file, is deleted only if the walk gives the same answers without it. Its tests stay.
-  - **Proof.** The benchmark before and after, and these tests:
-    - Windows only: the two cases of letter case above.
-    - Every other verified file stays as it is, and the random test of T9.22 passes.
-    - The test of T9.14 shows that no index file is created.
-    - T11.2 gets its stricter limits: on 100,000 files a check may take 10 s instead of 30, and NoTrackedIgnoredFiles at most 6 times as long as NoUnstagedChanges. The copied repository keeps its 30 s, because one check takes about 10 s there.
+    The walk reads no file contents. So with a stale index only NoUnstagedChanges still reads every file, and `RunAll` takes half as long.
+    - **Letter case.** The names on disk are matched to the index as git matches them (`GitPathComparer`): with `core.ignorecase`, the case of A to Z does not count, and that of `É` does.
+    - **The rules that libgit2 drops** (T9.22) are not in the walk, because with them it takes three times as long. Only what the walk ignored, and what has the last name of a `!` rule, is asked about with them. When one of these is not ignored after all, the walk runs again with the rules.
+    - **A tracked file that the walk does not list** can also be gone from disk, or left out by a sparse checkout. So NoTrackedIgnoredFiles still asks about each of these.
+    - **A folder with a `.git` of its own over tracked files.** The walk stops there, and git does not. Only then does NoUntrackedFiles compare with the real index, as before.
+    - **`IgnoredFolders`** stays. The files that the walk does not list still need it, and so does the grouping by folder.
+  - **What it costs.**
+    - NoUntrackedFiles by itself is slower, because the walk matches every file against the rules, and with the real index libgit2 matches only the untracked ones. T11.5 saves the second walk in `RunAll`.
+    - On Linux, two names that are not valid UTF-8 and differ only in the invalid bytes now read as one. When git tracks one of them, NoUntrackedFiles does not report the other, which it did before. This stays so: such a name is a mistake in itself, and the check of T12.5 fails for the tracked one.
+  - **Proof.** On the machine of T11.1.
+    - **The benchmark**, in ms: the mean when warm, the median of ten processes for a first call. The library before and after ran in turn, one method at a time, because the machine was not idle. The reports are in `benchmarks/GitAssertions.Benchmarks/Results/2026-12-27-T11.4`.
+
+      | | 200 files, warm | 200, first call | 10,000 files, warm | 10,000, first call | 10,000 with `!` rules, warm |
+      |---|---|---|---|---|---|
+      | `NoUntrackedFiles` | 9.6 → 16.6 | 23 → 32 | 205 → 225 | 202 → 249 | 197 → 188 |
+      | `NoTrackedIgnoredFiles` | 12.7 → 10.6 | 20 → 34 | 460 → 183 | 533 → 236 | 452 → 196 |
+      | `RunAll` | 26.3 → 27.8 | 51 → 57 | 732 → 473 | 778 → 530 | |
+
+    - **100,000 files**, two rounds in turn, the median of three calls: `RunAll` took 5.5 and 7.0 s before, 1.9 and 2.3 s after. `NoTrackedIgnoredFiles` took 5.1 and 4.4 s before, 0.7 and 0.9 s after.
+    - **Many ignored files beside the sources.** The first version asked libgit2 about every path that the walk ignored, and with 10,000 of them `RunAll` took 3.3 s instead of 0.25. That is why only the last names of `!` rules count now, and `PerformanceTests` has a fifth repository for it.
+    - **T11.2** has its stricter limits: on 100,000 files a check may take 10 s instead of 30, and NoTrackedIgnoredFiles at most 6 times as long as NoUnstagedChanges. The copied repository keeps its 30 s, because NoUnstagedChanges takes 10 s there, and 20 on a busy machine.
+    - **The same answers.** No verified file changed, and the random test of T9.22 passes, also its long run of 2,000 rule sets. New tests, Windows only: the letter case of a file, of a folder, of an accented letter, and of a folder that a `!` rule brings back.
+    - **No index file is created.** `ReadOnlyTests` compares the names of the files under `.git` before and after `RunAll`. T9.14 compares their content too.
 - [ ] **T11.5 `RunAll` opens the repository once and walks the disk once (after T11.4).** The five checks no longer repeat each other's work.
   - **What is wrong.** `RunAll` runs each check as if it were called alone. So it opens the repository five times, and after T11.4 it would do the same walk twice.
   - **What changes.** Inside one `RunAll`, all checks share one open repository, and the two checks of T11.4 share their walk. T4.1 kept them apart, because sharing saved only four opens; now it saves a whole walk too. A check that is called by itself stays as it is, and `GitAssert` still keeps nothing open between calls. Spec first (RunAll).

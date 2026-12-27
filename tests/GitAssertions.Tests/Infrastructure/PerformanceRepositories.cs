@@ -5,12 +5,12 @@ using Xunit.v3;
 namespace GitAssertions.Tests.Infrastructure;
 
 /// <summary>
-/// The class fixture of <see cref="PerformanceTests"/>: the four large repositories it measures, built once, before the
+/// The class fixture of <see cref="PerformanceTests"/>: the five large repositories it measures, built once, before the
 /// first test's timeout starts, and deleted after the last test.
 /// </summary>
 /// <remarks>
 /// It builds nothing in a constructor or an <c>InitializeAsync</c>: xUnit creates a class fixture even when every test
-/// of the class is explicit and none runs, so every plain <c>dotnet test</c> would generate some 180,000 files. And it
+/// of the class is explicit and none runs, so every plain <c>dotnet test</c> would generate some 200,000 files. And it
 /// is not left to the test class's own <c>InitializeAsync</c>, which counts against the test's timeout.
 /// <see cref="OnTestStartingAsync"/> is called only for a test that does run, and before its timeout starts (measured
 /// on xUnit 4.0.4; https://xunit.net/releases/v3/4.0.0, "fixtures to get notified of test execution pipeline events").
@@ -25,7 +25,7 @@ public sealed class PerformanceRepositories : INotifyTestLifecycleAsync, IDispos
 
     private TemporaryDirectory? _directory;
 
-    // Kept when it fails too, so four tests on a machine that cannot build the repositories report one cause.
+    // Kept when it fails too, so five tests on a machine that cannot build the repositories report one cause.
     private Task? _build;
 
     /// <summary>100,000 tracked files, 100 in each of 1,000 folders, and nothing to report.</summary>
@@ -40,6 +40,12 @@ public sealed class PerformanceRepositories : INotifyTestLifecycleAsync, IDispos
 
     /// <summary>200 tracked files beside 50,000 in an ignored <c>node_modules</c>.</summary>
     public string WithIgnoredFolder => FolderOf("ignored-folder");
+
+    /// <summary>
+    /// 10,000 tracked files with an ignored <c>.log</c> file beside each, and a <c>!</c> rule in the nested
+    /// <c>.gitignore</c> files.
+    /// </summary>
+    public string WithIgnoredFiles => FolderOf("ignored-files");
 
     /// <summary>10,000 tracked files, each of them modified, and 10,000 untracked ones.</summary>
     public string WithChanges => FolderOf("changes");
@@ -69,6 +75,10 @@ public sealed class PerformanceRepositories : INotifyTestLifecycleAsync, IDispos
 
         await GeneratedRepository.CreateAsync(WithIgnoredFolder, foldersPerLevel: 2, filesPerFolder: 25, cancellation);
         AddIgnoredFolder(WithIgnoredFolder);
+
+        await GeneratedRepository.CreateAsync(
+            WithIgnoredFiles, FoldersPerLevel, filesPerFolder: 10, cancellation, $"*.log{Lf}!keep.log{Lf}");
+        AddFileBesideEach(WithIgnoredFiles, ".log");
 
         await GeneratedRepository.CreateAsync(WithChanges, FoldersPerLevel, filesPerFolder: 10, cancellation);
         CopyFolder(WithChanges, Copied);   // before the changes, so it is healthy
@@ -109,12 +119,21 @@ public sealed class PerformanceRepositories : INotifyTestLifecycleAsync, IDispos
     /// <summary>Edits every tracked file and puts a new one, untracked, beside it.</summary>
     private static void ChangeEveryFile(string root)
     {
-        // Listed before the first new file is written, so no new file is taken for a tracked one.
-        var tracked = Directory.GetFiles(root, GeneratedRepository.FilePattern, SearchOption.AllDirectories);
-        Parallel.ForEach(tracked, static file =>
-        {
-            File.AppendAllText(file, GeneratedRepository.Line);
-            File.WriteAllText(Path.ChangeExtension(file, ".new"), GeneratedRepository.Line);
-        });
+        Parallel.ForEach(TrackedFiles(root), static file => File.AppendAllText(file, GeneratedRepository.Line));
+        AddFileBesideEach(root, ".new");
+    }
+
+    /// <summary>Puts a new file beside every tracked one, with the same name but for its extension.</summary>
+    private static void AddFileBesideEach(string root, string extension)
+    {
+        Parallel.ForEach(
+            TrackedFiles(root),
+            file => File.WriteAllText(Path.ChangeExtension(file, extension), GeneratedRepository.Line));
+    }
+
+    /// <summary>The tracked files, listed before a caller writes the first new one beside them.</summary>
+    private static string[] TrackedFiles(string root)
+    {
+        return Directory.GetFiles(root, GeneratedRepository.FilePattern, SearchOption.AllDirectories);
     }
 }

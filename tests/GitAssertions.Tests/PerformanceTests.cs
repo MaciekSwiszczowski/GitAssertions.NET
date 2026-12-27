@@ -7,7 +7,7 @@ namespace GitAssertions.Tests;
 
 /// <summary>
 /// Measures how long the checks take on a large repository, such as a monorepo. Each test writes the time of every
-/// check to its output, and asserts only that none is longer than <see cref="Limit"/>.
+/// check to its output, and asserts that none is longer than a limit.
 /// </summary>
 /// <remarks>
 /// Run them by hand from time to time; README (Build) says how. CI and a plain <c>dotnet test</c> never run them: the
@@ -22,7 +22,8 @@ namespace GitAssertions.Tests;
 /// </para>
 /// <para>
 /// This project cuts libgit2 off from the machine's git config, so the times leave out what a global ignore file costs.
-/// On a drive with slow file access, one made NoTrackedIgnoredFiles take four times as long.
+/// libgit2 looks at that file again for every file it is asked about on its own. So on a drive with slow file access it
+/// can matter in a repository with many tracked files that are ignored or gone from disk.
 /// </para>
 /// <para>
 /// A check takes no cancellation token, so one that a timeout ended keeps running beside the tests that follow. Do not
@@ -51,12 +52,27 @@ public sealed class PerformanceTests(PerformanceRepositories repositories, ITest
     /// </summary>
     private static readonly TimeSpan Limit = TimeSpan.FromMilliseconds(TestTimeouts.DefaultMilliseconds);
 
+    /// <summary>
+    /// The same for the 100,000 tracked files, where no check has to read a file: about five times what
+    /// <see cref="GitAssert.RunAll"/> takes on a laptop, so a slower machine passes too.
+    /// </summary>
+    private static readonly TimeSpan LimitForUnchangedFiles = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// How many times as long as <see cref="GitAssert.NoUnstagedChanges"/>, which goes through the same files once, a
+    /// check may take. <see cref="GitAssert.NoTrackedIgnoredFiles"/> took 12 times as long when it asked libgit2 about
+    /// every file, and a ratio shows that on a fast machine as well as on a slow one.
+    /// </summary>
+    private const double MaxRatioToNoUnstagedChanges = 6;
+
     /// <summary>Room for all six to take <see cref="Limit"/> each.</summary>
     private const int TimeoutMilliseconds = 6 * TestTimeouts.DefaultMilliseconds;
 
     // Trigger: A developer runs the checks in a monorepo of 100,000 tracked files, all committed.
-    // Behavior: Each check, and RunAll, answers before a test's usual deadline.
-    // Assertion: None of the six takes longer than 30 s.
+    // Behavior: Each check, and RunAll, answers well before a test's usual deadline, and none of them pays for each
+    //           file much more than the others do.
+    // Assertion: None of the six takes longer than 10 s, and NoTrackedIgnoredFiles takes at most 6 times as long as
+    //            NoUnstagedChanges.
     [Fact(Explicit = true, Timeout = TimeoutMilliseconds)]
     public void EachCheck_HundredThousandTrackedFiles_FinishesWithinLimit()
     {
@@ -64,7 +80,9 @@ public sealed class PerformanceTests(PerformanceRepositories repositories, ITest
         var times = MeasureEachCheck(repositories.Healthy);
 
         // Assert
-        times.ShouldAllBe(static time => time.Elapsed <= Limit);
+        times.ShouldAllBe(static time => time.Elapsed <= LimitForUnchangedFiles);
+        RatioToNoUnstagedChanges(times, nameof(GitAssert.NoTrackedIgnoredFiles))
+            .ShouldBeLessThanOrEqualTo(MaxRatioToNoUnstagedChanges);
     }
 
     // Trigger: A developer copies the folder of a repository of 10,000 tracked files, or restores it from a backup, and
@@ -94,6 +112,26 @@ public sealed class PerformanceTests(PerformanceRepositories repositories, ITest
 
         // Assert
         times.ShouldAllBe(static time => time.Elapsed <= Limit);
+    }
+
+    // Trigger: A tool leaves an ignored .log file beside each of the 10,000 files of a repository, and its .gitignore
+    //          files also have a ! rule.
+    // Behavior: No folder is ignored as a whole here, so the walk over the disk lists each ignored file on its own. The
+    //           checks do not ask libgit2 about each of them again to see whether the ! rule brings it back.
+    // Assertion: None of the six takes longer than 30 s, and NoUntrackedFiles and NoTrackedIgnoredFiles take at most 6
+    //            times as long as NoUnstagedChanges.
+    [Fact(Explicit = true, Timeout = TimeoutMilliseconds)]
+    public void EachCheck_TenThousandIgnoredFilesBesideTrackedOnes_FinishesWithinLimit()
+    {
+        // Act
+        var times = MeasureEachCheck(repositories.WithIgnoredFiles);
+
+        // Assert
+        times.ShouldAllBe(static time => time.Elapsed <= Limit);
+        RatioToNoUnstagedChanges(times, nameof(GitAssert.NoUntrackedFiles))
+            .ShouldBeLessThanOrEqualTo(MaxRatioToNoUnstagedChanges);
+        RatioToNoUnstagedChanges(times, nameof(GitAssert.NoTrackedIgnoredFiles))
+            .ShouldBeLessThanOrEqualTo(MaxRatioToNoUnstagedChanges);
     }
 
     // Trigger: An agent rewrites all 10,000 files of a repository, creates 10,000 more, and stages nothing.
@@ -129,5 +167,15 @@ public sealed class PerformanceTests(PerformanceRepositories repositories, ITest
         }
 
         return times;
+    }
+
+    private static double RatioToNoUnstagedChanges(List<(string Name, TimeSpan Elapsed)> times, string check)
+    {
+        return TimeOf(check) / TimeOf(nameof(GitAssert.NoUnstagedChanges));
+
+        TimeSpan TimeOf(string name)
+        {
+            return times.Single(time => string.Equals(time.Name, name, StringComparison.Ordinal)).Elapsed;
+        }
     }
 }

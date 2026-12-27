@@ -118,7 +118,7 @@ Speed is measured by hand, never on CI, with nothing else running. Both tools ge
 
 - `GitAssertions.Benchmarks` runs `Open`, each check, and `RunAll` on 200 and 10,000 tracked files with [BenchmarkDotNet](https://benchmarkdotnet.org), warmed up and as the first call of a process. `GitCliBenchmarks` does the same for a call of `GitCli`, the runner in `GitAssertions.Testing`; on Windows, run it from PowerShell or cmd, because in Git Bash it cannot show the cost of Git for Windows' launcher. Run it before and after a change that is about speed. All of it takes about twelve minutes; `--filter "*CheckBenchmarks.RunAll*"` runs a part. It is cut off from your Git config and global ignore file; Git's system-wide config is still read.
 - To keep a full run, copy the `.md` reports from `BenchmarkDotNet.Artifacts/results/`, which is ignored, to `benchmarks/GitAssertions.Benchmarks/Results/<date>-<task>/` and commit them. Compare a new run only with one from the same machine, which each report names, and compare first calls by their median.
-- `PerformanceTests` runs the checks on 100,000 tracked files, and on three other large repositories, and fails when one takes more than 30 s. The tests are explicit, so a plain `dotnet test` lists them as not run. `--output Detailed` prints the times.
+- `PerformanceTests` runs the checks on 100,000 tracked files, and on four other large repositories, and fails when one takes more than 10 s on the first, or 30 s on the others. The tests are explicit, so a plain `dotnet test` lists them as not run. `--output Detailed` prints the times.
 
 ```
 dotnet run --project benchmarks/GitAssertions.Benchmarks -c Release -- --filter "*"

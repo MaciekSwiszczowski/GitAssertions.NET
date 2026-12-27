@@ -1,0 +1,23 @@
+﻿git status --porcelain --untracked-files=all:
+  ?? sub/new.txt
+git ls-files -i -c --exclude-standard:
+---
+IsHealthy: False
+Results (5):
+  NoUntrackedFiles: IsHealthy False, Files (1):
+    sub/new.txt
+  NoUnstagedChanges: IsHealthy True, Files (0):
+  NoConflicts: IsHealthy True, Files (0):
+  NoOperationInProgress: IsHealthy True, Files (0):
+  NoTrackedIgnoredFiles: IsHealthy True, Files (0):
+Failures (1):
+  NoUntrackedFiles
+Message:
+1 of 5 Git checks failed.
+
+NoUntrackedFiles: 1 untracked file found.
+  sub/new.txt
+Fix:
+  git add -- sub/new.txt
+Or ignore them: add the paths to .gitignore.
+Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.

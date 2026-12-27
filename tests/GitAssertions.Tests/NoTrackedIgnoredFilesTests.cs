@@ -129,6 +129,25 @@ public sealed class NoTrackedIgnoredFilesTests
         await CheckResultSnapshot.Verify(result);
     }
 
+    // Trigger: A developer committed debug.log, ignored *.log afterwards, and then deleted the file on disk without
+    //          staging the delete.
+    // Behavior: The index still holds the file, so git ls-files -i -c lists it, and the check fails.
+    // Assertion: The snapshot lists debug.log and the untrack command, with the count in the singular.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_IgnoredFileDeletedFromDisk_FailsAndListsIt()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.AddFile("debug.log").Stage("debug.log").Commit("Add debug.log");
+        repo.AddGitIgnore("*.log").Stage(".gitignore").Commit("Ignore logs").Delete("debug.log");
+
+        // Act
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+
+        // Assert
+        await CheckResultSnapshot.Verify(result);
+    }
+
     // Trigger: Twelve build files under bin/ and secrets.json were committed before .gitignore listed bin/ and
     //          secrets.json.
     // Behavior: The check fails and prints exactly the spec's NoTrackedIgnoredFiles example: bin/ is one entry that

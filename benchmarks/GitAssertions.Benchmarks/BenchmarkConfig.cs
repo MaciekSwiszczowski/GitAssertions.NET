@@ -6,7 +6,8 @@ namespace GitAssertions.Benchmarks;
 /// <summary>
 /// BenchmarkDotNet's default configuration, with every benchmark process cut off from the user's git config and global
 /// ignore file, so the times depend on neither. A global ignore file on a drive with slow file access made
-/// <see cref="CheckBenchmarks.NoTrackedIgnoredFiles"/> four times as slow.
+/// <see cref="CheckBenchmarks.NoTrackedIgnoredFiles"/> four times as slow, when the check still asked libgit2 about
+/// every tracked file on its own.
 /// </summary>
 /// <remarks>
 /// libgit2 finds those files through environment variables, so it finds none when each names a folder that does not

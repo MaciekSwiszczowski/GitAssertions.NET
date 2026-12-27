@@ -1,5 +1,9 @@
 using GitAssertions.Tests.Infrastructure;
 
+using LibGit2Sharp;
+
+using Meziantou.Framework;
+
 namespace GitAssertions.Tests;
 
 /// <summary>
@@ -12,6 +16,11 @@ namespace GitAssertions.Tests;
 /// </remarks>
 public sealed class NoUntrackedFilesTests
 {
+    private const string NeedsWindows = "Needs a file system that ignores letter case, as Windows has.";
+
+    /// <summary>The gate of the tests of letter case: xUnit reads it before each of them runs.</summary>
+    public static bool IsWindows => OperatingSystem.IsWindows();
+
     // Trigger: An agent finishes its work and leaves the repository exactly as it was committed.
     // Behavior: The check passes.
     // Assertion: The snapshot shows a healthy result with no files and the message "NoUntrackedFiles: OK.".
@@ -240,6 +249,116 @@ public sealed class NoUntrackedFilesTests
 
         // Act
         var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+
+        // Assert
+        await CheckResultSnapshot.Verify(result);
+    }
+
+    // Trigger: On Windows, an agent renames Readme.md to README.md in the file explorer, not with git mv.
+    // Behavior: The index still says Readme.md. Git ignores letter case there (core.ignorecase), so git status is
+    //           clean, and the check passes.
+    // Assertion: The shared healthy snapshot. Skipped elsewhere: where letter case counts, these are two files.
+    // https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreignoreCase
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds, Skip = NeedsWindows, SkipUnless = nameof(IsWindows))]
+    public async Task NoUntrackedFiles_FileRenamedOnlyInLetterCase_IsHealthy()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.AddFile("Readme.md").Stage("Readme.md").Commit("Add Readme.md");
+        File.Move(Path.Combine(repo.Root, "Readme.md"), Path.Combine(repo.Root, "README.md"));
+
+        // Act
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+
+        // Assert
+        await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUntrackedFiles), result);
+    }
+
+    // Trigger: Two people committed to one folder, one as src/b.txt and one as Src/a.txt. A clone on Windows puts both
+    //          files into a single folder.
+    // Behavior: Whichever spelling the folder on disk has, both files are tracked, as in git status, and the check
+    //           passes.
+    // Assertion: The shared healthy snapshot. Skipped elsewhere: where letter case counts, these are two folders.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds, Skip = NeedsWindows, SkipUnless = nameof(IsWindows))]
+    public async Task NoUntrackedFiles_IndexSpellsOneFolderTwoWays_IsHealthy()
+    {
+        // Arrange
+        // Staging would take the spelling on disk for both files, so Src/a.txt goes into the index directly.
+        using var repo = TempRepo.Create();
+        repo.AddFile("src/b.txt").AddFile("src/a.txt").Stage("src/b.txt");
+        var blob = repo.Repo.ObjectDatabase.CreateBlob(Path.Combine(repo.Root, "src", "a.txt"));
+        repo.Repo.Index.Add(blob, "Src/a.txt", Mode.NonExecutableFile);
+        repo.Repo.Index.Write();
+        repo.Commit("Add src/b.txt and Src/a.txt");
+
+        // Act
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+
+        // Assert
+        await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUntrackedFiles), result);
+    }
+
+    // Trigger: On Windows, an agent renames Été.txt to été.txt in the file explorer, not with git mv.
+    // Behavior: Git ignores the letter case of A to Z only, so it does not know été.txt, and git status lists it. The
+    //           check fails and lists it too.
+    // Assertion: The snapshot lists été.txt in Files and the one-file message. Skipped elsewhere: a system where
+    //            letter case counts would list it for that reason alone.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds, Skip = NeedsWindows, SkipUnless = nameof(IsWindows))]
+    public async Task NoUntrackedFiles_FileRenamedOnlyInCaseOfAccentedLetter_FailsAndListsIt()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.AddFile("Été.txt").Stage("Été.txt").Commit("Add Été.txt");
+        File.Move(Path.Combine(repo.Root, "Été.txt"), Path.Combine(repo.Root, "été.txt"));
+
+        // Act
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+
+        // Assert
+        await CheckResultSnapshot.Verify(result);
+    }
+
+    // Trigger: On Windows, .gitignore ignores every bin or Bin folder but brings tools/bin back. The folder on disk is
+    //          tools/Bin, and an agent creates run.txt in it and never adds it.
+    // Behavior: Git ignores letter case in rules there too, so the folder is not ignored, git status lists the file,
+    //           and the check fails.
+    // Assertion: The snapshot lists tools/Bin/run.txt in Files and the one-file message. Skipped elsewhere: where
+    //            letter case counts, the rule does not match the folder.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds, Skip = NeedsWindows, SkipUnless = nameof(IsWindows))]
+    public async Task NoUntrackedFiles_FolderBroughtBackInOtherLetterCase_FailsAndListsNewFile()
+    {
+        // Arrange
+        // libgit2 throws the second rule away: https://github.com/libgit2/libgit2/issues/7284
+        using var repo = TempRepo.Create();
+        repo.AddGitIgnore("[Bb]in/", "!/tools/bin/").Stage(".gitignore").Commit("Ignore build output but the tools");
+        repo.AddFile("tools/Bin/run.txt");
+
+        // Act
+        var result = GitAssert.Open(repo.Root).NoUntrackedFiles();
+
+        // Assert
+        await CheckResultSnapshot.Verify(result);
+    }
+
+    // Trigger: A developer keeps the Git data outside the working folder (git init --separate-git-dir), and an agent
+    //          leaves notes.txt in the working folder.
+    // Behavior: The check looks at the working folder, not at the folder that holds the Git data, and lists the file.
+    // Assertion: The snapshot lists notes.txt alone, and the one-file message.
+    // https://git-scm.com/docs/git-init#Documentation/git-init.txt---separate-git-dirgit-dir
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoUntrackedFiles_GitDataOutsideWorkingFolder_ListsNewFileInWorkingFolder()
+    {
+        // Arrange
+        using var folder = TemporaryDirectory.Create();
+        await GitCli.RunAsync(
+            folder.FullPath,
+            ["init", "--separate-git-dir", "data.git", "work"],
+            TempRepo.GitCliSignature,
+            TestContext.Current.CancellationToken);
+        await folder.CreateTextFileAsync("work/notes.txt", $"content{Lf}", TestContext.Current.CancellationToken);
+
+        // Act
+        var result = GitAssert.Open(folder.GetFullPath("work")).NoUntrackedFiles();
 
         // Assert
         await CheckResultSnapshot.Verify(result);

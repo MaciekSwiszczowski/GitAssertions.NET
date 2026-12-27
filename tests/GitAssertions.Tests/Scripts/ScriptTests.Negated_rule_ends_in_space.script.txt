@@ -1,0 +1,8 @@
+# The rule that brings tools/bin back ends in a space, which git leaves out, and libgit2 throws the rule away. Somebody
+# adds a file to the folder. To git the folder is not ignored, so the file is untracked.
+git init
+echo [Bb]in/ .gitignore
+append "!/tools/bin/ " .gitignore
+git add .gitignore
+git commit -m "Ignore build output but the tools"
+echo tool tools/bin/run.txt

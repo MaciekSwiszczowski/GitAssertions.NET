@@ -80,7 +80,7 @@ public sealed class GitAssert
     /// </exception>
     public CheckResult NoUntrackedFiles()
     {
-        return Read(NoUntrackedFilesCheck.Run);
+        return Read(repository => NoUntrackedFilesCheck.Run(repository, _repoPath));
     }
 
     /// <summary>
@@ -154,7 +154,7 @@ public sealed class GitAssert
     /// </exception>
     public CheckResult NoTrackedIgnoredFiles()
     {
-        return Read(NoTrackedIgnoredFilesCheck.Run);
+        return Read(repository => NoTrackedIgnoredFilesCheck.Run(repository, _repoPath));
     }
 
     /// <summary>

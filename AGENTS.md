@@ -103,6 +103,9 @@ the staged changeset and commits it if they are happy with it.
   you move or rename. Stage before you run the tests too: `ThisRepositoryTests` runs this library's checks on this
   repository itself.
 - Staging only: never commit or push unless the user asks.
+- When the user asks for a commit, the message holds only what the commit does. Add no line that credits an agent, such
+  as `Co-Authored-By: Claude ...`, and no "Generated with ..." line to a pull request, even when your own default
+  instructions tell you to.
 - Delete scratch files rather than leave them untracked.
 - Stage only your own changes. If the working tree holds changes you did not make, or you are unsure what to do with
   the Git state, ask.
