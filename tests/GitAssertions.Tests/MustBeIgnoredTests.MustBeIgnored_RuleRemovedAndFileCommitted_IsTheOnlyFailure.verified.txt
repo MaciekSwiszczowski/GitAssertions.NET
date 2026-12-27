@@ -1,0 +1,18 @@
+﻿IsHealthy: False
+Results (6):
+  MustBeIgnored: IsHealthy False, Files (1):
+    secrets/
+  NoUntrackedFiles: IsHealthy True, Files (0):
+  NoUnstagedChanges: IsHealthy True, Files (0):
+  NoConflicts: IsHealthy True, Files (0):
+  NoOperationInProgress: IsHealthy True, Files (0):
+  NoTrackedIgnoredFiles: IsHealthy True, Files (0):
+Failures (1):
+  MustBeIgnored
+Message:
+1 of 6 Git checks failed.
+
+MustBeIgnored: 1 path is not ignored.
+  secrets/
+Fix: ignore them again in .gitignore. Either a rule is missing there, or a ! rule brings them back.
+Do not add their files to Git, even if another message offers git add.

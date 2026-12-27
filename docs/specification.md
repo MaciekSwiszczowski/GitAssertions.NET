@@ -103,11 +103,20 @@ A second package, `GitAssertions.Testing`, made from `src/GitAssertions.Testing/
   var all = git.RunAll(new RunAllOptions { Skip = [GitCheck.NoConflicts] });
   ```
 
-  - `GitCheck` is an enum with a member for every check, named like the check's method, so a typo does not compile.
+  - `GitCheck` is an enum with a member for every check that has a method, named like the method, so a typo does not compile.
   - A skipped check does not run, and work that only skipped checks need is not done. `Results` and `Failures` leave it out, and `Message` names it, healthy or not, so a skip is never silent.
   - The order of the checks stays the fixed one, whatever the order in `Skip`, and a check listed twice is skipped once.
   - When every check is skipped, none failed: the result is healthy, `Results` is empty, and `Message` says that no check ran. The repository is still opened, so one that cannot be opened throws.
   - `Skip` belongs to `RunAll`. A check that is called by itself always runs.
+- `MustBeIgnored`, the other option, lists paths that Git must go on ignoring. When it lists any, `RunAll` runs one more check, [MustBeIgnored](#mustbeignored), before all others:
+
+  ```csharp
+  var all = git.RunAll(new RunAllOptions { MustBeIgnored = ["secrets/", ".env"] });
+  ```
+
+  - It guards `.gitignore`: an agent that removes a rule to get a file in, or by mistake, makes the check fail.
+  - Its result is the first in `Results`, so its message comes before the one of NoUntrackedFiles, which offers to add the files that nothing ignores any more.
+  - It has no method of its own and no `GitCheck` member: an owner who does not want it leaves the option empty. `Skip` does not change it.
 - Later: options for allow-lists and the expected branch.
 
 ## Checks
@@ -143,12 +152,19 @@ Each check's "Fix" below is the suggestion printed in its failure message, not s
 9. **NoTrackedIgnoredFiles**: no tracked files that match ignore rules. Detect: ask `repo.Ignore.IsPathIgnored` about the tracked files that [one walk over the working tree](#one-walk-over-the-working-tree) does not list, and about the folders above them (see [Ignore rules](#ignore-rules)). The check reads every ignore source that `git ls-files -i -c --exclude-standard` reads: the repository's `.gitignore` files, `.git/info/exclude`, and the file named by `core.excludesFile`.
    - Fix: `git rm --cached <file>` (the file stays on disk), then commit. No line offers to keep a file tracked by changing the ignore rules: the right edit depends on which rule matched, which libgit2 does not report.
    - Tests: a repository with no commits passes; tracked file not ignored passes; file committed before the ignore rule was added fails; file force-added with `git add -f` fails; an ignored file deleted from disk only fails; bin/ and obj/ folder content fails and is grouped by folder; negated rule (`!keep.txt`) passes; file in a folder that a `!` rule brings back passes, with the rule in the same `.gitignore` or in a nested one, and fails when a deeper `.gitignore` ignores it again; with `bin/*` and `!bin/keep.txt`, a tracked `bin/keep.txt` passes and a tracked `bin/app.dll` fails as an entry of its own, not grouped, because the folder itself is not ignored.
+10. **MustBeIgnored**: every path that the option of that name lists is ignored. It runs only in `RunAll`, and only when the option lists a path. Detect: ask `repo.Ignore.IsPathIgnored` about the path and the folders above it (see [Ignore rules](#ignore-rules)).
+   - The check looks at the result and not at the edit. So it finds a removed rule, a deleted `.gitignore` and a new `!` rule alike, goes on failing after the edit is committed, and accepts another rule that ignores the same path. The path does not have to exist, so CI, where the folder is missing, gives the same answer.
+   - A path that ends with a slash is a folder, and the check asks about a made-up file in it. So `secrets/*` with `!secrets/readme.md` passes, and `secrets/*.key` alone fails. A known gap, accepted: `secrets/*` with `!secrets/key.txt` passes too, because the check cannot tell which exception is meant. It fails when the option lists `secrets/key.txt` as well, and the rule `secrets/` has no such gap, because in Git nothing brings back a file whose folder is ignored. A folder written without the slash is read as a file when it is not on disk, and the rule `secrets/` does not match a file.
+   - Every ignore source counts, as in NoTrackedIgnoredFiles, so a rule in the global ignore file of one machine is enough there and not on CI.
+   - Whether a file is tracked does not matter here: NoTrackedIgnoredFiles reports a tracked file that a rule ignores.
+   - Fix: ignore the path again. The message gives no command, because the right edit depends on what changed.
+   - Tests: passes with the rule in place and nothing on disk, with the rule written in another way, and with one file of the folder brought back; fails when the rule is removed, also when the folder is not on disk and when its files are committed already; fails when a `!` rule brings the path back, also one that libgit2 drops; fails with every other check skipped; two paths are listed in one result; a blank path throws.
 
 Cross-cutting tests: `RunAll` reports every failing check at once (two broken rules give two `Failures` and two message blocks in `Message`, and the checks after them still run); a clean repo makes `RunAll` healthy, and so does a repository with no commits; `RunAll` does not repeat each check's own scenarios, apart from that one; a skipped check does not run and the message names it, with the checks that ran healthy, with one of them failing, and with every check skipped; every check that `RunAll` runs has a `GitCheck` member, and that member skips that check; a check gives the same answer by itself and in `RunAll`, on every repository that the tests of the checks and the scripts build; no check adds a file to `.git` or removes one; no repo handle outlives a check (the temp folder can be deleted on Windows right after a check, with nothing disposed); a path that isn't a repository throws a clear error.
 
 ### Ignore rules
 
-NoUntrackedFiles and NoTrackedIgnoredFiles read ignore rules as Git does, where libgit2 differs in two ways:
+NoUntrackedFiles, NoTrackedIgnoredFiles and MustBeIgnored read ignore rules as Git does, where libgit2 differs in two ways:
 
 - **Dropped `!` rules.** libgit2 throws a `!` rule without a wildcard away when it finds no earlier rule in the same file that the rule negates. It overlooks earlier rules such as `[Bb]in/`, and never looks in another file, so `!/tools/bin/` after `[Bb]in/` does nothing, and neither does `!packages/` in a nested `.gitignore` ([libgit2 issue 7284](https://github.com/libgit2/libgit2/issues/7284)). The checks give such rules back: from the first `!` rule on, every rule is added again in memory, in Git's order of precedence, the root `.gitignore` first. They cannot add the dropped ones alone, because a rule in memory beats every file, so a later or deeper rule that ignores the path again would lose. This goes away once LibGit2Sharp ships a libgit2 that keeps the rules.
 - **Files below an ignored folder.** In Git nothing brings back a file whose folder is ignored. libgit2 lets a `!` rule do it, so whoever asks it about one file asks about the folders above it too. The walk below never enters an ignored folder, so it needs no such question.
@@ -199,7 +215,7 @@ Not covered: on Linux, two names that are not valid UTF-8 and differ only in the
 
 ## Configuration
 
-`RunAll` takes the checks to skip, in `RunAllOptions` (see [Public API](#public-api)). `RunAll()` runs every check, and individual checks take no options.
+`RunAll` takes the checks to skip, and the paths that must be ignored, in `RunAllOptions` (see [Public API](#public-api)). `RunAll()` runs every check, and individual checks take no options.
 
 Later:
 
@@ -394,11 +410,40 @@ Fix (the files stay on disk), then commit:
   git rm -r --cached -- bin/ secrets.json
 ```
 
+### MustBeIgnored
+
+```text
+MustBeIgnored: <n> path(s) are not ignored.
+  <path>
+Fix: ignore them again in .gitignore. Either a rule is missing there, or a ! rule brings them back.
+Do not add their files to Git, even if another message offers git add.
+```
+
+The paths are those of the option, as written there. The last sentence is there because NoUntrackedFiles fails too when the files are on disk, and offers `git add` for them. No line suggests taking a path out of the option.
+
+Example, in the message of `RunAll`:
+
+```text
+2 of 6 Git checks failed.
+
+MustBeIgnored: 1 path is not ignored.
+  secrets/
+Fix: ignore them again in .gitignore. Either a rule is missing there, or a ! rule brings them back.
+Do not add their files to Git, even if another message offers git add.
+
+NoUntrackedFiles: 1 untracked file found.
+  secrets/key.txt
+Fix:
+  git add -- secrets/key.txt
+Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
+Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
+```
+
 ### RunAll message
 
 When every check is healthy, `Message` is `All Git checks passed.`
 
-Otherwise it is a header line followed by the `Message` of each failing check, in `Results` order, separated by a blank line. `<n>` is the number of checks that ran, 5 when none is skipped:
+Otherwise it is a header line followed by the `Message` of each failing check, in `Results` order, separated by a blank line. `<n>` is the number of checks that ran, 5 when none is skipped, and one more with `MustBeIgnored`:
 
 ```text
 <f> of <n> Git checks failed.

@@ -1,0 +1,14 @@
+﻿IsHealthy: False
+Results (1):
+  MustBeIgnored: IsHealthy False, Files (1):
+    .env
+Failures (1):
+  MustBeIgnored
+Message:
+1 of 1 Git checks failed.
+Skipped: NoUntrackedFiles, NoUnstagedChanges, NoConflicts, NoOperationInProgress, NoTrackedIgnoredFiles.
+
+MustBeIgnored: 1 path is not ignored.
+  .env
+Fix: ignore them again in .gitignore. Either a rule is missing there, or a ! rule brings them back.
+Do not add their files to Git, even if another message offers git add.

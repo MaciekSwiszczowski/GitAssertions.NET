@@ -140,7 +140,8 @@ Every test that runs a check ends in a `CheckResultSnapshot` call and asserts no
 
 - Run the check with `BothWays.Run(repo.Root, static git => git.<Check>())`. It runs the check by itself and in
   `RunAll`, which shares one open repository between all checks, and fails when the two answers differ. A new check
-  also goes into the list in `BothWays.RunAll`, which does the same for every script.
+  also goes into the list in `BothWays.RunAll`, which does the same for every script. `MustBeIgnored` is the exception:
+  it runs only in `RunAll`, with its option, so its tests take its result from there.
 - A failing scenario ends in `CheckResultSnapshot.Verify(result)` and has a verified file of its own.
 - A healthy scenario ends in `CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.<Check>), result)`. Every healthy
   scenario of a check, in any test class, shares one file, `<Check>.IsHealthy.verified.txt`, because a healthy result

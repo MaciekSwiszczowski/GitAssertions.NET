@@ -650,6 +650,20 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     - A few that change nothing a test could see, such as `ConfigureAwait(true)`.
     - `GIT_EXEC_PATH`, which the search for git takes out of the environment. A test would have to set it for the whole test process, where other tests run git at the same time.
     - The code for a system without Git for Windows' launcher, which only a run outside Windows reaches. A test covers it there.
+- [x] **T9.35 `RunAll` fails when a path that must stay ignored is not ignored any more.** An owner names `secrets/` once, and an agent that removes its rule from `.gitignore` cannot get a green run.
+  - **What was wrong.** With `secrets/` in `.gitignore`, an agent removes that line. NoUntrackedFiles fails, but offers `git add -- secrets/key.txt`, and after that command every check passes. On CI, where the folder does not exist, every check passes at once.
+  - **What changed.** A new option lists the paths, and when it lists any, one more check runs before the others:
+
+    ```csharp
+    git.RunAll(new RunAllOptions { MustBeIgnored = ["secrets/", ".env"] });
+    ```
+
+    - The check asks whether Git ignores each path, and does not look for the edit. So it also finds a `!` rule that brings the path back, goes on failing after the edit is committed, and accepts a rule written in another way.
+    - The owner names the paths, so nothing is guessed (T9.8). That is also why the option is not called `Secrets`: the library does not know what is in the files.
+    - For a folder it asks about a made-up file in it. For the folder itself, git and libgit2 disagree when the rules are `secrets/*` and `!secrets/readme.md`.
+    - Its message comes first and says not to add the files, because the one of NoUntrackedFiles below it still offers `git add`.
+  - **Left as it is.** The library only reads, so it cannot stop the edit. An agent can also take the path out of the option. That is a second edit, in a test, and no message suggests it.
+  - **Proof.** Snapshot tests of the rule in place, removed, and undone by a `!` rule, with the folder on disk, not on disk, and committed.
 - [ ] **T9.36 The result of `RunAll` says how many files Git tracks and how long the run took.** A test can then log every run, healthy ones too, and show that the checks really looked at the repository.
   - **What is wrong.** A healthy result says only "All Git checks passed.". An agent fixes what a check finds before a person looks, so its owner sees only healthy runs, and cannot tell from them how large the repository was or what the checks cost. A test can time the call itself, but the number of files is known only inside the library.
   - **What changes.** `RunAllResult` gets two properties:

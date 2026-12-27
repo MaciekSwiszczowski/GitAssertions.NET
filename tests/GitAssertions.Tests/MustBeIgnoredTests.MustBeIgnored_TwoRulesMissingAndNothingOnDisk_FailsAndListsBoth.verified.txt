@@ -1,0 +1,11 @@
+﻿Rule: MustBeIgnored
+IsHealthy: False
+Files (2):
+  .env
+  secrets/
+Message:
+MustBeIgnored: 2 paths are not ignored.
+  .env
+  secrets/
+Fix: ignore them again in .gitignore. Either a rule is missing there, or a ! rule brings them back.
+Do not add their files to Git, even if another message offers git add.

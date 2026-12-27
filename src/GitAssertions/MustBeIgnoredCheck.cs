@@ -1,0 +1,50 @@
+using System.Globalization;
+
+namespace GitAssertions;
+
+/// <summary>
+/// The MustBeIgnored check: fails for every path of <see cref="RunAllOptions.MustBeIgnored"/> that Git does not ignore.
+/// It asks what the rules say now, and does not look for the edit that changed them. So it goes on failing after the
+/// edit is committed, and a rule written in another way passes.
+/// </summary>
+internal static class MustBeIgnoredCheck
+{
+    private const string Rule = "MustBeIgnored";
+
+    /// <summary>
+    /// Stands for any file in a folder. For the folder itself, libgit2 and Git disagree when the rules are
+    /// <c>secrets/*</c> and <c>!secrets/readme.md</c>.
+    /// </summary>
+    private const string AnyFile = "gitassertions-any-file";
+
+    // No line suggests taking a path out of the option: an agent told to make the tests pass would do that first.
+    private static readonly IReadOnlyList<FixStep> Fixes =
+    [
+        FixStep.TextOnly(
+            "Fix: ignore them again in .gitignore. " +
+            "Either a rule is missing there, or a ! rule brings them back."),
+
+        // When the files are on disk, NoUntrackedFiles fails too, and offers git add for them.
+        FixStep.TextOnly("Do not add their files to Git, even if another message offers git add."),
+    ];
+
+    public static CheckResult Run(RepositoryContents contents, IReadOnlyCollection<string> paths)
+    {
+        DroppedIgnoreRules.GiveBack(contents.Repository, contents.TrackedPaths);
+        var ignoredFolders = new IgnoredFolders(contents.Repository);
+        string[] notIgnored =
+        [
+            .. paths.Where(path => !ignoredFolders.IsIgnored(path.EndsWith('/') ? path + AnyFile : path)),
+        ];
+        if (notIgnored.Length == 0)
+        {
+            return CheckResult.Healthy(Rule);
+        }
+
+        var summary = notIgnored.Length == 1
+            ? "1 path is not ignored."
+            : string.Create(CultureInfo.InvariantCulture, $"{notIgnored.Length} paths are not ignored.");
+
+        return CheckResult.Failing(Rule, summary, [.. notIgnored.Select(FailureEntry.Path)], Fixes, notIgnored);
+    }
+}

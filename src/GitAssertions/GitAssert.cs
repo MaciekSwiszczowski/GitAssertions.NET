@@ -191,8 +191,15 @@ public sealed class GitAssert
     /// example <c>git.RunAll(new RunAllOptions { Skip = [GitCheck.NoConflicts] })</c>. The result holds only the checks
     /// that ran, and its message names the skipped ones, healthy or not. When every check is skipped, the result is
     /// healthy.
+    /// <para>
+    /// When <see cref="RunAllOptions.MustBeIgnored"/> lists a path, one more check runs before the others, and fails for
+    /// each of its paths that Git does not ignore.
+    /// </para>
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    /// <see cref="RunAllOptions.MustBeIgnored"/> holds a blank path.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The repository cannot be read, as for <see cref="RunAll()"/>. That holds when every check is skipped too.
     /// </exception>
@@ -205,6 +212,14 @@ public sealed class GitAssert
             var contents = new RepositoryContents(repository, _repoPath);
             var results = new List<CheckResult>();
             var skipped = new List<GitCheck>();
+
+            // First, so that its message stands above the one of NoUntrackedFiles, which offers to add the files.
+            if (options.MustBeIgnored.Count > 0)
+            {
+                results.Add(MustBeIgnoredCheck.Run(contents, options.MustBeIgnored));
+                repository.Ignore.ResetAllTemporaryRules();
+            }
+
             foreach (var (check, run) in AllChecks)
             {
                 if (options.Skip.Contains(check))

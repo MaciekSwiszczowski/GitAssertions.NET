@@ -1,0 +1,5 @@
+﻿Rule: MustBeIgnored
+IsHealthy: True
+Files (0):
+Message:
+MustBeIgnored: OK.

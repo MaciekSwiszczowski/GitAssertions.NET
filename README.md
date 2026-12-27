@@ -74,6 +74,14 @@ RunAllResult all = git.RunAll(new RunAllOptions { Skip = [GitCheck.NoUnstagedCha
 
 A skipped check does not run, is not in `Results`, and does not count in the header. `Message` names it on a line of its own, `Skipped: NoUnstagedChanges.`, also when every other check passed, so a skip is never silent. No failure message suggests this option, because an agent told to make the tests pass would skip the check instead of fixing the repository. A check you call by itself always runs.
 
+To keep a `.gitignore` rule from getting lost, for example in an agent's edit, list the paths that Git must go on ignoring:
+
+```csharp
+RunAllResult all = git.RunAll(new RunAllOptions { MustBeIgnored = ["secrets/", ".env"] });
+```
+
+`RunAll` then runs one more check, `MustBeIgnored`, before the others. It fails when Git does not ignore one of the paths, whether a rule was removed or a `!` rule brings the path back, and it goes on failing after that edit is committed. How the rule is written does not matter, and neither does whether the path exists, so it works on CI too. End a folder with a slash: without it, a folder that is not on disk is taken for a file. Ignore the folder with `secrets/` and not with `secrets/*`: after the second, a rule such as `!secrets/key.txt` brings one file back, and the check, which asks about the folder as a whole, still passes.
+
 `NoUnstagedChanges` reads line endings and the executable bit as `git status` does, from the `core.autocrlf` and `core.filemode` settings:
 
 - With `core.autocrlf=true`, a file Git checked out with CRLF line endings and saved again unchanged is not a change. A file rewritten with only its line endings changed, CRLF to LF, is listed as modified, as `git status` lists it, although `git diff` shows nothing; `git add` clears it and stages nothing.
@@ -94,7 +102,7 @@ File names stay untrusted input, because they can come from outside the reposito
 - The library never runs hooks, filter drivers (clean, smudge, process), fsmonitor, or any other command a repository asks for, and it leaves libgit2's repository owner validation (`safe.directory`) switched on.
 - libgit2's settings belong to the whole process. A filter your own code registered through LibGit2Sharp (`GlobalSettings.RegisterFilter`) runs during the checks, and owner validation you switched off stays off.
 
-GitAssertions does not look for secrets. Use a secret scanner, such as [gitleaks](https://github.com/gitleaks/gitleaks), as a pre-commit hook, so that it runs before the secret is in the history.
+GitAssertions does not look for secrets. Use a secret scanner, such as [gitleaks](https://github.com/gitleaks/gitleaks), as a pre-commit hook, so that it runs before the secret is in the history. If you know which files hold yours, `MustBeIgnored` (see [Checks](#checks)) fails when Git stops ignoring them.
 
 ## Build
 
