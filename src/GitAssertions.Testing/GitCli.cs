@@ -139,6 +139,7 @@ public static partial class GitCli
         var command = $"{Executable} {string.Join(' ', arguments)}";
         var argumentText = new ArgumentsBuilder().Add(ConfigArguments).Add(arguments).Build();
 
+        // Stryker disable once Boolean: matters only under a blocked synchronization context, and no test has one.
         var run = await ExecuteAsync(workingDirectory, command, argumentText, signature, timeout, cancellation)
             .ConfigureAwait(false);
         if (run.ExitCode != 0)
@@ -198,6 +199,7 @@ public static partial class GitCli
         TimeSpan timeout,
         CancellationToken cancellation)
     {
+        // Stryker disable once Boolean: matters only under a blocked synchronization context, and no test has one.
         var program = await Program.Value.WaitAsync(cancellation).ConfigureAwait(false);
 
         var standardOutput = new StringBuilder();
@@ -219,10 +221,12 @@ public static partial class GitCli
 
         try
         {
+            // Stryker disable once Boolean: matters only under a blocked synchronization context, and no test has one.
             var exitCode = (await task.ConfigureAwait(false)).ExitCode;
             return new GitRun(exitCode, standardOutput.ToString(), standardError.ToString());
         }
         catch (OperationCanceledException exception) when (
+            // Stryker disable once Logical: only a cancellation in the same instant as the timeout shows a difference.
             !cancellation.IsCancellationRequested && timeoutSource.IsCancellationRequested)
         {
             throw new TimeoutException(
@@ -269,7 +273,9 @@ public static partial class GitCli
         // Git reads no config but the repository's own: no system config or attributes, and a global config that is the
         // null device, which is always empty.
         environment["GIT_CONFIG_NOSYSTEM"] = "1";
-        environment["GIT_CONFIG_GLOBAL"] = OperatingSystem.IsWindows() ? "NUL" : "/dev/null";
+        environment["GIT_CONFIG_GLOBAL"] =
+            // Stryker disable once Conditional,String: git on Windows takes both names, and only Windows runs Stryker.
+            OperatingSystem.IsWindows() ? "NUL" : "/dev/null";
         environment["GIT_ATTR_NOSYSTEM"] = "1";
         environment["XDG_CONFIG_HOME"] = emptyConfigHome;
 
@@ -314,6 +320,7 @@ public static partial class GitCli
         }
 
         var version = Version.Parse(match.Groups["version"].Value);
+        // Stryker disable once Equality: git prints three numbers, so its version never equals the two of the minimum.
         if (version < MinimumVersion)
         {
             throw new InvalidOperationException(
@@ -339,7 +346,9 @@ public static partial class GitCli
     /// <inheritdoc cref="ProbeAsync" path="/exception"/>
     internal static async Task<string> FindProgramAsync(string executable)
     {
+        // Stryker disable once Boolean: matters only under a blocked synchronization context, and no test has one.
         await ProbeAsync(executable).ConfigureAwait(false);
+        // Stryker disable once Block: only a run outside Windows gets here, and there a test covers it.
         if (!OperatingSystem.IsWindows())
         {
             return executable;
@@ -347,6 +356,7 @@ public static partial class GitCli
 
         // Git prints the folder with forward slashes. The full path has backslashes, which the real git expects when it
         // works out its own folders from the path it was started with.
+        // Stryker disable once Boolean: matters only under a blocked synchronization context, and no test has one.
         var execPath = await AskAsync(executable, "--exec-path").ConfigureAwait(false);
         var realGit = Path.GetFullPath(Path.Combine(execPath.Trim(), "git.exe"));
         return File.Exists(realGit) ? realGit : executable;
@@ -359,6 +369,7 @@ public static partial class GitCli
     /// <exception cref="TimeoutException"><c>--version</c> did not finish within the probe's timeout.</exception>
     internal static async Task<Version> ProbeAsync(string executable)
     {
+        // Stryker disable once Boolean: matters only under a blocked synchronization context, and no test has one.
         return RequireSupported(await AskAsync(executable, "--version").ConfigureAwait(false));
     }
 
@@ -379,12 +390,14 @@ public static partial class GitCli
         {
             // Git sets GIT_EXEC_PATH for the hooks it runs, and answers --exec-path with it. A hook's git can be
             // another one than the git on PATH, such as the one an IDE brings, and its version was not checked.
+            // Stryker disable once String: a test would have to set the variable for every test in the process.
             using var task = Cli.Wrap(executable)
                 .WithArguments(question)
                 .WithEnvironmentVariables(static builder => builder.Set("GIT_EXEC_PATH", null))
                 .WithStandardOutputPipe(PipeTarget.ToStringBuilder(output))
                 .WithValidation(CommandResultValidation.None)
                 .ExecuteAsync(timeout.Token);
+            // Stryker disable once Boolean: matters only under a blocked synchronization context, and no test has one.
             var exitCode = (await task.ConfigureAwait(false)).ExitCode;
 
             if (exitCode != 0)
@@ -402,6 +415,7 @@ public static partial class GitCli
         }
         catch (OperationCanceledException exception)
         {
+            // Stryker disable once all: a test would have to wait for the whole timeout.
             throw new TimeoutException(
                 string.Create(
                     CultureInfo.InvariantCulture,
@@ -431,12 +445,14 @@ public static partial class GitCli
     private static string CreateEmptyConfigHome()
     {
         var path = Directory.CreateTempSubdirectory("git-config-home-").FullName;
+        // Stryker disable once all: it runs when the process exits, after the last test.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => DeleteEmptyFolder(path);
         return path;
     }
 
     // Runs as the process exits, where an exception would end it with a crash instead of the test result. A folder that
     // cannot be deleted then is empty, so it is left in the temp folder.
+    // Stryker disable once all: it runs when the process exits, after the last test.
     private static void DeleteEmptyFolder(string path)
     {
         try

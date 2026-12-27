@@ -78,6 +78,7 @@ internal static class NoUntrackedFilesCheck
 
         bool HoldsTrackedFile(string path)
         {
+            // Stryker disable once Equality: a tracked path as long as this one would be it, and this one is untracked.
             return path.EndsWith('/')
                 && tracked.Any(file => file.Length > path.Length && comparer.Equals(file[..path.Length], path));
         }
