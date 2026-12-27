@@ -6,7 +6,7 @@ namespace GitAssertions;
 
 /// <summary>
 /// Runs the Git checks on one repository. <see cref="Open"/> takes its folder, then each check looks for one kind of
-/// problem, such as <see cref="NoUntrackedFiles"/>, and <see cref="RunAll"/> runs them all. The repository is only
+/// problem, such as <see cref="NoUntrackedFiles"/>, and <see cref="RunAll()"/> runs them all. The repository is only
 /// read, never changed.
 /// </summary>
 /// <remarks>
@@ -25,6 +25,19 @@ namespace GitAssertions;
 /// </remarks>
 public sealed class GitAssert
 {
+    /// <summary>
+    /// Every check of <see cref="RunAll()"/>, in the order they run, with the member that skips it. The order is that
+    /// of <see cref="RunAllResult.Results"/>, so changing it changes what a caller sees.
+    /// </summary>
+    private static readonly (GitCheck Check, Func<GitAssert, CheckResult> Run)[] AllChecks =
+    [
+        (GitCheck.NoUntrackedFiles, static git => git.NoUntrackedFiles()),
+        (GitCheck.NoUnstagedChanges, static git => git.NoUnstagedChanges()),
+        (GitCheck.NoConflicts, static git => git.NoConflicts()),
+        (GitCheck.NoOperationInProgress, static git => git.NoOperationInProgress()),
+        (GitCheck.NoTrackedIgnoredFiles, static git => git.NoTrackedIgnoredFiles()),
+    ];
+
     private readonly string _repoPath;
 
     private GitAssert(string repoPath)
@@ -170,16 +183,38 @@ public sealed class GitAssert
     /// </exception>
     public RunAllResult RunAll()
     {
-        // A collection expression evaluates its elements in order, so a check that throws ends the run here and the
-        // checks after it never start.
-        return RunAllResult.Create(
-        [
-            NoUntrackedFiles(),
-            NoUnstagedChanges(),
-            NoConflicts(),
-            NoOperationInProgress(),
-            NoTrackedIgnoredFiles(),
-        ]);
+        return RunAll(new RunAllOptions());
+    }
+
+    /// <summary>
+    /// Runs the checks as <see cref="RunAll()"/> does, except those that <see cref="RunAllOptions.Skip"/> lists, for
+    /// example <c>git.RunAll(new RunAllOptions { Skip = [GitCheck.NoConflicts] })</c>. The result holds only the checks
+    /// that ran, and its message names the skipped ones, healthy or not. When every check is skipped, the result is
+    /// healthy.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// A check cannot read the repository, as for <see cref="RunAll()"/>.
+    /// </exception>
+    public RunAllResult RunAll(RunAllOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        var results = new List<CheckResult>();
+        var skipped = new List<GitCheck>();
+        foreach (var (check, run) in AllChecks)
+        {
+            if (options.Skip.Contains(check))
+            {
+                skipped.Add(check);
+            }
+            else
+            {
+                results.Add(run(this));
+            }
+        }
+
+        return RunAllResult.Create(results, skipped);
     }
 
     /// <summary>

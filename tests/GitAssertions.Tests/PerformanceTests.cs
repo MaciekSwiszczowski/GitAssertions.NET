@@ -35,7 +35,9 @@ namespace GitAssertions.Tests;
 public sealed class PerformanceTests(PerformanceRepositories repositories, ITestOutputHelper output)
     : IClassFixture<PerformanceRepositories>
 {
-    /// <summary>The five checks and <see cref="GitAssert.RunAll"/>, in the order <see cref="GitAssert.RunAll"/> has.</summary>
+    /// <summary>
+    /// The five checks and <see cref="GitAssert.RunAll()"/>, in the order <see cref="GitAssert.RunAll()"/> has.
+    /// </summary>
     private static readonly (string Name, Action<GitAssert> Run)[] Checks =
     [
         (nameof(GitAssert.NoUntrackedFiles), static git => git.NoUntrackedFiles()),
@@ -47,14 +49,14 @@ public sealed class PerformanceTests(PerformanceRepositories repositories, ITest
     ];
 
     /// <summary>
-    /// What one check, or one <see cref="GitAssert.RunAll"/>, may take: the deadline every test here has, so a user
+    /// What one check, or one <see cref="GitAssert.RunAll()"/>, may take: the deadline every test here has, so a user
     /// with the same deadline can run any of them on a repository of this size.
     /// </summary>
     private static readonly TimeSpan Limit = TimeSpan.FromMilliseconds(TestTimeouts.DefaultMilliseconds);
 
     /// <summary>
     /// The same for the 100,000 tracked files, where no check has to read a file: about five times what
-    /// <see cref="GitAssert.RunAll"/> takes on a laptop, so a slower machine passes too.
+    /// <see cref="GitAssert.RunAll()"/> takes on a laptop, so a slower machine passes too.
     /// </summary>
     private static readonly TimeSpan LimitForUnchangedFiles = TimeSpan.FromSeconds(10);
 

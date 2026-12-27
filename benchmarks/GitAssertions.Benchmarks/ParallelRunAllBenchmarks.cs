@@ -3,7 +3,7 @@ using BenchmarkDotNet.Attributes;
 namespace GitAssertions.Benchmarks;
 
 /// <summary>
-/// Eight <see cref="GitAssert.RunAll"/> calls at once, as test classes that run in parallel make them. Next to
+/// Eight <see cref="GitAssert.RunAll()"/> calls at once, as test classes that run in parallel make them. Next to
 /// <see cref="CheckBenchmarks.RunAll"/> it shows how much the calls hold each other up: on a machine with a core for
 /// each, eight should take little longer than one.
 /// </summary>

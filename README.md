@@ -62,9 +62,17 @@ public class RepositoryTests
 
 - `Results`: one `CheckResult` per check, healthy ones included, in the order of the table.
 - `Failures`: the results that failed. `IsHealthy` is true only when there are none.
-- `Message`: `All Git checks passed.`, or `<f> of 5 Git checks failed.` followed by each failing check's own message, unchanged, so one run names every broken rule.
+- `Message`: `All Git checks passed.`, or a header such as `2 of 5 Git checks failed.` followed by each failing check's own message, unchanged, so one run names every broken rule.
 
 A failing check does not stop `RunAll`. A check that throws does: `RunAll` throws that check's exception, and the checks after it do not run, because a repository one check cannot read usually fails the others too. Each check opens and closes the repository itself, also when `RunAll` calls it.
+
+To leave checks out of `RunAll`, list them in its options. `GitCheck` has a member for every check:
+
+```csharp
+RunAllResult all = git.RunAll(new RunAllOptions { Skip = [GitCheck.NoUnstagedChanges] });
+```
+
+A skipped check does not run, is not in `Results`, and does not count in the header. `Message` names it on a line of its own, `Skipped: NoUnstagedChanges.`, also when every other check passed, so a skip is never silent. No failure message suggests this option, because an agent told to make the tests pass would skip the check instead of fixing the repository. A check you call by itself always runs.
 
 `NoUnstagedChanges` reads line endings and the executable bit as `git status` does, from the `core.autocrlf` and `core.filemode` settings:
 

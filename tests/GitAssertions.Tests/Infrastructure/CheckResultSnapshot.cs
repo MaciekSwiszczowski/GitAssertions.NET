@@ -45,7 +45,7 @@ internal static class CheckResultSnapshot
     }
 
     /// <summary>
-    /// Verifies <paramref name="result"/>, what <see cref="GitAssert.RunAll"/> returned, against the snapshot of the
+    /// Verifies <paramref name="result"/>, what <see cref="GitAssert.RunAll()"/> returned, against the snapshot of the
     /// calling test, <c>&lt;TestClass&gt;.&lt;TestMethod&gt;.verified.txt</c>.
     /// </summary>
     public static Task Verify(RunAllResult result, [CallerFilePath] string sourceFile = "")
@@ -65,9 +65,11 @@ internal static class CheckResultSnapshot
     }
 
     /// <summary>
-    /// Verifies <paramref name="result"/>, what <see cref="GitAssert.RunAll"/> returned, against the one snapshot every
-    /// healthy RunAll shares, <c>&lt;rule&gt;.IsHealthy.verified.txt</c>, with <paramref name="rule"/> the name of
-    /// <see cref="GitAssert.RunAll"/>. As for a single check, the test names the file it expects, never the result.
+    /// Verifies <paramref name="result"/>, what <see cref="GitAssert.RunAll()"/> returned, against the one snapshot
+    /// every healthy RunAll shares, <c>&lt;rule&gt;.IsHealthy.verified.txt</c>, with <paramref name="rule"/> the name
+    /// of <see cref="GitAssert.RunAll()"/>. As for a single check, the test names the file it expects, never the
+    /// result. A RunAll that skipped checks names them in its message, so it ends in
+    /// <see cref="Verify(RunAllResult, string)"/> instead.
     /// </summary>
     public static Task VerifyHealthy(string rule, RunAllResult result, [CallerFilePath] string sourceFile = "")
     {
@@ -75,8 +77,8 @@ internal static class CheckResultSnapshot
     }
 
     /// <summary>
-    /// Verifies what git answered about the repository a script built, and what <see cref="GitAssert.RunAll"/> returned
-    /// for it, against <c>&lt;fileName&gt;.verified.txt</c>.
+    /// Verifies what git answered about the repository a script built, and what <see cref="GitAssert.RunAll()"/>
+    /// returned for it, against <c>&lt;fileName&gt;.verified.txt</c>.
     /// </summary>
     /// <remarks>
     /// A healthy result is pinned for each script too. Never pick the shared healthy file from the actual result: a
@@ -88,7 +90,7 @@ internal static class CheckResultSnapshot
     /// test class.
     /// </param>
     /// <param name="gitAnswers">Git's answers. They come first in the file, above a line of <c>---</c>.</param>
-    /// <param name="result">What <see cref="GitAssert.RunAll"/> returned. It comes last in the file.</param>
+    /// <param name="result">What <see cref="GitAssert.RunAll()"/> returned. It comes last in the file.</param>
     /// <param name="sourceFile">The caller's file; leave it to the compiler.</param>
     public static Task VerifyScript(
         string fileName,

@@ -11,9 +11,9 @@ The library is **read-only**. It inspects the repository and reports what it fin
 Version 1 (v1) was a two-day build done with agents, released as 0.1; it is not 1.0, the first release on nuget.org. The phases after it in [tasks.md](tasks.md) add integration tests with real Git, accurate messages, security, a test package, the tasks before 1.0, and nice-to-have features, and tasks.md tracks which are done. Version 0.3, the release of the test package, is kept in a local folder feed, not on nuget.org (see [Packaging](#packaging)).
 
 - **Version 1:** NoUntrackedFiles, NoUnstagedChanges, NoConflicts, NoOperationInProgress, NoTrackedIgnoredFiles, and a plain RunAll with no options (no check can be turned off).
-- **Later:** a name of its own in NoOperationInProgress for the rarest operation left (`git am`), a `typechange` entry kind for NoUnstagedChanges (a tracked file replaced by another type, such as a symlink), NoMixedStaging (a narrower check than NoUnstagedChanges, which also reports a file changed again after it was staged; its own method, left out of the default `RunAll` so no file prints twice), NotDetachedHead, OnExpectedBranch, NoStaleIndexLock, configuration (enabling and disabling checks, allow-lists, expected branch), and publishing the package on nuget.org, which waits for 1.0 (see [Packaging](#packaging)).
+- **Later:** a name of its own in NoOperationInProgress for the rarest operation left (`git am`), a `typechange` entry kind for NoUnstagedChanges (a tracked file replaced by another type, such as a symlink), NoMixedStaging (a narrower check than NoUnstagedChanges, which also reports a file changed again after it was staged; its own method, left out of the default `RunAll` so no file prints twice), NotDetachedHead, OnExpectedBranch, NoStaleIndexLock, more configuration (allow-lists, expected branch), and publishing the package on nuget.org, which waits for 1.0 (see [Packaging](#packaging)).
 
-Test scenarios that depend on a later feature (allow-listed paths, disabled checks) are marked *(later)* below.
+Test scenarios that depend on a later feature (allow-listed paths) are marked *(later)* below.
 
 ## Goals
 
@@ -91,13 +91,24 @@ A second package, `GitAssertions.Testing`, made from `src/GitAssertions.Testing/
   Assert.True(result.IsHealthy, result.Message);
   ```
 
-- `git.RunAll()` runs every v1 check, one after another, each exactly as if it were called on its own, and returns a `RunAllResult`:
+- `git.RunAll()` runs every check, one after another, each exactly as if it were called on its own, and returns a `RunAllResult`:
   - `Results`: one `CheckResult` per check, in a fixed order (the order of the Checks list below), healthy ones included.
   - `Failures`: the entries of `Results` where `IsHealthy` is false.
   - `IsHealthy`: true only when every check is healthy.
   - `Message`: as defined under [RunAll message](#runall-message); two broken rules produce two message blocks.
 - A failing check does not stop `RunAll`: the checks after it still run. A check that throws does: `RunAll` throws the same exception, and the checks after it do not run. Stopping is deliberate: a repository that one check cannot read usually fails the others too, so going on would only repeat the error, and each check could first spend its own time failing, which on a large or broken working tree is slow.
-- Later: `git.RunAll(options)` adds options that disable checks, set allow-lists and the expected branch.
+- `git.RunAll(RunAllOptions options)` does the same, but leaves out the checks that `Skip` lists:
+
+  ```csharp
+  var all = git.RunAll(new RunAllOptions { Skip = [GitCheck.NoConflicts] });
+  ```
+
+  - `GitCheck` is an enum with a member for every check, named like the check's method, so a typo does not compile.
+  - A skipped check does not run. `Results` and `Failures` leave it out, and `Message` names it, healthy or not, so a skip is never silent.
+  - The order of the checks stays the fixed one, whatever the order in `Skip`, and a check listed twice is skipped once.
+  - When every check is skipped, none failed: the result is healthy, `Results` is empty, and `Message` says that no check ran.
+  - `Skip` belongs to `RunAll`. A check that is called by itself always runs.
+- Later: options for allow-lists and the expected branch.
 
 ## Checks
 
@@ -133,7 +144,7 @@ Each check's "Fix" below is the suggestion printed in its failure message, not s
    - Fix: `git rm --cached <file>` (the file stays on disk), then commit. No line offers to keep a file tracked by changing the ignore rules: the right edit depends on which rule matched, which libgit2 does not report.
    - Tests: a repository with no commits passes; tracked file not ignored passes; file committed before the ignore rule was added fails; file force-added with `git add -f` fails; an ignored file deleted from disk only fails; bin/ and obj/ folder content fails and is grouped by folder; negated rule (`!keep.txt`) passes; file in a folder that a `!` rule brings back passes, with the rule in the same `.gitignore` or in a nested one, and fails when a deeper `.gitignore` ignores it again; with `bin/*` and `!bin/keep.txt`, a tracked `bin/keep.txt` passes and a tracked `bin/app.dll` fails as an entry of its own, not grouped, because the folder itself is not ignored.
 
-Cross-cutting tests: `RunAll` reports every failing check at once (two broken rules give two `Failures` and two message blocks in `Message`, and the checks after them still run); a clean repo makes `RunAll` healthy, and so does a repository with no commits; `RunAll` does not repeat each check's own scenarios, apart from that one; disabled checks are skipped *(later)*; no check adds a file to `.git` or removes one; no repo handle outlives a check (the temp folder can be deleted on Windows right after a check, with nothing disposed); a path that isn't a repository throws a clear error.
+Cross-cutting tests: `RunAll` reports every failing check at once (two broken rules give two `Failures` and two message blocks in `Message`, and the checks after them still run); a clean repo makes `RunAll` healthy, and so does a repository with no commits; `RunAll` does not repeat each check's own scenarios, apart from that one; a skipped check does not run and the message names it, with the checks that ran healthy, with one of them failing, and with every check skipped; every check that `RunAll` runs has a `GitCheck` member, and that member skips that check; no check adds a file to `.git` or removes one; no repo handle outlives a check (the temp folder can be deleted on Windows right after a check, with nothing disposed); a path that isn't a repository throws a clear error.
 
 ### Ignore rules
 
@@ -178,11 +189,12 @@ Not covered: on Linux, two names that are not valid UTF-8 and differ only in the
 - CI builds and runs the tests on Windows, Linux, and macOS (`windows-latest`, `ubuntu-latest`, and `macos-latest`), one job per platform (a matrix, so one platform failing does not cancel the others). Linux and macOS behave differently in ways the checks depend on: the executable bit is a real file mode, symbolic links need no privileges, and no machine-wide `core.autocrlf` is set. Linux paths are case-sensitive, macOS paths are case-insensitive by default, and a macOS temporary folder is reached through a symbolic link (`/var` is `/private/var`), so a path read back from Git can differ from the one the test created. A test that depends on one platform's behavior, such as the file mode test, is written for each platform or skipped on the one where it does not apply, and says so in its header.
 - The missing `core.autocrlf` is why a file that is CRLF in the working tree and LF in the index reads as modified on Linux and macOS, while Windows hides it. `ThisRepositoryTests` shows it: it reads this repository as `git status` does. Files here are LF (`.editorconfig`: `end_of_line = lf`).
 
-## Configuration (later)
+## Configuration
 
-v1 has no configuration: `RunAll()` runs every v1 check and individual checks take no options.
+`RunAll` takes the checks to skip, in `RunAllOptions` (see [Public API](#public-api)). `RunAll()` runs every check, and individual checks take no options.
 
-- Enable or disable individual checks.
+Later:
+
 - Allow-list of paths or globs to skip per check.
 - Expected branch name for OnExpectedBranch.
 
@@ -376,10 +388,10 @@ Fix (the files stay on disk), then commit:
 
 When every check is healthy, `Message` is `All Git checks passed.`
 
-Otherwise it is a header line followed by the `Message` of each failing check, in `Results` order, separated by a blank line:
+Otherwise it is a header line followed by the `Message` of each failing check, in `Results` order, separated by a blank line. `<n>` is the number of checks that ran, 5 when none is skipped:
 
 ```text
-<f> of 5 Git checks failed.
+<f> of <n> Git checks failed.
 
 <failing check message>
 
@@ -404,6 +416,29 @@ Fix:
   git add -- readme.txt
 Or discard the changes, if they are not needed. Discarding cannot be undone, so an agent may need a person to confirm it.
 ```
+
+When checks are skipped, the line after the first one names them, in the fixed order of the checks, whether or not a check failed:
+
+```text
+All Git checks passed.
+Skipped: NoConflicts, NoOperationInProgress.
+```
+
+```text
+1 of 4 Git checks failed.
+Skipped: NoUnstagedChanges.
+
+NoUntrackedFiles: 1 untracked file found.
+  tmp/notes.txt
+Fix:
+  git add -- tmp/notes.txt
+Or ignore them: add the paths to .gitignore.
+Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
+```
+
+When every check is skipped, the first line is `No Git checks ran.`
+
+No message suggests skipping a check: an agent told to make the tests pass would do that first, instead of fixing the repository. The README explains the option.
 
 Later checks will follow the same common format when they are added.
 
@@ -438,7 +473,7 @@ Not included in the commands above because the path contains characters that are
 
 - At most 20 entries per check (see [Common format](#common-format)).
 - A path longer than 200 characters is shortened, in entries and in the unsafe-path note, to its first 100 and last 60 characters joined by `...`, and it is treated as unsafe, so it never appears in a command. The shortening comes first and the escaping after it, so a cut never splits an escape; a cut that would split a surrogate pair (a character such as an emoji, two UTF-16 units) drops the left-over half.
-- A single check's `Message` is at most 16,000 characters. If a message would exceed that (which the other limits should prevent), it is cut at the last full line that fits and ends with `  ...message truncated.` A `RunAll` message is therefore at most five check messages plus its header.
+- A single check's `Message` is at most 16,000 characters. If a message would exceed that (which the other limits should prevent), it is cut at the last full line that fits and ends with `  ...message truncated.` A `RunAll` message is therefore at most five check messages plus its header and the line that names the skipped checks.
 - `CheckResult.Files` is not truncated; it holds the raw paths for programmatic use.
 
 ### Untrusted repositories and libgit2

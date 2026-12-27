@@ -691,8 +691,8 @@ Linux keeps `Notes.txt` and `notes.txt` as two files. Windows, and macOS by defa
 - They come before the rest of Phase 11, because T11.5 changes how `RunAll` runs its checks and has to know which ones to skip.
 - The examples below were tried on Windows and Linux, but not on macOS.
 
-- [ ] **T12.1 An owner can switch a check off in `RunAll`.** A team that works only on Linux does not have to care about names that only Windows refuses.
-  - **What changes.** `RunAll` takes options. For now there is one, the checks to skip:
+- [x] **T12.1 An owner can switch a check off in `RunAll`.** A team that works only on Linux does not have to care about names that only Windows refuses.
+  - **What changed.** `RunAll` takes options. For now there is one, the checks to skip:
 
     ```csharp
     RunAllResult all = git.RunAll(new RunAllOptions { Skip = [GitCheck.NoNameClashes] });
@@ -702,6 +702,7 @@ Linux keeps `Notes.txt` and `notes.txt` as two files. Windows, and macOS by defa
     - `RunAll()` still runs every check, and a check that is called by itself always runs.
     - Other options can be added after 1.0 without breaking a caller (T10.6).
     - The message names the skipped checks, healthy or not, so a skip is never silent. `Results` leaves them out, and the header counts only the checks that ran.
+    - When every check is skipped, the result is healthy, because nothing failed, and the message says "No Git checks ran.".
     - A failure message never suggests skipping: an agent told to make the tests green would do that first. The README explains the option instead.
     - Spec first (Public API, RunAll message, Configuration).
   - **Proof.** Tests: one check skipped, with a healthy and with a failing result; every check skipped; and every check that `RunAll` runs has its enum member.

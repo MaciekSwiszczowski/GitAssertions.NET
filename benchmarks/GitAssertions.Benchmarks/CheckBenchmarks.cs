@@ -5,10 +5,10 @@ using BenchmarkDotNet.Engines;
 namespace GitAssertions.Benchmarks;
 
 /// <summary>
-/// <see cref="GitAssert.Open"/>, each check, and <see cref="GitAssert.RunAll"/> on a healthy repository, measured twice:
-/// warmed up (the <c>WarmedUp</c> job), and as the first call of a process (<c>FirstCall</c>), which is what a test run
-/// pays. That job starts ten processes and takes one time in each, so read its median: one process that the machine held
-/// up moves the mean far.
+/// <see cref="GitAssert.Open"/>, each check, and <see cref="GitAssert.RunAll()"/> on a healthy repository, measured
+/// twice: warmed up (the <c>WarmedUp</c> job), and as the first call of a process (<c>FirstCall</c>), which is what a
+/// test run pays. That job starts ten processes and takes one time in each, so read its median: one process that the
+/// machine held up moves the mean far.
 /// </summary>
 /// <remarks>
 /// The first call of a check is the first after <see cref="GitAssert.Open"/>, which every caller needs and which has

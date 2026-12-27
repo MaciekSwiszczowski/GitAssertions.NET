@@ -145,7 +145,8 @@ Every test that runs a check ends in a `CheckResultSnapshot` call and asserts no
 - `RunAll` is covered the same way: `CheckResultSnapshot.Verify` and `CheckResultSnapshot.VerifyHealthy` take a
   `RunAllResult` too. A healthy `RunAll` ends in `VerifyHealthy(nameof(GitAssert.RunAll), result)` and shares
   `RunAll.IsHealthy.verified.txt`. Each result is one line with its files below it, and its own message is left out:
-  the check's tests pin it, and the `RunAll` message repeats every failing one.
+  the check's tests pin it, and the `RunAll` message repeats every failing one. A `RunAll` that skips checks names them
+  in its message, so it ends in `Verify` and has a verified file of its own, healthy or not.
 - Script scenarios are the exception to the shared healthy file. In `tests/GitAssertions.Tests/Scripts`, each
   `ScriptTests.<Name>.script.txt` builds a repository with the real git CLI, one line at a time (see `GitScript`):
   `git <arguments>`; `echo <content> <path>`, which writes the content and an LF to the file; `append <content> <path>`,
