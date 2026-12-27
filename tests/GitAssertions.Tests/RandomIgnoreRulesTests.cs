@@ -25,8 +25,9 @@ public sealed class RandomIgnoreRulesTests
 
     // Trigger: A repository's .gitignore files, the root one and nested ones, hold rules that ignore a path, bring it
     //          back, and ignore it again, in any order.
-    // Behavior: NoUntrackedFiles and NoTrackedIgnoredFiles find the files that git ls-files finds. The explicit rows are
-    //           a longer run by hand, for a change to how the checks read ignore rules; new seeds give new rules.
+    // Behavior: NoUntrackedFiles and NoTrackedIgnoredFiles find the files that git ls-files finds, by themselves and in
+    //           RunAll. The explicit rows are a longer run by hand, for a change to how the checks read ignore rules;
+    //           new seeds give new rules.
     // Assertion: No rule set gives another answer than git's. A failure lists each set that does, with the files only
     //            one side reports.
     [Theory(Timeout = TestTimeouts.DefaultMilliseconds)]
@@ -53,8 +54,11 @@ public sealed class RandomIgnoreRulesTests
             var untracked = repo.GitAsync("ls-files", "-z", "-o", "--exclude-standard");
             var trackedIgnored = repo.GitAsync("ls-files", "-z", "-i", "-c", "--exclude-standard");
 
-            var difference = Difference(nameof(git.NoUntrackedFiles), git.NoUntrackedFiles(), await untracked)
-                + Difference(nameof(git.NoTrackedIgnoredFiles), git.NoTrackedIgnoredFiles(), await trackedIgnored);
+            var inRunAll = git.RunAll().Results.ToDictionary(static result => result.Rule, StringComparer.Ordinal);
+            var difference = Difference("by itself", git.NoUntrackedFiles(), await untracked)
+                + Difference("by itself", git.NoTrackedIgnoredFiles(), await trackedIgnored)
+                + Difference("in RunAll", inRunAll[nameof(git.NoUntrackedFiles)], await untracked)
+                + Difference("in RunAll", inRunAll[nameof(git.NoTrackedIgnoredFiles)], await trackedIgnored);
             if (difference.Length > 0)
             {
                 differences.Add($"{Environment.NewLine}set {number}: {ruleSet}{difference}");
@@ -66,14 +70,14 @@ public sealed class RandomIgnoreRulesTests
     }
 
     /// <summary>The files only one side reports, or nothing when both report the same.</summary>
-    private static string Difference(string check, CheckResult result, string gitOutput)
+    private static string Difference(string way, CheckResult result, string gitOutput)
     {
         var expected = gitOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries);
         string[] missing = [.. expected.Except(result.Files, StringComparer.Ordinal)];
         string[] extra = [.. result.Files.Except(expected, StringComparer.Ordinal)];
         return missing.Length + extra.Length == 0
             ? string.Empty
-            : $"{Environment.NewLine}  {check}: only git reports [{string.Join(", ", missing)}], "
+            : $"{Environment.NewLine}  {result.Rule} {way}: only git reports [{string.Join(", ", missing)}], "
               + $"only the check reports [{string.Join(", ", extra)}]";
     }
 }

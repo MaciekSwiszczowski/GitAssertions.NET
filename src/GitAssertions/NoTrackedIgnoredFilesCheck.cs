@@ -31,19 +31,17 @@ internal static class NoTrackedIgnoredFilesCheck
         FixStep.WithPaths("Fix (the files stay on disk), then commit:", "git rm -r --cached"),
     ];
 
-    public static CheckResult Run(Repository repository, string repoPath)
+    public static CheckResult Run(RepositoryContents contents)
     {
-        IndexEntry[] entries = [.. repository.Index];
-        string[] trackedPaths = [.. entries.Select(static entry => entry.Path)];
+        var repository = contents.Repository;
 
         // A file the walk finds is not ignored. That leaves the ignored files, and those the walk has no answer about,
         // such as one deleted from disk or left out by a sparse checkout. A conflicted file has up to three index
         // entries under one path.
-        var visible = WorkingTreeWalk.FindVisible(repository, repoPath, trackedPaths)
-            .ToHashSet(GitPathComparer.For(repository));
+        var visible = contents.VisibleFiles.ToHashSet(GitPathComparer.For(repository));
         string[] ignored =
         [
-            .. entries.Where(entry => !visible.Contains(WorkingTreeWalk.PathOnDisk(entry)))
+            .. contents.IndexEntries.Where(entry => !visible.Contains(WorkingTreeWalk.PathOnDisk(entry)))
                 .Select(static entry => entry.Path)
                 .Distinct(StringComparer.Ordinal)
                 .Where(new IgnoredFolders(repository).IsIgnored),
@@ -56,7 +54,7 @@ internal static class NoTrackedIgnoredFilesCheck
         // Without the "!" rules it drops, libgit2 ignores too much and never too little, so only the files found above
         // are asked about again. Asking about every file with the rules given back took 2.7 s instead of 1.9, for the
         // 10,000 files that a sparse checkout left out, with the .gitignore of "dotnet new gitignore".
-        DroppedIgnoreRules.GiveBack(repository, trackedPaths);
+        DroppedIgnoreRules.GiveBack(repository, contents.TrackedPaths);
         var ignoredFolders = new IgnoredFolders(repository);
         ignored = [.. ignored.Where(ignoredFolders.IsIgnored)];
         if (ignored.Length == 0)

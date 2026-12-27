@@ -36,7 +36,7 @@ public sealed class NoUnstagedChangesTests
         using var repo = TempRepo.Create();
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUnstagedChanges), result);
@@ -54,7 +54,7 @@ public sealed class NoUnstagedChangesTests
         using var repo = TempRepo.CreateUnborn();
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUnstagedChanges), result);
@@ -71,7 +71,7 @@ public sealed class NoUnstagedChangesTests
         repo.AddFile(TempRepo.InitialFile, $"changed{Lf}");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -89,7 +89,7 @@ public sealed class NoUnstagedChangesTests
         repo.Delete(TempRepo.InitialFile);
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -107,7 +107,7 @@ public sealed class NoUnstagedChangesTests
         repo.Delete("old.txt").AddFile(TempRepo.InitialFile, $"changed{Lf}");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -127,7 +127,7 @@ public sealed class NoUnstagedChangesTests
         repo.Delete("$(rm -rf ~).txt").AddFile(TempRepo.InitialFile, $"changed{Lf}");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -146,7 +146,7 @@ public sealed class NoUnstagedChangesTests
         repo.AddFile(TempRepo.InitialFile, $"changed{Lf}").Stage(TempRepo.InitialFile);
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUnstagedChanges), result);
@@ -164,7 +164,7 @@ public sealed class NoUnstagedChangesTests
         repo.AddFile("docs/readme.txt", $"initial{Lf}").Delete(TempRepo.InitialFile);
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -185,7 +185,7 @@ public sealed class NoUnstagedChangesTests
         repo.AddFile(TempRepo.InitialFile, $"edited again after staging{Lf}");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -205,7 +205,7 @@ public sealed class NoUnstagedChangesTests
         repo.AddFile("new.txt", $"edited after staging{Lf}");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -223,7 +223,7 @@ public sealed class NoUnstagedChangesTests
         repo.AddFile("new.txt").Stage("new.txt").Delete("new.txt");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -245,7 +245,7 @@ public sealed class NoUnstagedChangesTests
         repo.AddFile("notes.txt", $"notes{Lf}");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -265,7 +265,7 @@ public sealed class NoUnstagedChangesTests
         repo.AddFile("notes.txt", $"notes{Lf}").AddFile(TempRepo.InitialFile, $"changed{Lf}");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -285,7 +285,7 @@ public sealed class NoUnstagedChangesTests
         repo.AddFile("notes.txt", $"notes{Lf}");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -306,7 +306,7 @@ public sealed class NoUnstagedChangesTests
         repo.AddFile("empty.txt", $"written{Lf}");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -336,7 +336,7 @@ public sealed class NoUnstagedChangesTests
             .Merge("feature");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUnstagedChanges), result);
@@ -363,7 +363,7 @@ public sealed class NoUnstagedChangesTests
         File.SetLastWriteTimeUtc(Path.Combine(repo.Root, "windows.txt"), SavedAt);
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUnstagedChanges), result);
@@ -387,7 +387,7 @@ public sealed class NoUnstagedChangesTests
         repo.AddFile("windows.txt", $"line{Lf}");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -412,7 +412,7 @@ public sealed class NoUnstagedChangesTests
         repo.AddFile("build.sh", $"echo build{Lf}").StageAsExecutable("build.sh").Commit("Add build.sh");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoUnstagedChanges();
+        var result = BothWays.Run(repo.Root, static git => git.NoUnstagedChanges());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoUnstagedChanges), result);

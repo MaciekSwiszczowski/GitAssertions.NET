@@ -1,0 +1,28 @@
+using LibGit2Sharp;
+
+namespace GitAssertions;
+
+/// <summary>
+/// What the checks read from one open repository. Each part is read when the first check asks for it, and kept for the
+/// checks after it: in <see cref="GitAssert.RunAll()"/>, NoUntrackedFiles and NoTrackedIgnoredFiles share one walk over
+/// the disk.
+/// </summary>
+/// <remarks>
+/// An instance belongs to one call on <see cref="GitAssert"/>, and is used by one thread, while the repository is open.
+/// </remarks>
+/// <param name="repository">The open repository. Whoever opened it closes it.</param>
+/// <param name="repoPath">The path <paramref name="repository"/> was opened with.</param>
+internal sealed class RepositoryContents(Repository repository, string repoPath)
+{
+    public Repository Repository => repository;
+
+    /// <summary>The entries of the index. A conflicted file has up to three, under one path.</summary>
+    public IReadOnlyList<IndexEntry> IndexEntries => field ??= [.. repository.Index];
+
+    /// <summary>The path of each of the <see cref="IndexEntries"/>.</summary>
+    public IReadOnlyList<string> TrackedPaths => field ??= [.. IndexEntries.Select(static entry => entry.Path)];
+
+    /// <summary>Every file on disk that no rule hides, as <see cref="WorkingTreeWalk.FindVisible"/> lists it.</summary>
+    public IReadOnlyList<string> VisibleFiles =>
+        field ??= WorkingTreeWalk.FindVisible(repository, repoPath, TrackedPaths);
+}

@@ -29,13 +29,13 @@ public sealed class GitAssert
     /// Every check of <see cref="RunAll()"/>, in the order they run, with the member that skips it. The order is that
     /// of <see cref="RunAllResult.Results"/>, so changing it changes what a caller sees.
     /// </summary>
-    private static readonly (GitCheck Check, Func<GitAssert, CheckResult> Run)[] AllChecks =
+    private static readonly (GitCheck Check, Func<RepositoryContents, CheckResult> Run)[] AllChecks =
     [
-        (GitCheck.NoUntrackedFiles, static git => git.NoUntrackedFiles()),
-        (GitCheck.NoUnstagedChanges, static git => git.NoUnstagedChanges()),
-        (GitCheck.NoConflicts, static git => git.NoConflicts()),
-        (GitCheck.NoOperationInProgress, static git => git.NoOperationInProgress()),
-        (GitCheck.NoTrackedIgnoredFiles, static git => git.NoTrackedIgnoredFiles()),
+        (GitCheck.NoUntrackedFiles, NoUntrackedFilesCheck.Run),
+        (GitCheck.NoUnstagedChanges, static contents => NoUnstagedChangesCheck.Run(contents.Repository)),
+        (GitCheck.NoConflicts, static contents => NoConflictsCheck.Run(contents.Repository)),
+        (GitCheck.NoOperationInProgress, static contents => NoOperationInProgressCheck.Run(contents.Repository)),
+        (GitCheck.NoTrackedIgnoredFiles, NoTrackedIgnoredFilesCheck.Run),
     ];
 
     private readonly string _repoPath;
@@ -93,7 +93,7 @@ public sealed class GitAssert
     /// </exception>
     public CheckResult NoUntrackedFiles()
     {
-        return Read(repository => NoUntrackedFilesCheck.Run(repository, _repoPath));
+        return Read(repository => NoUntrackedFilesCheck.Run(new RepositoryContents(repository, _repoPath)));
     }
 
     /// <summary>
@@ -167,19 +167,20 @@ public sealed class GitAssert
     /// </exception>
     public CheckResult NoTrackedIgnoredFiles()
     {
-        return Read(repository => NoTrackedIgnoredFilesCheck.Run(repository, _repoPath));
+        return Read(repository => NoTrackedIgnoredFilesCheck.Run(new RepositoryContents(repository, _repoPath)));
     }
 
     /// <summary>
-    /// Runs every check and reports every failure at once. The checks run one after another, in a fixed order, each
-    /// exactly as if it were called on its own. A failing check does not stop the checks after it, so one run names
-    /// every broken rule.
+    /// Runs every check and reports every failure at once. The checks run one after another, in a fixed order, and each
+    /// gives the answer it gives when it is called by itself. A failing check does not stop the checks after it, so one
+    /// run names every broken rule. It is faster than calling the checks one by one, because it opens the repository
+    /// once and does the work they have in common once.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// A check cannot read the repository, for example because its folder was deleted after <see cref="Open"/>. The
-    /// exception is that check's own, and the checks after it do not run. A repository that one check cannot read
-    /// usually fails the others too, so going on would only repeat the error, after each had spent its own time
-    /// failing.
+    /// The repository cannot be read, for example because its folder was deleted after <see cref="Open"/>. The
+    /// exception is that of the first check that cannot read it, and the checks after it do not run. A repository that
+    /// one check cannot read usually fails the others too, so going on would only repeat the error, after each had
+    /// spent its own time failing.
     /// </exception>
     public RunAllResult RunAll()
     {
@@ -194,32 +195,39 @@ public sealed class GitAssert
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
     /// <exception cref="InvalidOperationException">
-    /// A check cannot read the repository, as for <see cref="RunAll()"/>.
+    /// The repository cannot be read, as for <see cref="RunAll()"/>. That holds when every check is skipped too.
     /// </exception>
     public RunAllResult RunAll(RunAllOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var results = new List<CheckResult>();
-        var skipped = new List<GitCheck>();
-        foreach (var (check, run) in AllChecks)
+        return Read(repository =>
         {
-            if (options.Skip.Contains(check))
+            var contents = new RepositoryContents(repository, _repoPath);
+            var results = new List<CheckResult>();
+            var skipped = new List<GitCheck>();
+            foreach (var (check, run) in AllChecks)
             {
-                skipped.Add(check);
-            }
-            else
-            {
-                results.Add(run(this));
-            }
-        }
+                if (options.Skip.Contains(check))
+                {
+                    skipped.Add(check);
+                    continue;
+                }
 
-        return RunAllResult.Create(results, skipped);
+                results.Add(run(contents));
+
+                // A check may have added ignore rules in memory (DroppedIgnoreRules). The next check must not see them:
+                // rules in memory beat every .gitignore, even a new one that is not in the index and decides otherwise.
+                repository.Ignore.ResetAllTemporaryRules();
+            }
+
+            return RunAllResult.Create(results, skipped);
+        });
     }
 
     /// <summary>
-    /// Opens the repository, runs <paramref name="read"/> on it, and closes it before returning. Every check reads
-    /// through here, so no handle outlives a call.
+    /// Opens the repository, runs <paramref name="read"/> on it, and closes it before returning. Every check, and
+    /// <see cref="RunAll()"/>, reads through here, so no handle outlives a call.
     /// <list type="bullet">
     /// <item><paramref name="read"/> must return finished data, such as a list or a count, never a lazy query over the
     /// repository: the repository is closed by the time the caller looks at the result.</item>

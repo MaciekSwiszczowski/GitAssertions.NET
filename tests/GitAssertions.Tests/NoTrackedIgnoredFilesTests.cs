@@ -31,7 +31,7 @@ public sealed class NoTrackedIgnoredFilesTests
         using var repo = TempRepo.Create();
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -49,7 +49,7 @@ public sealed class NoTrackedIgnoredFilesTests
         using var repo = TempRepo.CreateUnborn();
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -66,7 +66,7 @@ public sealed class NoTrackedIgnoredFilesTests
         repo.AddGitIgnore("*.log").AddFile("src/app.txt").Stage(".gitignore", "src/app.txt").Commit("Add app");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -83,7 +83,7 @@ public sealed class NoTrackedIgnoredFilesTests
         repo.AddGitIgnore("*.log").Stage(".gitignore").Commit("Ignore logs").AddFile("debug.log");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -104,7 +104,7 @@ public sealed class NoTrackedIgnoredFilesTests
         IgnoreAfterTheFact(repo, "*.log");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -123,7 +123,7 @@ public sealed class NoTrackedIgnoredFilesTests
         repo.AddFile("config/local.settings.json").StageForced("config/local.settings.json").Commit("Force settings");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -142,7 +142,7 @@ public sealed class NoTrackedIgnoredFilesTests
         repo.AddGitIgnore("*.log").Stage(".gitignore").Commit("Ignore logs").Delete("debug.log");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -173,7 +173,7 @@ public sealed class NoTrackedIgnoredFilesTests
         IgnoreAfterTheFact(repo, "bin/", "secrets.json");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -205,7 +205,7 @@ public sealed class NoTrackedIgnoredFilesTests
         IgnoreAfterTheFact(repo, "bin/", "obj/");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -224,7 +224,7 @@ public sealed class NoTrackedIgnoredFilesTests
         IgnoreAfterTheFact(repo, "*.log", "!keep.log");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -247,7 +247,7 @@ public sealed class NoTrackedIgnoredFilesTests
         IgnoreAfterTheFact(repo, "[Bb]in/", negatedRule);
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -269,7 +269,7 @@ public sealed class NoTrackedIgnoredFilesTests
         repo.Delete("tools/bin/run.txt");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -295,7 +295,7 @@ public sealed class NoTrackedIgnoredFilesTests
         repo.Stage($"{folder}.gitignore", $"{deeperFolder}.gitignore").Commit("Ignore packages but one");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -316,7 +316,7 @@ public sealed class NoTrackedIgnoredFilesTests
         IgnoreAfterTheFact(repo, "packages/");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -344,7 +344,7 @@ public sealed class NoTrackedIgnoredFilesTests
         IgnoreAfterTheFact(repo, "[Bb]in/", "!/tools/bin/");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -364,7 +364,7 @@ public sealed class NoTrackedIgnoredFilesTests
         repo.Delete(".gitignore");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
@@ -384,7 +384,7 @@ public sealed class NoTrackedIgnoredFilesTests
         IgnoreAfterTheFact(repo, "[Bb]in/", "!/tools/bin/");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -406,7 +406,7 @@ public sealed class NoTrackedIgnoredFilesTests
         IgnoreAfterTheFact(repo, "bin/*", "!bin/keep.txt");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -429,7 +429,7 @@ public sealed class NoTrackedIgnoredFilesTests
             TestContext.Current.CancellationToken);
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -454,7 +454,7 @@ public sealed class NoTrackedIgnoredFilesTests
         repo.Repo.Config.Set("core.excludesFile", excludesFile);
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
 
         // Assert
         await CheckResultSnapshot.Verify(result);

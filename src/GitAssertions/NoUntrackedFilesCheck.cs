@@ -25,9 +25,9 @@ internal static class NoUntrackedFilesCheck
             "so an agent may need a person to confirm it."),
     ];
 
-    public static CheckResult Run(Repository repository, string repoPath)
+    public static CheckResult Run(RepositoryContents contents)
     {
-        var paths = FindUntracked(repository, repoPath);
+        var paths = FindUntracked(contents);
         if (paths.Length == 0)
         {
             return CheckResult.Healthy(Rule);
@@ -40,24 +40,23 @@ internal static class NoUntrackedFilesCheck
         return CheckResult.Failing(Rule, summary, [.. paths.Select(FailureEntry.Path)], Fixes, paths);
     }
 
-    private static string[] FindUntracked(Repository repository, string repoPath)
+    private static string[] FindUntracked(RepositoryContents contents)
     {
-        IndexEntry[] entries = [.. repository.Index];
-        string[] trackedPaths = [.. entries.Select(static entry => entry.Path)];
-        var comparer = GitPathComparer.For(repository);
-        var tracked = entries.Select(WorkingTreeWalk.PathOnDisk).ToHashSet(comparer);
+        var comparer = GitPathComparer.For(contents.Repository);
+        var tracked = contents.IndexEntries.Select(WorkingTreeWalk.PathOnDisk).ToHashSet(comparer);
 
         // Known gap on Linux, not fixed: two names that are not valid UTF-8 and differ only in the invalid bytes read
         // as the same name. When Git tracks one of them, the other is not reported.
         string[] untracked =
         [
-            .. WorkingTreeWalk.FindVisible(repository, repoPath, trackedPaths)
-                .Where(path => !tracked.Contains(path) && !IsInSubmodule(path)),
+            .. contents.VisibleFiles.Where(path => !tracked.Contains(path) && !IsInSubmodule(path)),
         ];
 
         // After "git init sub", where the index holds sub/a.txt, the walk stops at "sub/", but Git goes on looking into
         // it for untracked files. libgit2 does so too when it has the real index.
-        return untracked.Any(HoldsTrackedFile) ? FindUntrackedWithIndex(repository, trackedPaths) : untracked;
+        return untracked.Any(HoldsTrackedFile)
+            ? FindUntrackedWithIndex(contents.Repository, contents.TrackedPaths)
+            : untracked;
 
         // The folder of a submodule that was never fetched is a plain folder to the walk. To Git, everything in it
         // belongs to the submodule. Only a submodule has a trailing slash in the set.

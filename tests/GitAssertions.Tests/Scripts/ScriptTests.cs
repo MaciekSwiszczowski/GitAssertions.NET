@@ -55,7 +55,7 @@ public sealed class ScriptTests
     // Trigger: A person, or an agent, builds a repository with real git commands, as the script spells them out.
     // Behavior: RunAll reads the repository git left behind as git itself sees it, and reports what the scenario
     //           expects: healthy, or each broken rule with its message. Git's own answers about the same folder
-    //           tell the same story.
+    //           tell the same story, and so does each check when it is called by itself.
     // Assertion: Git's answers and the whole RunAll result match the script's verified file.
     [Theory(Timeout = TestTimeouts.DefaultMilliseconds)]
     [MemberData(nameof(Scripts))]
@@ -68,7 +68,7 @@ public sealed class ScriptTests
         await GitScript.PlayAsync(Path.Combine(ScriptDirectory(), fileName + GitScript.Extension), directory.FullPath);
 
         // Act
-        var result = GitAssert.Open(directory.FullPath).RunAll();
+        var result = BothWays.RunAll(directory.FullPath);
         List<GitAnswer> gitAnswers = [];
         foreach (var question in GitQuestions)
         {

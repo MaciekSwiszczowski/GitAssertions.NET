@@ -79,7 +79,7 @@ A second package, `GitAssertions.Testing`, made from `src/GitAssertions.Testing/
 
 ## Public API
 
-- `GitAssert.Open(string repoPath)` checks that the path is a repository root and returns a `GitAssert` that keeps the path. It holds no `Repository` handle: each check opens the repository, reads it, and disposes it before returning, also when `RunAll` calls it. So `GitAssert` is not disposable, an instance may be stored and shared between tests running in parallel, and the repository folder can be deleted as soon as a check returns.
+- `GitAssert.Open(string repoPath)` checks that the path is a repository root and returns a `GitAssert` that keeps the path. It holds no `Repository` handle: each call, of a check or of `RunAll`, opens the repository, reads it, and disposes it before returning. So `GitAssert` is not disposable, an instance may be stored and shared between tests running in parallel, and the repository folder can be deleted as soon as a call returns.
 - `Open` throws `ArgumentException` for a path that is not a repository root, and for a bare repository, which has no working tree for the checks to read.
 - No LibGit2Sharp type reaches the caller, exceptions included: a LibGit2Sharp exception from `Open` or a check is re-thrown as `InvalidOperationException` with the same message and no inner exception.
 - Each check returns a `CheckResult` with `Rule` (the check's name, e.g. `NoUntrackedFiles`), `IsHealthy`, a short `Message`, and the list of `Files`. `Files` holds every offending path, sorted ordinally and never truncated; a healthy result has an empty `Files` list.
@@ -91,7 +91,7 @@ A second package, `GitAssertions.Testing`, made from `src/GitAssertions.Testing/
   Assert.True(result.IsHealthy, result.Message);
   ```
 
-- `git.RunAll()` runs every check, one after another, each exactly as if it were called on its own, and returns a `RunAllResult`:
+- `git.RunAll()` runs every check, one after another, and returns a `RunAllResult`. Each check gives the answer it gives when it is called by itself, but the work they have in common is done once (see [One repository for all checks](#one-repository-for-all-checks)):
   - `Results`: one `CheckResult` per check, in a fixed order (the order of the Checks list below), healthy ones included.
   - `Failures`: the entries of `Results` where `IsHealthy` is false.
   - `IsHealthy`: true only when every check is healthy.
@@ -104,9 +104,9 @@ A second package, `GitAssertions.Testing`, made from `src/GitAssertions.Testing/
   ```
 
   - `GitCheck` is an enum with a member for every check, named like the check's method, so a typo does not compile.
-  - A skipped check does not run. `Results` and `Failures` leave it out, and `Message` names it, healthy or not, so a skip is never silent.
+  - A skipped check does not run, and work that only skipped checks need is not done. `Results` and `Failures` leave it out, and `Message` names it, healthy or not, so a skip is never silent.
   - The order of the checks stays the fixed one, whatever the order in `Skip`, and a check listed twice is skipped once.
-  - When every check is skipped, none failed: the result is healthy, `Results` is empty, and `Message` says that no check ran.
+  - When every check is skipped, none failed: the result is healthy, `Results` is empty, and `Message` says that no check ran. The repository is still opened, so one that cannot be opened throws.
   - `Skip` belongs to `RunAll`. A check that is called by itself always runs.
 - Later: options for allow-lists and the expected branch.
 
@@ -144,7 +144,7 @@ Each check's "Fix" below is the suggestion printed in its failure message, not s
    - Fix: `git rm --cached <file>` (the file stays on disk), then commit. No line offers to keep a file tracked by changing the ignore rules: the right edit depends on which rule matched, which libgit2 does not report.
    - Tests: a repository with no commits passes; tracked file not ignored passes; file committed before the ignore rule was added fails; file force-added with `git add -f` fails; an ignored file deleted from disk only fails; bin/ and obj/ folder content fails and is grouped by folder; negated rule (`!keep.txt`) passes; file in a folder that a `!` rule brings back passes, with the rule in the same `.gitignore` or in a nested one, and fails when a deeper `.gitignore` ignores it again; with `bin/*` and `!bin/keep.txt`, a tracked `bin/keep.txt` passes and a tracked `bin/app.dll` fails as an entry of its own, not grouped, because the folder itself is not ignored.
 
-Cross-cutting tests: `RunAll` reports every failing check at once (two broken rules give two `Failures` and two message blocks in `Message`, and the checks after them still run); a clean repo makes `RunAll` healthy, and so does a repository with no commits; `RunAll` does not repeat each check's own scenarios, apart from that one; a skipped check does not run and the message names it, with the checks that ran healthy, with one of them failing, and with every check skipped; every check that `RunAll` runs has a `GitCheck` member, and that member skips that check; no check adds a file to `.git` or removes one; no repo handle outlives a check (the temp folder can be deleted on Windows right after a check, with nothing disposed); a path that isn't a repository throws a clear error.
+Cross-cutting tests: `RunAll` reports every failing check at once (two broken rules give two `Failures` and two message blocks in `Message`, and the checks after them still run); a clean repo makes `RunAll` healthy, and so does a repository with no commits; `RunAll` does not repeat each check's own scenarios, apart from that one; a skipped check does not run and the message names it, with the checks that ran healthy, with one of them failing, and with every check skipped; every check that `RunAll` runs has a `GitCheck` member, and that member skips that check; a check gives the same answer by itself and in `RunAll`, on every repository that the tests of the checks and the scripts build; no check adds a file to `.git` or removes one; no repo handle outlives a check (the temp folder can be deleted on Windows right after a check, with nothing disposed); a path that isn't a repository throws a clear error.
 
 ### Ignore rules
 
@@ -173,6 +173,14 @@ NoUntrackedFiles and NoTrackedIgnoredFiles both need to know which files on disk
 
 Not covered: on Linux, two names that are not valid UTF-8 and differ only in the invalid bytes read as the same name. When Git tracks one of them, NoUntrackedFiles does not report the other.
 
+### One repository for all checks
+
+`RunAll` opens the repository once, and all its checks read that one. What more than one of them needs, the entries of the index and [the walk](#one-walk-over-the-working-tree), is read when the first check asks for it and kept until `RunAll` returns. A check that is called by itself opens the repository for itself.
+
+- **Same answers.** So a check can run in two ways, and both must give the same answer. The tests of the checks run each one both ways, on every repository they build, and so do the scripts.
+- **Nothing passes from one check to the next** but what was read. A check that adds [ignore rules](#ignore-rules) in memory changes how libgit2 answers from then on, so `RunAll` removes them after each check. Left there, they beat a `.gitignore` that is not in the index yet, and the next check could report a file that Git does not ignore.
+- **Threads.** The open repository belongs to one call of `RunAll` and never leaves it, so calls that run in parallel on one `GitAssert` share no handle.
+
 ## Test tooling
 
 - Unit tests use LibGit2Sharp to set up scenarios: in-process, fast, and no git processes to clean up. They cut libgit2 off from the machine's and the user's git config, so a scenario gives the same result on every machine.
@@ -181,7 +189,7 @@ Not covered: on Linux, two names that are not valid UTF-8 and differ only in the
 - Integration tests (Phase 5 in tasks.md) create the tricky scenarios with the real git CLI, as scripts, so libgit2 is checked against real Git: line endings (`core.autocrlf` and `.gitattributes`), `git add -f`, files committed before an ignore rule, negated ignore rules, and operations left in progress. They also set up the states libgit2 cannot create at all, such as bisect, a cherry-pick or revert of several commits, and a rebase stopped by a failing `--exec`; those scenarios are tested with real Git only, never by writing Git's state files by hand. A stale index.lock will be tested the same way, with the NoStaleIndexLock check *(later)*.
 - The CLI tests run git through `GitCli`, the runner the `GitAssertions.Testing` package ships (see [Packaging](#gitassertionstesting)), on CliWrap, with a timeout that kills git's whole process tree, so no process is left running. Git is cut off from the machine's and the user's config, as libgit2 is in the unit tests. The tests are tagged as integration tests and run on CI with the others, on every platform CI runs. A missing git, or one older than 2.32, fails them instead of skipping them, so they cannot drop out unnoticed.
 - A script scenario's verified file holds git's own answer about the repository (`git status --porcelain --untracked-files=all` and `git ls-files -i -c --exclude-standard`) above the `RunAll` result, so a disagreement between the library and git shows in one file, and a git version that answers differently fails the test.
-- A random test lets git judge the [ignore rules](#ignore-rules): it writes random rule sets, from a fixed seed, into a small repository, and the files NoUntrackedFiles and NoTrackedIgnoredFiles report must be those of `git ls-files -o --exclude-standard` and `git ls-files -i -c --exclude-standard`. A plain run takes a few seconds; a longer one is explicit, for a change to how the checks read ignore rules.
+- A random test lets git judge the [ignore rules](#ignore-rules): it writes random rule sets, from a fixed seed, into a small repository, and the files NoUntrackedFiles and NoTrackedIgnoredFiles report, by themselves and in `RunAll`, must be those of `git ls-files -o --exclude-standard` and `git ls-files -i -c --exclude-standard`. A plain run takes a few seconds; a longer one is explicit, for a change to how the checks read ignore rules.
 - Speed is measured by hand, never on CI, whose shared machines give no steady times. `GitAssertions.Benchmarks` (BenchmarkDotNet) measures `Open`, each check, and `RunAll` on 200 and 10,000 tracked files, warmed up and as the first call of a process, and a call of `GitCli` in the same two ways, and is built with the solution so that it cannot go stale. Its processes are cut off from the user's git config with environment variables, because doing it through libgit2, as the unit tests do, would load libgit2 before the first call it measures. The Markdown reports of the full runs worth comparing with are committed in its `Results` folder, one folder for each run. `PerformanceTests` in `GitAssertions.Tests` runs the checks on 100,000 tracked files and on four other large repositories, and asserts that each check stays within a limit: a test's usual deadline of 30 s, and on the 100,000 files 10 s, with NoTrackedIgnoredFiles at most 6 times as long as NoUnstagedChanges. The same ratio holds NoUntrackedFiles too where 10,000 ignored files lie beside as many tracked ones. Its tests are explicit, so a plain run lists them as not run, and they run alone.
 
 ### Platforms
@@ -503,7 +511,7 @@ Messages usually end up in test output and CI logs, so they reveal file names, w
 
 ## Implementation notes and catches
 
-- Always dispose `Repository` (wrap it in `using`). Leaked handles can lock files in .git on Windows. `GitAssert` opens one per check, and a second one for the [walk](#one-walk-over-the-working-tree), and disposes them before returning; it never keeps one in a field, because a shared handle disposed on one thread while another reads it is a native access violation that ends the test run.
+- Always dispose `Repository` (wrap it in `using`). Leaked handles can lock files in .git on Windows. `GitAssert` opens one per call, of a check or of `RunAll`, and a second one for the [walk](#one-walk-over-the-working-tree), and disposes them before returning; it never keeps one in a field, because a shared handle disposed on one thread while another reads it is a native access violation that ends the test run.
 - Make sure the right native libgit2 binary is copied to the output on every build agent and platform.
 - Status can differ a little from `git status` because of autocrlf / line endings, file mode, and some gitignore edge cases; the script scenarios check the known ones against real Git (see [Test tooling](#test-tooling)). Turn on `RecurseUntrackedDirs` when listing untracked files. `IncludeIgnored` is on only for the first pass of the [walk](#one-walk-over-the-working-tree), which asks again about some of what it ignored.
 - LibGit2Sharp is maintained but releases slowly, so a libgit2 fix can take weeks to reach this library. It arrives through Dependabot (see [Supply chain](#supply-chain)).

@@ -175,6 +175,25 @@ public sealed class GitAssertLifetimeTests
         commitCounts.ShouldBe(Enumerable.Repeat(1, ParallelReaderCount));
     }
 
+    // Trigger: A test author stores one GitAssert in a static field, and tests running in parallel all call RunAll on it.
+    // Behavior: The checks of one RunAll share an open repository, but two calls never do, so no call closes a
+    //           repository that another one reads, which would end the whole test process.
+    // Assertion: Every one of the parallel calls says that all checks passed.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public void RunAll_OneInstanceSharedByParallelTests_EachCallAnswers()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        var shared = GitAssert.Open(repo.Root);
+        var messages = new string[ParallelReaderCount];
+
+        // Act
+        Parallel.For(0, ParallelReaderCount, index => messages[index] = shared.RunAll().Message);
+
+        // Assert
+        messages.ShouldBe(Enumerable.Repeat("All Git checks passed.", ParallelReaderCount));
+    }
+
     /// <summary>
     /// The one error every path that is no repository root must give. It is a helper because the three tests that
     /// differ only in what exists on disk assert the same message, and a drift between them would be a bug.

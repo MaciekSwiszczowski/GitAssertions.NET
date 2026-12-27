@@ -45,7 +45,7 @@ public sealed class NoOperationInProgressTests
         using var repo = TempRepo.Create();
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoOperationInProgress();
+        var result = BothWays.Run(repo.Root, static git => git.NoOperationInProgress());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoOperationInProgress), result);
@@ -62,7 +62,7 @@ public sealed class NoOperationInProgressTests
         using var repo = TempRepo.CreateUnborn();
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoOperationInProgress();
+        var result = BothWays.Run(repo.Root, static git => git.NoOperationInProgress());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoOperationInProgress), result);
@@ -82,7 +82,7 @@ public sealed class NoOperationInProgressTests
         DivergeOnInitialFile(repo).Merge(Feature);
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoOperationInProgress();
+        var result = BothWays.Run(repo.Root, static git => git.NoOperationInProgress());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -101,7 +101,7 @@ public sealed class NoOperationInProgressTests
         DivergeOnInitialFile(repo).Checkout(Feature).Rebase(TempRepo.MainBranch);
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoOperationInProgress();
+        var result = BothWays.Run(repo.Root, static git => git.NoOperationInProgress());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -119,7 +119,7 @@ public sealed class NoOperationInProgressTests
         DivergeOnInitialFile(repo).CherryPick(Feature);
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoOperationInProgress();
+        var result = BothWays.Run(repo.Root, static git => git.NoOperationInProgress());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -139,7 +139,7 @@ public sealed class NoOperationInProgressTests
             .Revert("HEAD~1");
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoOperationInProgress();
+        var result = BothWays.Run(repo.Root, static git => git.NoOperationInProgress());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -165,7 +165,7 @@ public sealed class NoOperationInProgressTests
             .MergeWithoutCommit(Feature);
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoOperationInProgress();
+        var result = BothWays.Run(repo.Root, static git => git.NoOperationInProgress());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -184,7 +184,7 @@ public sealed class NoOperationInProgressTests
         DivergeOnInitialFile(repo).Checkout(Feature).Rebase(TempRepo.MainBranch).AbortRebase();
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoOperationInProgress();
+        var result = BothWays.Run(repo.Root, static git => git.NoOperationInProgress());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoOperationInProgress), result);

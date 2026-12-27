@@ -11,8 +11,9 @@ namespace GitAssertions.Tests;
 /// checks it is told to skip, and the message names them.
 /// </summary>
 /// <remarks>
-/// The scenarios of each check are pinned by its own tests and not repeated here. The one exception is a repository
-/// with no commits, which goes through every check at once.
+/// The scenarios of each check are pinned by its own tests and not repeated here. Those tests also show that a check
+/// answers in RunAll what it answers by itself (<see cref="BothWays"/>). The one exception is a repository with no
+/// commits, which goes through every check at once.
 /// <para>
 /// The tests of what RunAll reports end in a snapshot (<see cref="CheckResultSnapshot"/>) and assert nothing else. The
 /// healthy ones that skip no check share RunAll.IsHealthy.verified.txt. The others are value tests, because a snapshot
@@ -202,10 +203,9 @@ public sealed class RunAllTests
     }
 
     // Trigger: A test deletes the repository folder after opening it, then runs RunAll on the stored instance, so
-    //          every check fails to read it.
-    // Behavior: RunAll does not swallow the error or collect it into a result: it throws the exception of the first
-    //           check to fail, unchanged, as that check throws it when called on its own. That the checks after it never
-    //           start cannot be seen from outside, because each of them would throw the same exception.
+    //          there is nothing left to read.
+    // Behavior: RunAll does not swallow the error or collect it into a result: it throws the exception that every check
+    //           throws when it is called by itself, unchanged.
     // Assertion: Exactly an InvalidOperationException, with no inner exception, whose message equals the one
     //            LibGit2Sharp gives for opening that folder.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
@@ -227,6 +227,26 @@ public sealed class RunAllTests
         exception.GetType().ShouldBe(typeof(InvalidOperationException));
         exception.InnerException.ShouldBeNull();
         exception.Message.ShouldBe(libGit2SharpMessage);
+    }
+
+    // Trigger: A test deletes the repository folder after opening it, then runs RunAll with every check skipped.
+    // Behavior: RunAll opens the repository even when it has no check to run, so a repository that is gone is never
+    //           called healthy.
+    // Assertion: An InvalidOperationException.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public void RunAll_RepositoryDeletedAndEveryCheckSkipped_Throws()
+    {
+        // Arrange
+        GitAssert git;
+        using (var repo = TempRepo.Create())
+        {
+            git = GitAssert.Open(repo.Root);
+        }
+
+        var options = new RunAllOptions { Skip = Enum.GetValues<GitCheck>() };
+
+        // Assert
+        Should.Throw<InvalidOperationException>(() => git.RunAll(options));
     }
 
     // Trigger: A test author casts a RunAll result's Results and Failures to writable lists and puts another check's

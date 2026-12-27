@@ -31,7 +31,7 @@ public sealed class NoConflictsTests
         using var repo = TempRepo.Create();
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = BothWays.Run(repo.Root, static git => git.NoConflicts());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoConflicts), result);
@@ -47,7 +47,7 @@ public sealed class NoConflictsTests
         using var repo = TempRepo.CreateUnborn();
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = BothWays.Run(repo.Root, static git => git.NoConflicts());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoConflicts), result);
@@ -69,7 +69,7 @@ public sealed class NoConflictsTests
             onMain: static branch => branch.AddFile(Program, $"Console.WriteLine(\"main\");{Lf}").Stage(Program));
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = BothWays.Run(repo.Root, static git => git.NoConflicts());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -97,7 +97,7 @@ public sealed class NoConflictsTests
                 .Stage(TempRepo.InitialFile, Program));
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = BothWays.Run(repo.Root, static git => git.NoConflicts());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -122,7 +122,7 @@ public sealed class NoConflictsTests
         repo.AddFile(TempRepo.InitialFile, $"resolved{Lf}").Stage(TempRepo.InitialFile);
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = BothWays.Run(repo.Root, static git => git.NoConflicts());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoConflicts), result);
@@ -147,7 +147,7 @@ public sealed class NoConflictsTests
         repo.Stage(TempRepo.InitialFile);
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = BothWays.Run(repo.Root, static git => git.NoConflicts());
 
         // Assert
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoConflicts), result);
@@ -172,7 +172,7 @@ public sealed class NoConflictsTests
             onMain: static branch => branch.Delete(TempRepo.InitialFile).Stage(TempRepo.InitialFile));
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = BothWays.Run(repo.Root, static git => git.NoConflicts());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -197,7 +197,7 @@ public sealed class NoConflictsTests
             onMain: static branch => branch.AddFile("new.txt", $"main{Lf}").Stage("new.txt"));
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = BothWays.Run(repo.Root, static git => git.NoConflicts());
 
         // Assert
         await CheckResultSnapshot.Verify(result);
@@ -224,7 +224,7 @@ public sealed class NoConflictsTests
             onMain: static branch => branch.AddFile("data.bin", "\0main").Stage("data.bin"));
 
         // Act
-        var result = GitAssert.Open(repo.Root).NoConflicts();
+        var result = BothWays.Run(repo.Root, static git => git.NoConflicts());
 
         // Assert
         await CheckResultSnapshot.Verify(result);

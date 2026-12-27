@@ -102,7 +102,7 @@ The five checks of version 1, one task each. Every scenario is a snapshot test. 
 
 - [x] **T4.1 RunAll.** One call runs the five checks and reports everything that is wrong at once.
   - **What changed.** `RunAll` runs the checks one after another, in the order of the spec. Its result holds all five results, the failures, and one message: a header, and then the message of each failing check, unchanged.
-    - Every check runs as if it were called alone, so each opens the repository for itself. A shared one would save four opens, but it would be a second way to run a check, and it is not safe across threads. T11.5 changes that, when more can be saved.
+    - Every check runs as if it were called alone, so each opens the repository for itself. A shared one would save four opens, but it would be a second way to run a check, and it is not safe across threads. T11.5 changed that later, when a whole walk over the disk could be saved too.
     - When a check throws, `RunAll` throws the same exception and stops. A repository that one check cannot read usually fails the others too, and on a large or broken one each could first take its time to fail.
   - **Proof.** `RunAllTests` has two snapshot tests: a clean repository, and the example of the spec, where two checks fail and the three after them still run. A snapshot of `RunAll` has one line for each result, with its files below it:
 
@@ -868,10 +868,22 @@ T11.3 to T11.5 make the library faster. T11.7 and T11.9 are about GitAssertions.
     - **T11.2** has its stricter limits: on 100,000 files a check may take 10 s instead of 30, and NoTrackedIgnoredFiles at most 6 times as long as NoUnstagedChanges. The copied repository keeps its 30 s, because NoUnstagedChanges takes 10 s there, and 20 on a busy machine.
     - **The same answers.** No verified file changed, and the random test of T9.22 passes, also its long run of 2,000 rule sets. New tests, Windows only: the letter case of a file, of a folder, of an accented letter, and of a folder that a `!` rule brings back.
     - **No index file is created.** `ReadOnlyTests` compares the names of the files under `.git` before and after `RunAll`. T9.14 compares their content too.
-- [ ] **T11.5 `RunAll` opens the repository once and walks the disk once.** The five checks no longer repeat each other's work.
-  - **What is wrong.** `RunAll` runs each check as if it were called alone. So it opens the repository five times, and twice more for the walk of T11.4, which it does twice.
-  - **What changes.** Inside one `RunAll`, all checks share one open repository, and the two checks of T11.4 share their walk. T4.1 kept them apart, because sharing saved only four opens; now it saves a whole walk too. A check that is called by itself stays as it is, and `GitAssert` still keeps nothing open between calls. Spec first (RunAll).
-  - **Proof.** There are then two ways to run a check, the price that T4.1 names. So a test runs both on the repositories that the check tests build, and holds them to the same answers. And the benchmark before and after.
+- [x] **T11.5 `RunAll` opens the repository once and walks the disk once.** The five checks no longer repeat each other's work, and `RunAll` takes about half as long.
+  - **What was wrong.** `RunAll` ran each check as if it were called alone. So it opened the repository five times, and twice more for the walk of T11.4, which it did twice.
+  - **What changed.** Inside one `RunAll`, all checks share one open repository, and the two checks of T11.4 share their walk and the entries of the index (`RepositoryContents`). Each part is read when the first check asks for it, so a skipped check costs nothing. T4.1 kept the checks apart, because sharing saved only four opens; now it saves a whole walk too. A check that is called by itself still opens the repository for itself, and `GitAssert` still keeps nothing open between calls.
+    - **Rules in memory.** NoUntrackedFiles sometimes gives libgit2 the `!` rules back that it drops (T9.22), in the memory of the open repository. Shared, they reached NoTrackedIgnoredFiles, where they beat a `src/.gitignore` that nobody had added yet, and `RunAll` reported `src/run.log`, which git does not ignore. So `RunAll` removes such rules after each check.
+    - **Every check skipped.** `RunAll` opens the repository even then, so it throws when the repository is gone. Before, it was healthy.
+  - **Proof.** On the machine of T11.1.
+    - **The same answers.** There are now two ways to run a check, the price that T4.1 names. So every test of a check, and every script, runs it both ways and fails when the answers differ (`BothWays`). The random test of T9.22 compares both with git, also in its long run of 2,000 rule sets. No verified file changed. The script `Nested_repository_and_new_ignore_file` is the case with `src/run.log`, and it fails when the rules stay.
+    - **Parallel calls.** A test calls `RunAll` 32 times at once on one `GitAssert`.
+    - **The benchmark**, in ms, before and after in turn. All are medians, because some runs were noisy: `OpenAndRunAll` on 10,000 files, warm, has a mean of 363 after the change and a median of 311. The reports are in `benchmarks/GitAssertions.Benchmarks/Results/2026-12-27-T11.5`.
+
+      | | 200 files, warm | 200, first call | 10,000 files, warm | 10,000, first call |
+      |---|---|---|---|---|
+      | `RunAll` | 29.3 → 13.0 | 69 → 45 | 599 → 291 | 579 → 364 |
+      | `OpenAndRunAll` | 30.0 → 18.6 | 83 → 68 | 478 → 311 | 562 → 400 |
+
+    - **100,000 files**, two rounds in turn, one call each: `RunAll` took 2.0 and 2.1 s before, 1.2 and 1.4 s after.
 - [x] **T11.6 `GitCli` starts the real `git.exe` (Windows).** Each git call in a test is about 23 ms faster.
   - **What was wrong.** The `git` on `PATH` is usually a small launcher, `Git\cmd\git.exe`, which starts the real git and waits for it. So every call paid for two processes.
   - **What changed.** `GitCli` asks git once where its own programs are (`git --exec-path`), and starts the `git.exe` in that folder from then on. When there is none, and on Linux and macOS, it starts the `git` on `PATH`, as before.
@@ -902,7 +914,7 @@ T11.3 to T11.5 make the library faster. T11.7 and T11.9 are about GitAssertions.
   - **What changes.** One more test in `PerformanceTests`, run by hand and without a time limit. It runs the five checks and then `RunAll`, and writes each time to the test output.
     - It asserts that `RunAll` is healthy: a copy has no changes, so a file wrongly reported as modified fails the test. It asserts no time. Its timeout of 30 minutes only ends a hang.
     - It has a category of its own, `PerformanceExtreme`, a new constant in `TestCategories`, so the run of T11.2 stays under 3 minutes. The repository is built only when this test runs. The README (Build) says how to run it.
-  - **Proof.** The times of the first run, with the machine, written into this task. That run comes before T11.5, so that it can show its numbers before and after. The checks should take about 3 and a half minutes: NoUnstagedChanges reads the files once by itself and once in `RunAll`.
+  - **Proof.** The times of the first run, with the machine, written into this task. They show T11.5 before and after, so the test runs twice, one run after the other on the same machine: on the current code, and on the last commit before T11.5 (`7831e71`), with the new test copied into a worktree of that commit outside the repository. The checks should take about 3 and a half minutes in each run: NoUnstagedChanges reads the files once by itself and once in `RunAll`.
 - [ ] **T11.9 Release GitAssertions.Testing to the local folder feed (after the other tasks of this phase).** The projects that use the package get the faster git calls of this phase.
   - **What changes.** One release for the whole phase, instead of one for each task. As in T9.20, the release commit is tagged `testing-v<version>`, and packed with `dotnet pack src/GitAssertions.Testing -c Release -p:Version=<version> -o <folder>`.
   - **Proof.** A project that builds its test histories with git restores the new version from its `nuget-local/`, and its tests pass.

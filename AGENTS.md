@@ -138,6 +138,9 @@ Every test that runs a check ends in a `CheckResultSnapshot` call and asserts no
 (rule, health, files, message) is pinned in a `.verified.txt` file beside the test class. Read the
 `snapshot-tests-csharp` skill before writing or changing one. In this repository:
 
+- Run the check with `BothWays.Run(repo.Root, static git => git.<Check>())`. It runs the check by itself and in
+  `RunAll`, which shares one open repository between all checks, and fails when the two answers differ. A new check
+  also goes into the list in `BothWays.RunAll`, which does the same for every script.
 - A failing scenario ends in `CheckResultSnapshot.Verify(result)` and has a verified file of its own.
 - A healthy scenario ends in `CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.<Check>), result)`. Every healthy
   scenario of a check, in any test class, shares one file, `<Check>.IsHealthy.verified.txt`, because a healthy result

@@ -46,7 +46,7 @@ public class RepositoryTests
 }
 ```
 
-`GitAssert` keeps only the path, so there is nothing to dispose, and one instance can be shared between tests. Each check opens the repository, reads it, and closes it before it returns.
+`GitAssert` keeps only the path, so there is nothing to dispose, and one instance can be shared between tests. Each call opens the repository, reads it, and closes it before it returns.
 
 ## Checks
 
@@ -64,7 +64,7 @@ public class RepositoryTests
 - `Failures`: the results that failed. `IsHealthy` is true only when there are none.
 - `Message`: `All Git checks passed.`, or a header such as `2 of 5 Git checks failed.` followed by each failing check's own message, unchanged, so one run names every broken rule.
 
-A failing check does not stop `RunAll`. A check that throws does: `RunAll` throws that check's exception, and the checks after it do not run, because a repository one check cannot read usually fails the others too. Each check opens and closes the repository itself, also when `RunAll` calls it.
+A failing check does not stop `RunAll`. A check that throws does: `RunAll` throws that check's exception, and the checks after it do not run, because a repository one check cannot read usually fails the others too. Each check gives the answer it gives when you call it by itself, but `RunAll` is faster than the five calls: it opens the repository once, and does the work the checks have in common once.
 
 To leave checks out of `RunAll`, list them in its options. `GitCheck` has a member for every check:
 

@@ -1,0 +1,32 @@
+﻿git status --porcelain --untracked-files=all:
+   D src/run.log
+  ?? src/.gitignore
+git ls-files -i -c --exclude-standard:
+---
+IsHealthy: False
+Results (5):
+  NoUntrackedFiles: IsHealthy False, Files (1):
+    src/.gitignore
+  NoUnstagedChanges: IsHealthy False, Files (1):
+    src/run.log
+  NoConflicts: IsHealthy True, Files (0):
+  NoOperationInProgress: IsHealthy True, Files (0):
+  NoTrackedIgnoredFiles: IsHealthy True, Files (0):
+Failures (2):
+  NoUntrackedFiles
+  NoUnstagedChanges
+Message:
+2 of 5 Git checks failed.
+
+NoUntrackedFiles: 1 untracked file found.
+  src/.gitignore
+Fix:
+  git add -- src/.gitignore
+Or ignore them: add the paths to .gitignore.
+Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
+
+NoUnstagedChanges: 1 file has unstaged changes.
+  deleted: src/run.log
+Fix:
+  git add -- src/run.log
+Or discard the changes, if they are not needed. Discarding cannot be undone, so an agent may need a person to confirm it.

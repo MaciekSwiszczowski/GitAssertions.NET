@@ -31,7 +31,10 @@ internal static class DroppedIgnoreRules
     /// ignores the path again would lose. The rules before the first <c>!</c> need nothing, because libgit2 asks the
     /// files when no rule in memory matches.
     /// </summary>
-    /// <param name="repository">The repository the check has open. The rules are gone when it is closed.</param>
+    /// <param name="repository">
+    /// The repository the check has open. The rules stay until it is closed, or until somebody resets them, as
+    /// <see cref="GitAssert.RunAll()"/> does after each check.
+    /// </param>
     /// <param name="trackedPaths">
     /// Every path in the index, which names the <c>.gitignore</c> files without a walk through the working tree. So a
     /// <c>.gitignore</c> that is not in the index yet gets no dropped rule back.
