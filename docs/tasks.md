@@ -349,6 +349,7 @@ What happens with a file name that a shell would run, a repository that names pr
 
     - For NoUnstagedChanges the last line is: `Or discard the changes, if they are not needed. Discarding cannot be undone, so an agent may need a person to confirm it.` It is left out when every file is `new (intent to add)`, because discarding such a file empties it (T6.6).
     - The line names no command, so an agent is not pointed at a broader one either, such as `git clean -fd`.
+    - T9.8 added a sentence to the line about `.gitignore`.
   - **Proof.** The snapshot tests of both checks, the scripts' too.
 - [x] **T7.10 Rename `GitAssertions.ThisRepository.Tests` to `GitAssertions.Architecture.Tests`.** The name of the project says what it holds: rules about this repository, and not tests of the library.
   - It is the usual name for such a project, so a rule copied from another repository lands in the same place. The class `ThisRepositoryTests` keeps its name, because it runs the library's checks on this repository.
@@ -399,49 +400,18 @@ The smallest step to a package that a project can try: packed, tagged, and kept 
 
 ## Phase 9: Before 1.0
 
-The most urgent tasks. T9.8 and T9.9 come first. They are critical as defined above, because an agent that pastes the offered command can leak a secret or lose work. Publishing to nuget.org becomes a task here once what starts it is decided. The measurements behind T9.21 to T9.29 are in the [review](review-2026-12-25.md).
+The most urgent tasks. T9.9 comes first. It is critical as defined above, because an agent that pastes the offered command can lose work. Publishing to nuget.org becomes a task here once what starts it is decided. The measurements behind T9.21 to T9.29 are in the [review](review-2026-12-25.md).
 
-- [ ] **T9.8 A file that looks like a secret is not offered to `git add`.** Today an agent that pastes the offered command can commit your `.env` file, with the passwords in it.
-  - **What is wrong.** For an untracked `.env` next to `tmp/notes.txt`, NoUntrackedFiles offers this:
-
-    ```text
-    Fix:
-      git add -- .env tmp/notes.txt
-    ```
-
-    NoUnstagedChanges does the same after `git add -N .env`, which puts the file into the index without its content: it offers `git add -- .env`.
-  - **What changes.** Both checks leave such a file out of the command, and print a line about it above `Fix:`. Spec first (Common format, NoUntrackedFiles):
+- [x] **T9.8 The message says to ignore a file that holds a password or a key.** An agent that is about to paste the offered command reads, one line below it, which files do not belong in it.
+  - **What was wrong.** For an untracked `.env` next to `tmp/notes.txt`, NoUntrackedFiles offers `git add -- .env tmp/notes.txt`. Nothing in the message said that a file with passwords in it should not be added.
+  - **What changed.** The line about `.gitignore` has a second sentence, and the README says that the library does not look for secrets and names a kind of tool that does:
 
     ```text
-    NoUntrackedFiles: 2 untracked files found.
-      .env
-      tmp/notes.txt
-    Ignore .env: it looks like a secret, so add it to .gitignore and do not commit it.
-    Fix:
-      git add -- tmp/notes.txt
-    Or ignore them: add the paths to .gitignore.
-    Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
+    Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
     ```
 
-    Each such file gets a line of its own, with its whole path, escaped like any path in a message. The note about unsafe paths does not name it, because that note is for paths that a command would have taken.
-  - **Which files.** Only the name counts, the last part of the path, and not the content. Letter case is ignored, because Windows and macOS open `.ENV` as `.env`. This is a guess, and the spec says so: a secret with another name is not recognized. Every other file is offered as today; the table shows the ones that come close.
-
-    | Name | Offered to `git add`? | Why |
-    |---|---|---|
-    | `.env`, `.env.local`, `.env.<mode>.local` such as `.env.production.local` | no | Vite and Next.js keep these on the developer's machine, and say that they can hold secrets. |
-    | `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ecdsa_sk`, `id_ed25519`, `id_ed25519_sk`, `id_mldsa44_ed25519` | no | `ssh-keygen` gives a private key one of these names (`id_dsa` before OpenSSH 10, which dropped DSA). |
-    | `.env.production`, `.env.test` | yes | Projects commit these, with default values. |
-    | `.env.example` | yes | It is a template. |
-    | `*.pub` | yes | It is the public half of a key. |
-    | `*.pfx`, `*.p12`, `*.key` | yes | .NET test certificates and Keynote documents have these names too. |
-
-  - **Proof.** Snapshot tests:
-    - `.env` next to a plain file, as above;
-    - `.env` alone, which prints no `Fix:` block, as when no path is left for a command;
-    - `config/.env`, whose line names the whole path;
-    - `.env.production.local` and `id_ed25519_sk`, each left out of `git add`;
-    - `.env.production`, `.env.example` and `id_ed25519.pub`, each offered like any file;
-    - `.env` recorded with `git add -N`.
+  - **Left as it is.** The command still offers every file, `.env` too. Leaving secrets out of it would need a list of names, and such a list is a guess: it misses `appsettings.Production.json`, and takes an `.env` that a project commits on purpose for a secret. A check here asks only what Git can answer exactly. Finding secrets is the work of a secret scanner (spec, Non-goals).
+  - **Proof.** The verified file of every test with an untracked file changed in this one line, the scripts' too.
 - [ ] **T9.9 Aborting is said in words, not offered as a command (together with T9.25).** Today an agent that wants green tests finds a ready command that throws away the work done so far.
   - **What is wrong.** A merge that stopped on a conflict gives this message:
 
@@ -539,7 +509,7 @@ The most urgent tasks. T9.8 and T9.9 come first. They are critical as defined ab
 - [x] **T9.20 Release GitAssertions.Testing 0.1.0 to the local folder feed.** The second package can be tried in the same way as the first (T8.17).
   - Its tag is `testing-v0.1.0`, beside the library's `v0.3.0`, because each package has a version of its own. It was packed with `dotnet pack src/GitAssertions.Testing -c Release -p:Version=0.1.0 -o <folder>`.
   - Proof: a project that builds its test histories with git restores 0.1.0 from its `nuget-local/`, runs every git command through `GitCli`, and its tests pass.
-- [ ] **T9.21 The message also offers to keep a committed file that matches an ignore rule (after T9.8).** The only command offered today deletes the file from everyone else's disk.
+- [ ] **T9.21 The message also offers to keep a committed file that matches an ignore rule.** The only command offered today deletes the file from everyone else's disk.
   - **What is wrong.** `src/Debug/` holds source code and is committed, and `.gitignore` has the usual rule `[Dd]ebug/`. The check says:
 
     ```text
@@ -563,8 +533,7 @@ The most urgent tasks. T9.8 and T9.9 come first. They are critical as defined ab
 
     - `git check-ignore` answers with the file, the line and the rule: `.gitignore:1:[Dd]ebug/`. It gets the folder without its last slash: with the slash, git named a blank line of a `.gitignore` that has CRLF line endings.
     - A file that is staged and not committed yet keeps today's command, which harms nobody.
-    - A file that T9.8 takes for a secret gets no line that offers to keep it.
-  - **Proof.** Snapshot tests: a committed file, a committed folder, a staged file, a committed and a staged one together, and a committed `.env`. One more test follows the advice for `src/Debug/` and is healthy after it, which T9.22 made possible: libgit2 alone drops this `!` rule.
+  - **Proof.** Snapshot tests: a committed file, a committed folder, a staged file, and a committed and a staged one together. One more test follows the advice for `src/Debug/` and is healthy after it, which T9.22 made possible: libgit2 alone drops this `!` rule.
 - [x] **T9.22 Give dropped `!` rules back.** A tracked file in a folder that a `!` rule brings back is no longer reported by mistake, and a new file there is no longer missed.
   - **What was wrong.** These two rules ignore every `bin` folder but `tools/bin`:
 
@@ -590,9 +559,9 @@ The most urgent tasks. T9.8 and T9.9 come first. They are critical as defined ab
     | A `.gitignore` of about 400 lines, nothing dropped | 136, 223 | 2,060, 2,260 |
 
   - Once LibGit2Sharp ships a libgit2 with the fix, this code is deleted, and its tests stay.
-- [ ] **T9.23 A repository inside the repository is not offered to `git add` (after T9.8).** The command offered today commits a link that nobody else can use, and then every check passes.
+- [ ] **T9.23 A repository inside the repository is not offered to `git add`.** The command offered today commits a link that nobody else can use, and then every check passes.
   - **What is wrong.** An agent can work in a worktree inside the repository, such as `.claude/worktrees/task1/`. When no rule ignores it, the Fix is `git add -- .claude/worktrees/task1/`. Git then stores a link to that repository and none of its files, `RunAll` is healthy, and whoever clones the repository gets an empty folder.
-  - **What changes.** NoUntrackedFiles leaves such a folder out of the command, and a line says to add it to `.gitignore`, as T9.8 does for `.env`. Spec first.
+  - **What changes.** NoUntrackedFiles leaves such a folder out of the command, and a line of its own, with its whole path, says to add it to `.gitignore`. Git can tell exactly that it is a repository, so nothing is guessed. Spec first.
   - **Proof.** Snapshot tests: a nested repository alone, one next to a plain file, and a worktree, whose `.git` is a file and not a folder.
 - [ ] **T9.24 Conflict markers left in a file are found.** Today a file with `<<<<<<<` in it can be committed, and every check passes.
   - **What is wrong.** A merge stops on a conflict, and git writes both versions into the file:
@@ -681,6 +650,22 @@ The most urgent tasks. T9.8 and T9.9 come first. They are critical as defined ab
     - A few that change nothing a test could see, such as `ConfigureAwait(true)`.
     - `GIT_EXEC_PATH`, which the search for git takes out of the environment. A test would have to set it for the whole test process, where other tests run git at the same time.
     - The code for a system without Git for Windows' launcher, which only a run outside Windows reaches. A test covers it there.
+- [ ] **T9.36 The result of `RunAll` says how many files Git tracks and how long the run took.** A test can then log every run, healthy ones too, and show that the checks really looked at the repository.
+  - **What is wrong.** A healthy result says only "All Git checks passed.". An agent fixes what a check finds before a person looks, so its owner sees only healthy runs, and cannot tell from them how large the repository was or what the checks cost. A test can time the call itself, but the number of files is known only inside the library.
+  - **What changes.** `RunAllResult` gets two properties:
+
+    ```csharp
+    RunAllResult all = git.RunAll();
+    output.WriteLine($"{all.TrackedFileCount} files, {all.Duration.TotalMilliseconds:F0} ms. {all.Message}");
+    ```
+
+    - `TrackedFileCount` is an `int`, the number of paths in the index. A conflicted file has up to three entries there and counts once. It is not called "files checked", because each check looks at a different set: untracked files are not in the number, and a skipped check does not change it.
+    - `Duration` is a `TimeSpan`, the time of the whole call, with opening and closing the repository.
+    - `Message` stays as it is. It is the text of a failure, and a time in it would make every run differ.
+    - A `CheckResult` gets neither. In `RunAll` the checks share work, so the first one that needs it would seem slow.
+    - The library still writes no log. The test decides where the numbers go.
+    - Spec first (Public API), and the README.
+  - **Proof.** Value tests: the count with an untracked file next to the tracked ones, with a conflicted file, with no commits, and with every check skipped; and a duration above zero. The snapshots leave both properties out, because the healthy ones are shared by repositories of different sizes and a time is never the same twice. No verified file changes.
 
 ## Phase 12: Options and file names
 

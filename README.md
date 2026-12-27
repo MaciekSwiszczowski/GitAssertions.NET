@@ -94,6 +94,8 @@ File names stay untrusted input, because they can come from outside the reposito
 - The library never runs hooks, filter drivers (clean, smudge, process), fsmonitor, or any other command a repository asks for, and it leaves libgit2's repository owner validation (`safe.directory`) switched on.
 - libgit2's settings belong to the whole process. A filter your own code registered through LibGit2Sharp (`GlobalSettings.RegisterFilter`) runs during the checks, and owner validation you switched off stays off.
 
+GitAssertions does not look for secrets. Use a secret scanner, such as [gitleaks](https://github.com/gitleaks/gitleaks), as a pre-commit hook, so that it runs before the secret is in the history.
+
 ## Build
 
 Four configurations:

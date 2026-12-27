@@ -117,7 +117,7 @@ Every check is tested against a throwaway repository in a temp folder that is de
 Each check's "Fix" below is the suggestion printed in its failure message, not something the library does. The exact v1 message for each check is under [Failure messages](#failure-messages).
 
 1. **NoUntrackedFiles**: no untracked files that aren't ignored. Detect: the files that [one walk over the working tree](#one-walk-over-the-working-tree) lists and the index does not hold.
-   - Fix: `git add` the files if they belong, or add them to .gitignore. A last sentence says that they can be deleted if they are not needed, that deleting cannot be undone, and that an agent may need a person to confirm it. It gives no command (see [Common format](#common-format)).
+   - Fix: `git add` the files if they belong, or add them to .gitignore, which the message says to do for any file with a password or a key in it. A last sentence says that they can be deleted if they are not needed, that deleting cannot be undone, and that an agent may need a person to confirm it. It gives no command (see [Common format](#common-format)).
    - Tests: clean repo passes; a repository with no commits passes; new file in root fails and lists its path; new file in a nested untracked folder fails and lists the file (not just the folder); file matching .gitignore passes; new file in a folder that a `!` rule brings back fails, with the rule in the same `.gitignore` or in a nested one; new file in an ignored folder passes even when a `!` rule matches it and the folder holds a tracked file; empty folders pass; edits, deletes, and staged new files pass (NoUnstagedChanges reports the edits and deletes); a file moved without `git mv` lists its new path, as `git status` does; on Windows, a file or folder whose name differs from the index in letter case only passes, and one that differs in the case of an accented letter fails, as in `git status`; a new file is listed when the Git data is outside the working folder; a file in the folder of a submodule that was never fetched passes, and a new file in a folder with a `.git` of its own whose files the index holds fails (both real Git, as scripts); allow-listed path passes *(later)*.
 2. **NoUnstagedChanges**: no modified or deleted files left unstaged. Detect with `ModifiedInWorkdir`, `DeletedFromWorkdir`. The check reports what `git status` reports, so a file moved without `git mv` is its old path, deleted (its new path is untracked, for NoUntrackedFiles), and a change of line endings only is reported when `git status` reports it. A tracked file replaced by another type, such as a symlink, which `git status` prints as `typechange`, is not reported in v1 (later). A file recorded with `git add -N` (intent to add), which `git status` prints as ` A` and lists as `new file`, is a kind of its own, `new (intent to add)`. LibGit2Sharp does not expose the intent-to-add flag, so the file is recognized by its state: not in HEAD, the empty blob in the index, and changed in the working tree. An empty file staged with a plain `git add` and written afterwards (`AM`) has the same state, and gets the same kind. A known gap, accepted: an empty file recorded with `git add -N` matches the empty blob in the index, so nothing marks it as changed, and the check passes it where `git status` prints ` A`; no content can be lost.
    - Fix: `git add <file>` to stage the change. A last sentence says that the changes can be discarded if they are not needed, that discarding cannot be undone, and that an agent may need a person to confirm it. It gives no command (see [Common format](#common-format)). The sentence is left out when every entry is an intent-to-add file: the index holds it with no content, so discarding it would empty it and leave it ` A`.
@@ -243,7 +243,7 @@ NoUntrackedFiles: <n> untracked file(s) found.
   <path>
 Fix:
   git add -- <paths>
-Or ignore them: add the paths to .gitignore.
+Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
 Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
 ```
 
@@ -255,11 +255,13 @@ NoUntrackedFiles: 2 untracked files found.
   tmp/notes.txt
 Fix:
   git add -- "docs/my notes.md" tmp/notes.txt
-Or ignore them: add the paths to .gitignore.
+Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
 Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
 ```
 
 The last sentence is printed whatever the paths are, also when none of them is shell-safe: it names no path.
+
+So is the one about a password or a key. The library does not look for secrets (see [Non-goals](#non-goals)), so it cannot say which file holds one, and `git add` is offered for every file. The sentence tells the reader, who can look into the file, what to do with it.
 
 ### NoUnstagedChanges
 
@@ -415,7 +417,7 @@ NoUntrackedFiles: 1 untracked file found.
   tmp/notes.txt
 Fix:
   git add -- tmp/notes.txt
-Or ignore them: add the paths to .gitignore.
+Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
 Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
 
 NoUnstagedChanges: 1 file has unstaged changes.
@@ -440,7 +442,7 @@ NoUntrackedFiles: 1 untracked file found.
   tmp/notes.txt
 Fix:
   git add -- tmp/notes.txt
-Or ignore them: add the paths to .gitignore.
+Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
 Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
 ```
 
@@ -471,7 +473,7 @@ NoUntrackedFiles: 2 untracked files found.
   tmp/notes.txt
 Fix:
   git add -- tmp/notes.txt
-Or ignore them: add the paths to .gitignore.
+Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
 Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
 Not included in the commands above because the path contains characters that are unsafe in a shell; handle it by hand:
   $(rm -rf ~)\n.txt

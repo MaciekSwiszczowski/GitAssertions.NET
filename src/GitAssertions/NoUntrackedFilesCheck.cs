@@ -15,7 +15,12 @@ internal static class NoUntrackedFilesCheck
     private static readonly IReadOnlyList<FixStep> Fixes =
     [
         FixStep.WithPaths("Fix:", "git add"),
-        FixStep.TextOnly("Or ignore them: add the paths to .gitignore."),
+
+        // The second sentence is always printed, whatever the files are called: the library does not guess which file
+        // holds a secret.
+        FixStep.TextOnly(
+            "Or ignore them: add the paths to .gitignore. " +
+            "Do this for any file with a password or a key in it."),
 
         // Deleting an untracked file cannot be undone, because Git never stored its content. So it is said in words,
         // last, and never given as a command. There is then nothing to paste, and no broader command, such as

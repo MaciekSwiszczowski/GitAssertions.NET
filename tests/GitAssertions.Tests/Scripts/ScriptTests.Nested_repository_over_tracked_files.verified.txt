@@ -19,5 +19,5 @@ NoUntrackedFiles: 1 untracked file found.
   sub/new.txt
 Fix:
   git add -- sub/new.txt
-Or ignore them: add the paths to .gitignore.
+Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
 Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
