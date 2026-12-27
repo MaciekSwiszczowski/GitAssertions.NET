@@ -21,7 +21,7 @@ A task is read by someone who has not read the code: the owner, who picks the ne
 - One task is one small change, with a commit of its own (INVEST: Independent, Negotiable, Valuable, Estimable, Small, Testable). The generic behavior comes first. Each corner case, such as one more operation named in a message, is a later task.
 - A feature goes red, green, refactor: failing tests from the spec first, then the simplest code that passes, then cleanup.
 - A done task is ticked and stays, because commits name it. It says what was wrong, what changed and why, in the same plain words. It keeps its measurements and the gaps that were accepted, and names the later task that changed its result.
-- An ID is never used twice, because commits name it. A task that moves to another phase gets the next free number there, unless a commit names the one it has. These are used up and have no task below: T2.5, T3.3, T3.7, T7.3 to T7.6, T7.8, T7.9, T7.13, T8.3 to T8.14, T9.1 to T9.7, T9.10, T9.11, T9.27, T9.28, T9.31, T10.14, T10.15.
+- An ID is never used twice, because commits name it. A task that moves to another phase gets the next free number there, unless a commit names the one it has. These are used up and have no task below: T2.5, T3.3, T3.7, T7.3 to T7.6, T7.8, T7.9, T7.13, T8.3 to T8.14, T9.1 to T9.7, T9.10, T9.11, T9.27, T9.28, T9.31, T10.14, T10.15, T11.7.
 
 ## Where a security finding goes
 
@@ -787,7 +787,7 @@ Linux keeps `Notes.txt` and `notes.txt` as two files. Windows, and macOS by defa
 
 Goal: `Open` and `RunAll` together take 32 ms instead of 81 on this repository, and 0.9 s instead of 17.9 on 100,000 files, with LibGit2Sharp's public API alone. Then stop. The [review](review-2026-12-25.md) has the numbers, and the ideas it measured and rejected, with the reasons: ReadyToRun, native calls of our own, `FrozenSet`, a cache between runs, a second thread.
 
-T11.3 to T11.5 make the library faster. T11.7 and T11.9 are about GitAssertions.Testing, the package that runs real Git for tests.
+T11.3 to T11.5 make the library faster. T11.9 is about GitAssertions.Testing, the package that runs real Git for tests.
 
 - [x] **T11.1 A benchmark project.** Every later task can show its numbers before and after, measured in the same way.
   - **What changed.** `GitAssertions.Benchmarks`, with BenchmarkDotNet, measures `Open`, each check and `RunAll`, on generated repositories of 200 and of 10,000 tracked files. It is built with the solution, and run by hand and not in CI.
@@ -832,10 +832,18 @@ T11.3 to T11.5 make the library faster. T11.7 and T11.9 are about GitAssertions.
 
     - `RunAll` on 100,000 files takes 5.4 s here. An earlier measurement, with `Open`, gave 17.9 s: it read the machine's Git settings, and with them the global ignore file of T11.1. These tests hide those settings from libgit2.
     - NoTrackedIgnoredFiles takes 12 times as long as NoUnstagedChanges, and the same on EF Core. T11.4 brings that down, and gives this test stricter limits.
-- [ ] **T11.3 Open the repository once, and ask a cheap question first.** The checks give the same answers, sooner.
-  - **What is wrong.** `Open` opens the repository twice: once to see that it is valid, and once to see that it is not bare. NoConflicts lists the conflicts even when there are none, which is nearly always: 188 ms and 39 MB on 100,000 files.
-  - **What changes.** `Open` opens the repository once. NoConflicts first asks `Index.IsFullyMerged`, and lists the conflicts only when there are some: 80 ms and 2 KB.
-  - **Proof.** The benchmark before and after. No verified file changes.
+- [x] **T11.3 Open the repository once, and ask a cheap question first.** The checks give the same answers, sooner.
+  - **What was wrong.** `Open` opened the repository twice: once to see that it is valid, and once to see that it is not bare. NoConflicts listed the conflicts even when there were none, which is nearly always, and for that LibGit2Sharp creates an object for every entry of the index.
+  - **What changed.** `Open` opens the repository once, and that answers both questions. NoConflicts first asks `Index.IsFullyMerged`, and lists the conflicts only when there are some.
+  - **Proof.** On the machine of T11.1. No verified file changed, and the tests of `Open` pass as they were: three of them fail when the one opening does not tell a missing repository from a broken one.
+    - **The benchmark**, in ms, before and after in turn, all medians. The reports are in `benchmarks/GitAssertions.Benchmarks/Results/2026-12-27-T11.3`.
+
+      | | 200 files, warm | 200, first call | 10,000 files, warm | 10,000, first call | Allocated, 10,000 |
+      |---|---|---|---|---|---|
+      | `Open` | 3.5 → 1.7 | 35 → 23 | 3.5 → 1.7 | 24 → 22 | 3.5 → 3.1 KB |
+      | `NoConflicts` | 2.6 → 2.0 | 8.5 → 5.1 | 15.6 → 10.4 | 33 → 14 | 4.2 MB → 2.3 KB |
+
+    - **100,000 files**, two rounds in turn, warm, on a repository that has them in its index only: `NoConflicts` took 394 and 373 ms before, 191 and 134 after. It allocated 40 MB before and 2 KB after.
 - [x] **T11.4 One walk over the disk instead of a question about every file.** On 100,000 files `RunAll` takes about 2 s instead of 5.5.
   - **What was wrong.** NoTrackedIgnoredFiles asked libgit2 about the tracked files one by one: does a rule ignore this one? In the review that took about 0.2 ms a file, 61% of the time on this repository and 95% on 100,000 files. (T11.1 explains why its own numbers are lower.)
   - **What changed.** The two checks that need the ignore rules open the repository a second time, with an index file that does not exist, so that nothing is tracked (`WorkingTreeWalk`). One walk then lists every file on disk that no rule ignores, and the real index says which of them are tracked:
@@ -902,13 +910,6 @@ T11.3 to T11.5 make the library faster. T11.7 and T11.9 are about GitAssertions.
     | `RunAll` | 5,242 | 19,839 | 19 | 1,023 |
 
     A run just before this one, while the CPU was busy, gave 7,098 for `RunAll` on 100,000 files. So one run can be a third too slow: repeat it before you read a change into it.
-- [ ] **T11.7 An experiment: run git without the CliWrap package.** GitAssertions.Testing would then bring no other package along, and each git call would be faster.
-  - **What is wrong.** Nothing is broken. But CliWrap is the package's only dependency, and .NET 11 can [run a program and capture its output](https://learn.microsoft.com/dotnet/api/system.diagnostics.process.runandcapturetextasync?view=net-11.0) by itself. One `git status` call took 49 ms that way and 65 with CliWrap, both with the real `git.exe`: .NET shares the test's console, and CliWrap creates a hidden one for every call. The whole suite was not measured.
-  - **What changes.** `GitCli` uses `Process.RunAndCaptureTextAsync`, and its public API stays as it is. Two risks have to be settled:
-    - **A flashing window.** A test host without a console, such as an IDE, may show one at each call. Run the suite from Rider and look.
-    - **Programs left running.** Cancelling ends git, but not the programs that git started, which CliWrap ends too. A test cancels a git command that has started a program of its own, and that program must be gone.
-  - **Keep it or drop it.** Keep it if both risks are settled without much code and the suite is not slower. CliWrap is then removed from `Directory.Packages.props`, the spec and the package's README. Otherwise it stays.
-  - **Proof.** Every existing test passes on Windows and on WSL, also those for the timeout, the caller's token, the environment and the encoding of the output. The time of the suite and of `GitCliBenchmarks` (T11.10), before and after, on one commit with nothing else running, is written into this task, with the decision and its reason.
 - [ ] **T11.8 A test of the worst case, a copied repository of 100,000 files.** So extreme a case can show a problem that a smaller one hides.
   - **What is wrong.** The index of a copied repository is stale, so libgit2 reads every file again in NoUnstagedChanges, the one check that still compares the disk with the index (T11.4). On 100,000 files that took 98 s, too long for the limit of T11.2, so that test copies only 10,000. Nothing covers the large copy.
   - **What changes.** One more test in `PerformanceTests`, run by hand and without a time limit. It runs the five checks and then `RunAll`, and writes each time to the test output.

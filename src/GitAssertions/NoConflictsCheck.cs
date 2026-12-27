@@ -23,13 +23,14 @@ internal static class NoConflictsCheck
 
     public static CheckResult Run(Repository repository)
     {
-        string[] paths = [.. repository.Index.Conflicts.Select(PathOf)];
-
-        if (paths.Length == 0)
+        // Nearly every index has no conflict, and libgit2 can say so by itself. Listing the conflicts makes LibGit2Sharp
+        // create an object for every entry of the index first, which is slow in a large repository.
+        if (repository.Index.IsFullyMerged)
         {
             return CheckResult.Healthy(Rule);
         }
 
+        string[] paths = [.. repository.Index.Conflicts.Select(PathOf)];
         var summary = paths.Length == 1
             ? "1 file has unresolved conflicts."
             : string.Create(CultureInfo.InvariantCulture, $"{paths.Length} files have unresolved conflicts.");

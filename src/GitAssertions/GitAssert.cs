@@ -61,18 +61,17 @@ public sealed class GitAssert
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(repoPath);
         var fullPath = Path.GetFullPath(repoPath);
+        var isBare = WithoutLibGit2SharpExceptions(() => IsBare(fullPath));
 
-        if (!WithoutLibGit2SharpExceptions(() => Repository.IsValid(fullPath)))
+        if (isBare is null)
         {
             throw new ArgumentException(
                 $"\"{repoPath}\" is not a Git repository. Pass the folder that contains .git.",
                 nameof(repoPath));
         }
 
-        var git = new GitAssert(fullPath);
-
         // Every check reads the working tree. Without this, a bare repository would pass here and fail every check.
-        if (git.Read(static repository => repository.Info.IsBare))
+        if (isBare.Value)
         {
             throw new ArgumentException(
                 $"\"{repoPath}\" is a bare repository: it has no working tree for the checks to read. Pass the "
@@ -80,7 +79,7 @@ public sealed class GitAssert
                 nameof(repoPath));
         }
 
-        return git;
+        return new GitAssert(fullPath);
     }
 
     /// <summary>
@@ -243,6 +242,24 @@ public sealed class GitAssert
             using var repository = new Repository(_repoPath);
             return read(repository);
         });
+    }
+
+    /// <summary>
+    /// Whether the repository in the folder is a bare one, or null when the folder holds no repository. One opening of
+    /// the repository answers both questions, so <see cref="Open"/> does not ask <see cref="Repository.IsValid"/>
+    /// first, which opens it too.
+    /// </summary>
+    private static bool? IsBare(string fullPath)
+    {
+        try
+        {
+            using var repository = new Repository(fullPath);
+            return repository.Info.IsBare;
+        }
+        catch (RepositoryNotFoundException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
