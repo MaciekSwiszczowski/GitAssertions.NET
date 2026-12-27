@@ -253,6 +253,28 @@ public sealed class NoTrackedIgnoredFilesTests
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
     }
 
+    // Trigger: A repository ignores every bin or Bin folder but brings tools/bin back, and tracks tools/bin/run.txt. An
+    //          agent deletes that file from the disk and does not stage the delete.
+    // Behavior: The index still holds the file, and no rule ignores it, so the check passes. The delete is the
+    //           unstaged-changes check's business.
+    // Assertion: The shared healthy snapshot: a healthy result with no files.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_FileDeletedFromFolderBroughtBackByNegatedRule_IsHealthy()
+    {
+        // Arrange
+        // libgit2 throws the second rule away: https://github.com/libgit2/libgit2/issues/7284
+        using var repo = TempRepo.Create();
+        repo.AddFile("tools/bin/run.txt").Stage("tools/bin/run.txt").Commit("Add a tool");
+        IgnoreAfterTheFact(repo, "[Bb]in/", "!/tools/bin/");
+        repo.Delete("tools/bin/run.txt");
+
+        // Act
+        var result = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles();
+
+        // Assert
+        await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
+    }
+
     // Trigger: A .gitignore ignores every packages folder, a deeper one brings the packages folder beside it back, and a
     //          file in that folder is tracked. In the second row the deeper folder is a route group of a web app,
     //          src/(app), and its .gitignore sorts before the one above it.

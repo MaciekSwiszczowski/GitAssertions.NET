@@ -1,0 +1,11 @@
+# Every bin folder is ignored but tools/bin, and somebody runs git init in sub, a folder whose files are tracked.
+# A new file in tools/bin is untracked. libgit2 throws the "!" rule away (https://github.com/libgit2/libgit2/issues/7284),
+# so on its own it would say nothing about the file.
+git init
+echo [Bb]in/ .gitignore
+append !/tools/bin/ .gitignore
+echo base sub/a.txt
+git add .gitignore sub/a.txt
+git commit -m "Add sub/a.txt"
+git init sub
+echo notes tools/bin/run.txt

@@ -409,6 +409,12 @@ dotnet_diagnostic.CA2000.severity = warning
 dotnet_diagnostic.CA2213.severity = warning
 dotnet_diagnostic.CA1816.severity = warning
 
+# Benchmark classes. BenchmarkDotNet derives a class of its own from each one, so none can be sealed, and it sets a
+# [Params] property from generated code. Rider's inspections see neither.
+[benchmarks/**.cs]
+resharper_class_can_be_sealed_global_highlighting = none
+resharper_unused_auto_property_accessor_global_highlighting = none
+
 # Verify snapshot files: UTF-8 with a BOM, line feeds only, no final newline, and trailing whitespace is content.
 # The section header is spelled the way VerifyChecks.Run (VerifyConventionsTests) looks for it.
 # https://github.com/VerifyTests/Verify#text-file-settings

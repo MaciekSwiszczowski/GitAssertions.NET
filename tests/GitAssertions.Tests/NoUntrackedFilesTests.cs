@@ -74,7 +74,7 @@ public sealed class NoUntrackedFilesTests
     // Trigger: An agent leaves tmp/notes.txt and "docs/my notes.md" behind, in two folders Git has never seen.
     // Behavior: The check fails and prints exactly the spec's NoUntrackedFiles example.
     // Assertion: The snapshot's message is the spec example character for character, the path with a space quoted
-    //            in the commands.
+    //            in the command.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task NoUntrackedFiles_TwoFilesInNewFolders_PrintsSpecExample()
     {
@@ -92,7 +92,7 @@ public sealed class NoUntrackedFilesTests
     // Trigger: An agent creates a folder tree, tmp/a.txt and tmp/sub/deeper/b.txt, and adds none of it.
     // Behavior: The check lists every file in the tree by its full path, not the folder tmp/ alone, so the fix
     //           commands name real files.
-    // Assertion: The snapshot lists tmp/a.txt and tmp/sub/deeper/b.txt, in Files, the entries, and the commands.
+    // Assertion: The snapshot lists tmp/a.txt and tmp/sub/deeper/b.txt, in Files, the entries, and the command.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task NoUntrackedFiles_FilesDeepInNewFolder_ListsEachFileNotTheFolder()
     {
@@ -365,10 +365,10 @@ public sealed class NoUntrackedFilesTests
     }
 
     // Trigger: A cloned repository holds an untracked file named "$(rm -rf ~).txt", next to a plain tmp/notes.txt.
-    // Behavior: The check lists both files, but only the plain one goes into the fix commands, and a note names the
+    // Behavior: The check lists both files, but only the plain one goes into the fix command, and a note names the
     //           other to handle by hand, so pasting a command into a shell cannot run the name. (Windows can hold this
     //           name; a newline in it, as in the spec's example, is covered by the message tests.)
-    // Assertion: The snapshot lists both in Files and in the entries, tmp/notes.txt alone in both commands, and
+    // Assertion: The snapshot lists both in Files and in the entries, tmp/notes.txt alone in the command, and
     //            "$(rm -rf ~).txt" alone in the note.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task NoUntrackedFiles_FileNamedAsShellCommandNextToPlainFile_LeavesItOutOfCommands()

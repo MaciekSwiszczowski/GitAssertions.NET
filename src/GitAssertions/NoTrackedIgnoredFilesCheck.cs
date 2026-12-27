@@ -34,7 +34,7 @@ internal static class NoTrackedIgnoredFilesCheck
     public static CheckResult Run(Repository repository, string repoPath)
     {
         IndexEntry[] entries = [.. repository.Index];
-        var trackedPaths = entries.Select(static entry => entry.Path);
+        string[] trackedPaths = [.. entries.Select(static entry => entry.Path)];
 
         // A file the walk finds is not ignored. That leaves the ignored files, and those the walk has no answer about,
         // such as one deleted from disk or left out by a sparse checkout. A conflicted file has up to three index

@@ -494,13 +494,13 @@ The most urgent tasks. T9.8 and T9.9 come first. They are critical as defined ab
     - **`Open` throws in a container** when the checkout belongs to another user. `git config --global --add safe.directory <path>` fixes it.
     - **Some changes are hidden from Git, and so from the checks.** One is an edit to a file marked `assume-unchanged` or `skip-worktree`. Another, on Windows, is a rename that changes only letter case and was made outside Git; `git mv Readme.md README.md` does it right.
     - **A `Timeout` does not stop a hang inside libgit2.** Native code is not interrupted, so the call keeps its thread, and the test host, alive.
-    - **Every run is slow after a copy.** Run `git status` once after copying a repository, or after opening it from WSL. Until then the index is stale, and every run reads every file again: 5.2 s instead of 0.3 s on 1,027 files. The checks write nothing, so they cannot repair that. When Windows and WSL share the folder, `git status` on one side makes the index stale for the other, so give WSL a copy on the Linux disk.
+    - **Every run is slow after a copy.** Run `git status` once after copying a repository, or after opening it from WSL. Until then the index is stale, and every run reads every file again: 5.2 s instead of 0.3 s on 1,027 files, measured before T11.4 halved it, so measure it again. The checks write nothing, so they cannot repair that. When Windows and WSL share the folder, `git status` on one side makes the index stale for the other, so give WSL a copy on the Linux disk.
     - **`git commit -a` with the checks in a pre-commit hook.** They report a change as `modified` although it goes into the commit, because git keeps the new index in another file until the hook has run. After `git add` and a plain `git commit` they do not.
     - T9.26 adds one more: the Git features that libgit2 reads wrongly, or not at all.
   - **Proof.** Each command in the section is run once, and does what the section says.
-- [ ] **T9.14 A test shows that the checks write nothing.** The README promises that the library never changes a repository, and no test would notice if it did.
-  - **What is wrong.** The promise holds today, with libgit2 1.8.6. But [libgit2 2.0](https://github.com/libgit2/libgit2/releases/tag/v2.0.0) updates the index while it reads the status, as `git status` does. So a new version of LibGit2Sharp could break the promise without a word.
-  - **What changes.** A value test. On a repository with an untracked file, an unstaged edit, a staged change and an ignored file, it hashes every file under `.git` (path and content) before and after `Open`, each check and `RunAll`. The two sets must be equal. It says nothing about the results of the checks, the exception that AGENTS.md makes for such a test.
+- [ ] **T9.14 A test shows that the checks write nothing.** The README promises that the library never changes a repository, and no test would notice a file whose content changed.
+  - **What is wrong.** `ReadOnlyTests` compares only the names of the files under `.git`. The promise holds today, with libgit2 1.8.6. But [libgit2 2.0](https://github.com/libgit2/libgit2/releases/tag/v2.0.0) updates the index while it reads the status, as `git status` does. So a new version of LibGit2Sharp could break the promise without a word.
+  - **What changes.** The test in `ReadOnlyTests` compares the content too. On a repository with an untracked file, an unstaged edit, a staged change and an ignored file, it hashes every file under `.git` (path and content) before and after `Open`, each check and `RunAll`. The two sets must be equal. It says nothing about the results of the checks, the exception that AGENTS.md makes for such a test.
   - **Proof.** The test passes today, so see it fail once: change a file under `.git` between the two.
 - [ ] **T9.15 A test for a repository whose path has a space and a letter such as `ł`.** Such paths are common, for example `C:\Users\Michał Test\repo`, and no test covers one.
   - **What is wrong.** It works today. But libgit2 converts every path to UTF-8, and no test would notice if that stopped working.
@@ -670,6 +670,17 @@ The most urgent tasks. T9.8 and T9.9 come first. They are critical as defined ab
     This command records the old commit again, and the next commit undoes the colleague's update.
   - **What changes.** When a submodule is not at the commit that is recorded, the message offers both ways out, because the check cannot know which one is meant: `git submodule update -- lib` goes to the recorded commit, and `git add -- lib` records the one that is there now. LibGit2Sharp tells this state (`SubmoduleStatus.WorkDirModified`) from a submodule with changed files inside, which stays as it is (T9.26). Spec first.
   - **Proof.** A test with real Git: the message for a submodule that is one commit behind offers both commands, and after the first one every check passes.
+- [x] **T9.34 Sweep.** The same checks as in T9.30, over the code written since, but without a Codex review: a Release build, `dotnet format`, JetBrains' inspections, a search for things that later tasks had left behind, and Stryker.NET 5.2.0.
+  - **Fixed.**
+    - Both checks that walk the disk listed the tracked paths again each time they needed them. Now they do it once.
+    - Six mutants that no test noticed: each makes a test fail now. With one of them, a file deleted from a folder that a `!` rule brings back failed NoTrackedIgnoredFiles with "0 tracked paths match ignore rules.".
+    - Five findings of the inspections in the benchmarks were wrong, because BenchmarkDotNet needs its classes unsealed and its `[Params]` settable. Both inspections are off for that folder.
+    - The spec and five open tasks still described the library before T11.4, and four test headers spoke of two commands where the message has one since T7.7.
+  - **Stryker's score cannot be trusted here.** It said 100%. Its test runner, a preview, waits for the explicit tests (T9.22, T11.2), which never report a result, and counts each mutant that only they reach as noticed. It also counted mutants that change nothing, probably because one failed search for git makes every later test that runs git fail in the same process. So the mutants that only such tests noticed were checked again, most of them by hand and the others by reading the code. The next sweep needs the same care, or a run without the explicit tests.
+  - **Left.** The mutants that T9.30 left, for the same reasons, and three kinds more:
+    - A few that change nothing a test could see, such as `ConfigureAwait(true)`.
+    - `GIT_EXEC_PATH`, which the search for git takes out of the environment. A test would have to set it for the whole test process, where other tests run git at the same time.
+    - The code for a system without Git for Windows' launcher, which only a run outside Windows reaches. A test covers it there.
 
 ## Phase 12: Options and file names
 
@@ -677,7 +688,7 @@ Linux keeps `Notes.txt` and `notes.txt` as two files. Windows, and macOS by defa
 
 - The new checks run in `RunAll` by default, because whoever makes the mistake on Linux sees nothing wrong and would never switch a check on. An owner can switch each one off (T12.1).
 - They come before 1.0, because a new check in `RunAll` can turn a green build red. What is easy to add after 1.0 does not belong here.
-- They come before Phase 11, because T11.5 changes how `RunAll` runs its checks and has to know which ones to skip. Only T12.6 waits for a task of Phase 11.
+- They come before the rest of Phase 11, because T11.5 changes how `RunAll` runs its checks and has to know which ones to skip.
 - The examples below were tried on Windows and Linux, but not on macOS.
 
 - [ ] **T12.1 An owner can switch a check off in `RunAll`.** A team that works only on Linux does not have to care about names that only Windows refuses.
@@ -763,10 +774,10 @@ Linux keeps `Notes.txt` and `notes.txt` as two files. Windows, and macOS by defa
 
     T10.16 is about untracked files with such names, and can share the list.
   - **Proof.** Snapshot tests, one for each kind of name, added as in T12.2.
-- [ ] **T12.6 A check for a rename that git hides (Windows and macOS, after T11.4).** You rename `Readme.md` to `README.md` on Windows, and nobody on Linux ever gets the new name.
+- [ ] **T12.6 A check for a rename that git hides (Windows and macOS).** You rename `Readme.md` to `README.md` on Windows, and nobody on Linux ever gets the new name.
   - **What is wrong.** When only the letter case of a name changes, git on Windows [keeps the old name](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreignoreCase). `git status` is clean, `git add -A` records nothing, and `RunAll` is healthy. The same goes for a renamed folder.
   - **What changes.** A new check compares the names in the index with those on disk. Its Fix is `git mv -- Readme.md README.md`, which records the rename.
-    - It waits for T11.4, whose walk lists the names on disk already.
+    - The walk of T11.4 lists the names on disk already.
     - It reports what `git status` hides, so the spec says why. The README's point about such renames (T9.13) changes with it.
     - Names that NoNameClashes reports are left out.
   - **Proof.** Snapshot tests, Windows only: a renamed file, a renamed folder, and two clashing names, which stay healthy here.
@@ -856,8 +867,8 @@ T11.3 to T11.5 make the library faster. T11.7 and T11.9 are about GitAssertions.
     - **T11.2** has its stricter limits: on 100,000 files a check may take 10 s instead of 30, and NoTrackedIgnoredFiles at most 6 times as long as NoUnstagedChanges. The copied repository keeps its 30 s, because NoUnstagedChanges takes 10 s there, and 20 on a busy machine.
     - **The same answers.** No verified file changed, and the random test of T9.22 passes, also its long run of 2,000 rule sets. New tests, Windows only: the letter case of a file, of a folder, of an accented letter, and of a folder that a `!` rule brings back.
     - **No index file is created.** `ReadOnlyTests` compares the names of the files under `.git` before and after `RunAll`. T9.14 compares their content too.
-- [ ] **T11.5 `RunAll` opens the repository once and walks the disk once (after T11.4).** The five checks no longer repeat each other's work.
-  - **What is wrong.** `RunAll` runs each check as if it were called alone. So it opens the repository five times, and after T11.4 it would do the same walk twice.
+- [ ] **T11.5 `RunAll` opens the repository once and walks the disk once.** The five checks no longer repeat each other's work.
+  - **What is wrong.** `RunAll` runs each check as if it were called alone. So it opens the repository five times, and twice more for the walk of T11.4, which it does twice.
   - **What changes.** Inside one `RunAll`, all checks share one open repository, and the two checks of T11.4 share their walk. T4.1 kept them apart, because sharing saved only four opens; now it saves a whole walk too. A check that is called by itself stays as it is, and `GitAssert` still keeps nothing open between calls. Spec first (RunAll).
   - **Proof.** There are then two ways to run a check, the price that T4.1 names. So a test runs both on the repositories that the check tests build, and holds them to the same answers. And the benchmark before and after.
 - [x] **T11.6 `GitCli` starts the real `git.exe` (Windows).** Each git call in a test is about 23 ms faster.
@@ -886,11 +897,11 @@ T11.3 to T11.5 make the library faster. T11.7 and T11.9 are about GitAssertions.
   - **Keep it or drop it.** Keep it if both risks are settled without much code and the suite is not slower. CliWrap is then removed from `Directory.Packages.props`, the spec and the package's README. Otherwise it stays.
   - **Proof.** Every existing test passes on Windows and on WSL, also those for the timeout, the caller's token, the environment and the encoding of the output. The time of the suite and of `GitCliBenchmarks` (T11.10), before and after, on one commit with nothing else running, is written into this task, with the decision and its reason.
 - [ ] **T11.8 A test of the worst case, a copied repository of 100,000 files.** So extreme a case can show a problem that a smaller one hides.
-  - **What is wrong.** The index of a copied repository is stale, so libgit2 reads every file again in each check that looks at the working tree. On 100,000 files one such check took 98 s, too long for the limit of T11.2, so that test copies only 10,000. Nothing covers the large copy.
+  - **What is wrong.** The index of a copied repository is stale, so libgit2 reads every file again in NoUnstagedChanges, the one check that still compares the disk with the index (T11.4). On 100,000 files that took 98 s, too long for the limit of T11.2, so that test copies only 10,000. Nothing covers the large copy.
   - **What changes.** One more test in `PerformanceTests`, run by hand and without a time limit. It runs the five checks and then `RunAll`, and writes each time to the test output.
     - It asserts that `RunAll` is healthy: a copy has no changes, so a file wrongly reported as modified fails the test. It asserts no time. Its timeout of 30 minutes only ends a hang.
     - It has a category of its own, `PerformanceExtreme`, a new constant in `TestCategories`, so the run of T11.2 stays under 3 minutes. The repository is built only when this test runs. The README (Build) says how to run it.
-  - **Proof.** The times of the first run, with the machine, written into this task. That run comes before T11.4 and T11.5, so that they can show their numbers before and after. The checks should take about 7 minutes, going by the 10,000 files of T11.2.
+  - **Proof.** The times of the first run, with the machine, written into this task. That run comes before T11.5, so that it can show its numbers before and after. The checks should take about 3 and a half minutes: NoUnstagedChanges reads the files once by itself and once in `RunAll`.
 - [ ] **T11.9 Release GitAssertions.Testing to the local folder feed (after the other tasks of this phase).** The projects that use the package get the faster git calls of this phase.
   - **What changes.** One release for the whole phase, instead of one for each task. As in T9.20, the release commit is tagged `testing-v<version>`, and packed with `dotnet pack src/GitAssertions.Testing -c Release -p:Version=<version> -o <folder>`.
   - **Proof.** A project that builds its test histories with git restores the new version from its `nuget-local/`, and its tests pass.

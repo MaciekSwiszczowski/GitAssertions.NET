@@ -422,14 +422,14 @@ public sealed partial class GitCliTests
     // Assertion: An InvalidOperationException whose message names the failed command, and says to install git
     //            2.32 or later, with the download page.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
-    public async Task ProbeAsync_VersionCallFails_ThrowsSayingToInstallGit()
+    public async Task FindProgramAsync_VersionCallFails_ThrowsSayingToInstallGit()
     {
         // Arrange
         var executable = OperatingSystem.IsWindows() ? "where" : "false";
 
         // Act
         var exception = await Should.ThrowAsync<InvalidOperationException>(
-            async () => await GitCli.ProbeAsync(executable));
+            async () => await GitCli.FindProgramAsync(executable));
 
         // Assert
         exception.Message.ShouldContain($"\"{executable} --version\" exited with code");

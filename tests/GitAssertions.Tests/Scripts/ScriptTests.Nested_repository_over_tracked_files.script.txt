@@ -1,9 +1,11 @@
 # Somebody runs git init in a folder whose files the outer repository already tracks, and then adds a file there.
 # The outer git goes on looking into the folder: sub/a.txt stays tracked, and sub/new.txt is untracked. It never reports
 # the folder itself, "sub/", as it does for a repository whose files it does not track.
+# The tracked file "run" lies outside the folder, and its name is shorter than "sub/".
 git init
+echo base run
 echo base sub/a.txt
-git add sub/a.txt
-git commit -m "Add sub/a.txt"
+git add run sub/a.txt
+git commit -m "Add two files"
 git init sub
 echo notes sub/new.txt

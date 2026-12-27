@@ -43,7 +43,7 @@ internal static class NoUntrackedFilesCheck
     private static string[] FindUntracked(Repository repository, string repoPath)
     {
         IndexEntry[] entries = [.. repository.Index];
-        var trackedPaths = entries.Select(static entry => entry.Path);
+        string[] trackedPaths = [.. entries.Select(static entry => entry.Path)];
         var comparer = GitPathComparer.For(repository);
         var tracked = entries.Select(WorkingTreeWalk.PathOnDisk).ToHashSet(comparer);
 

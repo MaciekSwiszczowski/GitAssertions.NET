@@ -114,7 +114,7 @@ public sealed class NoUnstagedChangesTests
     }
 
     // Trigger: An agent deletes the tracked "$(rm -rf ~).txt" and edits the tracked readme.txt, and stages neither.
-    // Behavior: The check lists both, with their kinds, but only readme.txt goes into the fix commands, and a note
+    // Behavior: The check lists both, with their kinds, but only readme.txt goes into the fix command, and a note
     //           names the other to handle by hand: git add is left without it.
     // Assertion: The snapshot has "deleted: $(rm -rf ~).txt" and "modified: readme.txt" in the entries, readme.txt
     //            alone in the command, and "$(rm -rf ~).txt" alone in the note, with no kind.
