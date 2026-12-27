@@ -3,25 +3,33 @@ using GitAssertions.Tests.Infrastructure;
 namespace GitAssertions.Tests;
 
 /// <summary>
-/// Pins <see cref="GitAssert.NoOperationInProgress"/> against real repositories (docs/specification.md, Checks,
-/// NoOperationInProgress): a merge, rebase, cherry-pick, or revert that stopped, on a conflict or without one, and was
-/// neither finished nor aborted fails the check, and the message names the operation and its own <c>--continue</c> and
-/// <c>--abort</c> commands. Every operation here is set up with LibGit2Sharp, which leaves it in progress as Git does:
-/// each stops on a conflict, except a merge that stops before its commit (<c>git merge --no-commit</c>). A
-/// cherry-pick or revert of several commits, a rebase stopped without a conflict, and a bisect are not set up here:
-/// libgit2 has no sequencer, no interactive rebase, and no bisect, so the scripts
-/// <c>Cherry_pick_sequence_conflict</c>, <c>Revert_sequence_conflict</c>, <c>Rebase_exec_fails</c>, and
-/// <c>Bisect_in_progress</c> (<see cref="Scripts.ScriptTests"/>) build them with real Git; a bisect has its own
-/// message, with <c>git bisect reset</c>. An operation that was aborted passes: a rebase aborted with LibGit2Sharp is
-/// here, and a merge aborted with <c>git merge --abort</c>, which LibGit2Sharp cannot do, is the script
-/// <c>Merge_conflict_aborted</c>. Any other operation uses the generic message and is not tested in v1:
-/// libgit2 cannot set up a <c>git am</c>, and Git's state files are never written by hand (docs/specification.md,
-/// Test tooling). Every test is a snapshot test with no other assertion: a reviewed <c>.verified.txt</c> file beside
-/// this class holds the whole result, rule, health, files, and message. A failing scenario ends in
-/// <see cref="CheckResultSnapshot.Verify(CheckResult, string)"/> and has a file of its own; the healthy one ends in
-/// <see cref="CheckResultSnapshot.VerifyHealthy(string, CheckResult, string)"/> and shares
-/// NoOperationInProgress.IsHealthy.verified.txt.
+/// Pins <see cref="GitAssert.NoOperationInProgress"/> against real repositories. A merge, rebase, cherry-pick, or
+/// revert that stopped, on a conflict or without one, fails the check until someone finishes or aborts it. The message
+/// names the operation and its own <c>--continue</c> and <c>--abort</c> commands.
 /// </summary>
+/// <remarks>
+/// LibGit2Sharp sets up every operation here, and leaves it in progress as Git does. Each stops on a conflict, except a
+/// merge that stops before its commit (<c>git merge --no-commit</c>).
+/// <para>
+/// What LibGit2Sharp cannot set up is built with real Git, by these scripts of <see cref="Scripts.ScriptTests"/>:
+/// </para>
+/// <list type="bullet">
+/// <item><c>Cherry_pick_sequence_conflict</c> and <c>Revert_sequence_conflict</c>: several commits in one command,
+/// because libgit2 has no sequencer.</item>
+/// <item><c>Rebase_exec_fails</c>: a rebase that stopped without a conflict, because libgit2 has no interactive
+/// rebase.</item>
+/// <item><c>Bisect_in_progress</c>: a bisect, whose message is its own and names <c>git bisect reset</c>.</item>
+/// <item><c>Merge_conflict_aborted</c>: a merge aborted with <c>git merge --abort</c>, which passes.</item>
+/// </list>
+/// <para>
+/// Known gap, not covered: <c>git am</c>, which gets the generic message. libgit2 cannot set it up. Do not write Git's
+/// state files by hand to fake an operation: the test would then pin a guess of what Git writes.
+/// </para>
+/// <para>
+/// Every test ends in a snapshot (<see cref="CheckResultSnapshot"/>) and asserts nothing else. The healthy scenarios
+/// share NoOperationInProgress.IsHealthy.verified.txt.
+/// </para>
+/// </remarks>
 public sealed class NoOperationInProgressTests
 {
     private const string Feature = "feature";

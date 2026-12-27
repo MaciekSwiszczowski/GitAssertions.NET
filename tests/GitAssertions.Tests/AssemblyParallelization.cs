@@ -6,7 +6,8 @@ using Xunit.v3;
 //  - The suite exercises what the library promises: one GitAssert, which holds a path and no handle, can be shared
 //    between tests that run in parallel.
 //  - It exposes state the tests share by accident. A test that fails only in parallel is a finding: fix the test or the
-//    library; never opt the test out without a stated reason. The one opt-out, with its reason, is
-//    NonParallelCollectionForCurrentDirectoryTests.
+//    library; never opt the test out without a stated reason. Two groups of tests run alone, and the class that
+//    defines each group says why: NonParallelCollectionForCurrentDirectoryTests and
+//    NonParallelCollectionForPerformanceTests.
 // https://xunit.net/docs/running-tests-in-parallel
 [assembly: Parallelization(Mode = ParallelMode.All)]

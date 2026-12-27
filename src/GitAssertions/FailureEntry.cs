@@ -6,8 +6,8 @@ namespace GitAssertions;
 /// One entry of a failure message, as a check reports it: the path it is about, with the kind of change in front
 /// when the check reports one. <see cref="FailureMessage"/> prints it as <c>kind: path</c>, or as the bare path
 /// without a kind, and a folder as <c>folder/ (n files)</c>. The path also goes into the fix commands that take paths.
-/// The entry holds the raw path: <see cref="FailureMessage"/> escapes and shortens it when it prints it, and leaves it
-/// out of the commands when it is not shell-safe.
+/// The entry holds the raw path. <see cref="FailureMessage"/> escapes and shortens it when it prints it, and leaves it
+/// out of the commands when it is not safe to paste into a shell.
 /// </summary>
 internal sealed class FailureEntry
 {

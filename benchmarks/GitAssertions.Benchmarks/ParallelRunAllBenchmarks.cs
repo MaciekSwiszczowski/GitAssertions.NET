@@ -4,11 +4,15 @@ namespace GitAssertions.Benchmarks;
 
 /// <summary>
 /// Eight <see cref="GitAssert.RunAll"/> calls at once, as test classes that run in parallel make them. Next to
-/// <see cref="CheckBenchmarks.RunAll"/> it shows how much the calls hold each other up, inside libgit2 or in the system
-/// below it (the library itself takes no lock): on a machine with a core for each, eight should take little longer than
-/// one. Only on the small repository: on the large one it shows
-/// the same, and took a third of the time of the whole run.
+/// <see cref="CheckBenchmarks.RunAll"/> it shows how much the calls hold each other up: on a machine with a core for
+/// each, eight should take little longer than one.
 /// </summary>
+/// <remarks>
+/// The library itself takes no lock, so a call that waits, waits inside libgit2 or in the system below it.
+/// <para>
+/// It runs on the small repository only. The large one showed the same, and took a third of the time of the whole run.
+/// </para>
+/// </remarks>
 [MemoryDiagnoser]
 [MaxIterationCount(BenchmarkRepositories.MaxIterations)]
 public class ParallelRunAllBenchmarks

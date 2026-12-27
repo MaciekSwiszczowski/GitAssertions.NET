@@ -9,8 +9,9 @@ namespace GitAssertions.Architecture.Tests;
 
 /// <summary>
 /// Fails when a workflow or an action under <c>.github</c> runs another action by a name its owner can move, such as
-/// <c>uses: actions/upload-artifact@v4</c>, so the mistake is found before it is committed (docs/specification.md,
-/// Security, Supply chain). Dependabot moves a pinned SHA to the next release, but leaves a tag a tag.
+/// <c>uses: actions/upload-artifact@v4</c>. Whoever can move the tag decides what code CI runs; a commit SHA always
+/// names the same code. The test finds the mistake before it is committed. Dependabot does not repair it: it moves a
+/// pinned SHA to the next release, but leaves a tag a tag.
 /// <para>
 /// Written to be copied into another repository. Besides YamlDotNet and the global usings of Xunit and Shouldly, it
 /// needs the repository root as <c>RepositoryRoot</c> assembly metadata, written by the project file

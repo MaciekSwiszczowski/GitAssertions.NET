@@ -5,28 +5,42 @@ using System.Text;
 namespace GitAssertions;
 
 /// <summary>
-/// Prints a failing check's message in the spec's common format (docs/specification.md, Failure messages, Common
-/// format), so every check reads the same way: the rule line; the entries, sorted ordinally by their whole line as
-/// printed and at most <see cref="ListedEntryLimit"/> of them; then the fix blocks, whose commands name the listed
-/// entries they are right for (<see cref="FixStep.AppliesTo"/>), every one unless the step says otherwise, and a
-/// sentence only when it is right for some entry; then, when a command left a path out, the note that names it. Lines
-/// are joined by <see cref="LineBreak.Lf"/>, with no line break at the end.
+/// Prints the message of a failing check, so that every check reads the same way. Its parts, in this order:
+/// <list type="number">
+/// <item>The rule line.</item>
+/// <item>The entries, sorted ordinally by their whole line as printed, at most <see cref="ListedEntryLimit"/> of
+/// them.</item>
+/// <item>The fix blocks. A command takes the paths of the listed entries it is right for, which is every one unless the
+/// step says otherwise (<see cref="FixStep.AppliesTo"/>). A sentence is left out when it is right for none of the
+/// entries.</item>
+/// <item>A note that names each path a command had to leave out, when there is one.</item>
+/// </list>
+/// Lines are joined by <see cref="LineBreak.Lf"/>, with no line break at the end. A message is cut at
+/// <see cref="MessageLimit"/> characters. The format is defined, with examples, in docs/specification.md (Common
+/// format).
 /// <para>
-/// Paths are the only untrusted input; the rest of a message is fixed text (spec, Security, Shell-safe paths). A person
-/// or an agent may paste a fix command into a shell, and file names can come from outside the repository's commits,
-/// such as a download, an unpacked archive, or generated output, so a path goes into a command only when it is
-/// shell-safe, see <see cref="IsShellSafe"/>. Even ordinary names hold spaces and non-ASCII letters, so a command
-/// quotes them, see <see cref="QuoteForCommand"/>. Wherever a path is printed outside a command, it is shortened when
-/// it is long and its control and format characters are escaped, see <see cref="Display"/>. A message is cut at
-/// <see cref="MessageLimit"/> characters.
+/// Paths are the only untrusted input; the rest of a message is fixed text. A file name can come from outside the
+/// repository's commits, such as a download, an unpacked archive, or generated output, and a person or an agent may
+/// paste a fix command into a shell. So:
 /// </para>
+/// <list type="bullet">
+/// <item>A path goes into a command only when it is shell-safe, which means safe to paste into bash, PowerShell and cmd
+/// (<see cref="IsShellSafe"/>).</item>
+/// <item>A command puts double quotes around a path with a space or a non-ASCII letter in it, because ordinary names
+/// hold them too (<see cref="QuoteForCommand"/>).</item>
+/// <item>Outside a command, a long path is shortened, and control and format characters are escaped
+/// (<see cref="Display"/>).</item>
+/// </list>
 /// </summary>
 internal static class FailureMessage
 {
-    /// <summary>The most entries one message lists. The rest are counted in one line; Files keeps them all.</summary>
+    /// <summary>
+    /// The most entries one message lists. The rest are counted in one line, and <see cref="CheckResult.Files"/> keeps
+    /// them all.
+    /// </summary>
     private const int ListedEntryLimit = 20;
 
-    /// <summary>The most characters one message holds, the marker line included (spec, Output limits).</summary>
+    /// <summary>The most characters one message holds, <see cref="TruncationLine"/> included.</summary>
     private const int MessageLimit = 16_000;
 
     /// <summary>
@@ -43,6 +57,10 @@ internal static class FailureMessage
 
     private const string TruncationLine = Indent + "...message truncated.";
 
+    /// <summary>
+    /// The line above the paths that the commands left out. Known defect, not fixed: a path left out only because it is
+    /// longer than <see cref="LongestWholePath"/> gets this line too, although its characters may all be safe.
+    /// </summary>
     private const string UnsafePathNote =
         "Not included in the commands above because the path contains characters that are unsafe in a shell; " +
         "handle it by hand:";
@@ -50,16 +68,16 @@ internal static class FailureMessage
     private const char Backslash = '\\';
 
     /// <summary>
-    /// The characters a path may hold and still go into a command bare. A path with any other character, such as a
-    /// space, a non-ASCII letter, or <c>+ , = @</c>, is wrapped in double quotes, where those are literal in bash,
-    /// PowerShell and cmd alike.
+    /// The characters a path may hold and still go into a command without quotes. A path with any other shell-safe
+    /// character, such as a space, a non-ASCII letter, or <c>+ , = @</c>, is wrapped in double quotes, where those are
+    /// literal in bash, PowerShell and cmd alike.
     /// </summary>
     private static readonly SearchValues<char> BareCharacters =
         SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-/");
 
     /// <summary>
-    /// The characters other than letters and digits that a shell-safe path may hold (spec, Security, Shell-safe
-    /// paths). Every other character is unsafe, the colon of git's pathspec magic, such as <c>:(top)</c>, among them.
+    /// The characters other than letters and digits that a shell-safe path may hold. Every other character counts as
+    /// unsafe, the colon of git's pathspec magic, such as <c>:(top)</c>, among them.
     /// </summary>
     private static readonly SearchValues<char> SafePunctuation = SearchValues.Create(" ._-/+,=@");
 
@@ -69,9 +87,9 @@ internal static class FailureMessage
         IReadOnlyList<FailureEntry> entries,
         IReadOnlyList<FixStep> fixes)
     {
-        // Sorted by the whole line as printed, kind first, so the entries of one kind stay together; the commands take
-        // the paths in this same order. Entries that print alike are long paths, which no command takes, so their
-        // order among themselves cannot be seen.
+        // Sorted by the whole line as printed, kind first, so the entries of one kind stay together. The commands take
+        // the paths in this same order. Two entries print alike only when both paths are so long that they are
+        // shortened to the same text. No command takes such a path, so their order cannot be seen.
         (string Line, FailureEntry Entry)[] listed =
         [
             .. entries
@@ -95,8 +113,8 @@ internal static class FailureMessage
         {
             if (!fix.TakesPaths)
             {
-                // A sentence for some kinds of entry only is printed when one of them is among the entries, all of
-                // them, not the 20 listed: what the sentence says holds for the check's whole finding.
+                // A sentence made for some kinds of entry is printed when any entry is of such a kind. All entries
+                // count here, not only the 20 listed, because the sentence is about everything the check found.
                 if (fix.AppliesToAny(entries))
                 {
                     lines.Add(fix.Label);
@@ -130,9 +148,9 @@ internal static class FailureMessage
     }
 
     /// <summary>
-    /// The note after the commands, with each path that a command would have taken and was not shell-safe. A path no
-    /// command takes, because the check's fixes have no paths in them, is not named: the note says what is missing
-    /// from the commands above, and nothing is.
+    /// Adds the note after the commands, which names each path that a command would have taken if it were shell-safe.
+    /// The path of an entry that no command is right for is not named, because the note says what is missing from the
+    /// commands above.
     /// </summary>
     private static void AddUnsafePathNote(
         List<string> lines,
@@ -219,10 +237,10 @@ internal static class FailureMessage
     }
 
     /// <summary>
-    /// The path as printed outside a command: shortened when longer than <see cref="LongestWholePath"/>, then every
-    /// control and format character as an escape, <c>\n</c>, <c>\r</c>, <c>\t</c>, or <c>\u{XXXX}</c> with the hex code
-    /// point, and a backslash as two. One path then stays on one line, and no escape sequence reaches a terminal. The
-    /// shortening comes first, so it never cuts an escape in two.
+    /// The path as printed outside a command: shortened when longer than <see cref="LongestWholePath"/>, then escaped.
+    /// A backslash becomes two. A control or format character becomes <c>\n</c>, <c>\r</c>, <c>\t</c>, or
+    /// <c>\u{XXXX}</c> with its hex code point. So one path stays on one line, and no escape sequence reaches a
+    /// terminal. The shortening comes first, so it never cuts an escape in two.
     /// </summary>
     private static string Display(string path)
     {

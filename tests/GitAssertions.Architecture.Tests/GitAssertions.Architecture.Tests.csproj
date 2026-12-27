@@ -1,9 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Rules about this repository, not tests of the library: today the library's checks run on this repository itself
-    (ThisRepositoryTests). Only a person changes or weakens a rule here (AGENTS.md, The repository's own tests are a
-    ratchet).
+    Rules about this repository, not tests of the library:
+    - ThisRepositoryTests runs the library's checks on this repository itself;
+    - WorkflowPinTests requires every GitHub Action to be pinned to a commit.
+
+    An agent may add a rule here, but only a person changes, weakens or deletes one. Otherwise an agent whose work fails
+    a rule could make it pass by editing the rule.
 
     It is a test project of its own because libgit2's settings are process-wide. GitAssertions.Tests cuts libgit2 off
     from the machine's git config (LibGit2Isolation), so its TempRepo scenarios repeat on every machine. A check of a

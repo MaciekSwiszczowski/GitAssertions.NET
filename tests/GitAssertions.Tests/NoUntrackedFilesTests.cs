@@ -3,14 +3,13 @@ using GitAssertions.Tests.Infrastructure;
 namespace GitAssertions.Tests;
 
 /// <summary>
-/// Pins <see cref="GitAssert.NoUntrackedFiles"/> against real repositories (docs/specification.md, Checks,
-/// NoUntrackedFiles): a file Git does not track and does not ignore fails the check, wherever it sits; ignored files,
-/// empty folders, and changes to tracked files do not. Every test is a snapshot test with no other assertion: a
-/// reviewed <c>.verified.txt</c> file beside this class holds the whole result, rule, health, files, and message. A
-/// failing scenario ends in <see cref="CheckResultSnapshot.Verify(CheckResult, string)"/> and has a file of its own;
-/// every healthy one ends in <see cref="CheckResultSnapshot.VerifyHealthy(string, CheckResult, string)"/> and shares
-/// NoUntrackedFiles.IsHealthy.verified.txt.
+/// Pins <see cref="GitAssert.NoUntrackedFiles"/> against real repositories. A file that Git does not track and does not
+/// ignore fails the check, wherever it sits. Ignored files, empty folders, and changes to tracked files pass.
 /// </summary>
+/// <remarks>
+/// Every test ends in a snapshot (<see cref="CheckResultSnapshot"/>) and asserts nothing else. The healthy scenarios
+/// share NoUntrackedFiles.IsHealthy.verified.txt.
+/// </remarks>
 public sealed class NoUntrackedFilesTests
 {
     // Trigger: An agent finishes its work and leaves the repository exactly as it was committed.

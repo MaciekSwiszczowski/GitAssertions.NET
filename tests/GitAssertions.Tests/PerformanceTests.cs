@@ -6,22 +6,27 @@ using GitAssertions.Tests.Infrastructure;
 namespace GitAssertions.Tests;
 
 /// <summary>
-/// How long the checks take on a large repository, such as a monorepo (docs/tasks.md, T11.2). Run by hand from time to
-/// time, never by CI or a plain <c>dotnet test</c>: the tests are explicit, and generating their repositories takes
-/// longer than the rest of the suite. README (Build) says how to run them. Each test writes the time of every check to
-/// its output and asserts only the times. These are value tests, not snapshots: the checks run only to be timed, and
-/// their results belong to the check tests.
+/// Measures how long the checks take on a large repository, such as a monorepo. Each test writes the time of every
+/// check to its output, and asserts only that none is longer than <see cref="Limit"/>.
 /// </summary>
 /// <remarks>
-/// The class joins <see cref="NonParallelCollectionForPerformanceTests"/> to run alone, because a time taken while other
-/// tests run measures them too. <see cref="PerformanceRepositories"/> builds the repositories before a timeout starts.
+/// Run them by hand from time to time; README (Build) says how. CI and a plain <c>dotnet test</c> never run them: the
+/// tests are explicit, because generating their repositories takes longer than the rest of the suite.
 /// <para>
-/// This project cuts libgit2 off from the machine's git config, so the times leave out what a global ignore file costs.
-/// On a drive with slow file access, one made NoTrackedIgnoredFiles take four times as long (docs/tasks.md, T11.1).
+/// These are value tests, not snapshots: the checks run only to be timed, and their results belong to the check tests.
 /// </para>
 /// <para>
-/// A check takes no cancellation token, so one that a timeout ended keeps running beside the tests that follow: their
-/// times are not to be trusted then.
+/// The class joins <see cref="NonParallelCollectionForPerformanceTests"/> to run alone, because a time taken while
+/// other tests run measures them too. <see cref="PerformanceRepositories"/> builds the repositories before a timeout
+/// starts.
+/// </para>
+/// <para>
+/// This project cuts libgit2 off from the machine's git config, so the times leave out what a global ignore file costs.
+/// On a drive with slow file access, one made NoTrackedIgnoredFiles take four times as long.
+/// </para>
+/// <para>
+/// A check takes no cancellation token, so one that a timeout ended keeps running beside the tests that follow. Do not
+/// trust their times then.
 /// </para>
 /// </remarks>
 [Collection(NonParallelCollectionForPerformanceTests.Name)]

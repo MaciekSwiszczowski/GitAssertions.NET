@@ -5,11 +5,9 @@ using LibGit2Sharp;
 namespace GitAssertions;
 
 /// <summary>
-/// The NoUntrackedFiles check (docs/specification.md, Checks): fails for every file in the working tree that Git
-/// neither tracks nor ignores. Where libgit2 reads <c>!</c> rules differently from Git, the check makes up for it
-/// (<see cref="DroppedIgnoreRules"/>, <see cref="IgnoredFolders"/>). It reads an open repository:
-/// <see cref="GitAssert"/> opens one for this check alone, also when <see cref="GitAssert.RunAll"/> calls it, and
-/// closes it when the check returns.
+/// The NoUntrackedFiles check: fails for every file in the working tree that Git neither tracks nor ignores. Where
+/// libgit2 reads <c>!</c> rules differently from Git, the check makes up for it: <see cref="DroppedIgnoreRules"/>
+/// before it reads the status, and <see cref="IgnoredFolders"/> on what the status reports.
 /// </summary>
 internal static class NoUntrackedFilesCheck
 {
@@ -21,8 +19,8 @@ internal static class NoUntrackedFilesCheck
         FixStep.TextOnly("Or ignore them: add the paths to .gitignore."),
 
         // Deleting an untracked file cannot be undone, because Git never stored its content. So it is said in words,
-        // last, and never given as a command: nothing to paste, and no broader command, such as git clean -fd, to
-        // reach for (spec, Common format).
+        // last, and never given as a command. There is then nothing to paste, and no broader command, such as
+        // git clean -fd, to reach for.
         FixStep.TextOnly(
             "Or delete them, if they are not needed. Deleting cannot be undone, " +
             "so an agent may need a person to confirm it."),
@@ -39,7 +37,8 @@ internal static class NoUntrackedFilesCheck
                 .Where(static entry => entry.State.HasFlag(FileStatus.NewInWorkdir))
                 .Select(static entry => entry.FilePath)
 
-                // libgit2 walks into an ignored folder that holds a tracked file, and lists what a "!" rule matches.
+                // libgit2 walks into an ignored folder that holds a tracked file, and lists what a "!" rule matches
+                // there. In Git the ignored folder decides, so those files are left out.
                 .Where(path => ignoredFolders.TopmostAbove(path) is null),
         ];
 
@@ -63,7 +62,8 @@ internal static class NoUntrackedFilesCheck
     {
         return new StatusOptions
         {
-            // Untracked files sit between the index and the working tree; HEAD against the index is not needed.
+            // An untracked file shows when the working tree is compared with the index. Comparing HEAD with the index
+            // is not needed.
             Show = StatusShowOption.WorkDirOnly,
             IncludeUntracked = true,
 

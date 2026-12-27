@@ -10,28 +10,21 @@ using CliWrap.Builders;
 namespace GitAssertions.Testing;
 
 /// <summary>
-/// Runs the real git CLI for tests that build Git repositories (docs/specification.md, Packaging and Test tooling;
-/// docs/tasks.md, T5.1 and T9.19). GitAssertions' integration tests set up with it what libgit2 cannot, such as a
-/// line-ending conversion or an operation left in progress; another project builds the histories its own code reads.
-/// Every commit git makes is signed with the <see cref="GitSignature"/> the caller gives.
+/// Runs the real git CLI for tests that build Git repositories. A test can then read a history that git itself wrote,
+/// or a state that a library such as libgit2 cannot set up, for example an open bisect. Every commit git makes carries
+/// the name, the email and the date of the <see cref="GitSignature"/> the caller gives.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Process handling is CliWrap's alone, with no job object, so the runner works on Linux too. The forceful token is the
-/// caller's token linked with the runner's timeout, and cancelling it kills git's whole process tree and waits until it
-/// has exited. The graceful token is never used: on Windows it starts a helper program to send Ctrl+C. Standard output
-/// and standard error are read at the same time, because line-ending warnings fill the standard error pipe, and a
-/// reader that finished one stream before the other would deadlock. Standard input stays CliWrap's default, empty and
-/// closed, so git never waits for input. A tree kill misses a child whose parent has already exited, and the children
-/// git is known to leave running are background maintenance, the fsmonitor daemon, and a credential-cache helper:
-/// <see cref="ConfigArguments"/> turn off the first two and the isolation in <see cref="CreateEnvironment"/> removes the
-/// third.
-/// </para>
-/// <para>
-/// Git is cut off from the machine's and the user's config, so a test gives the same result on every machine. A missing
-/// git, or one older than <see cref="MinimumVersion"/>, throws, saying to install or update it, so a test fails instead
-/// of skipping: a skipped layer goes unnoticed.
-/// </para>
+/// <list type="bullet">
+/// <item>Git is cut off from the machine's and the user's config, and from the <c>GIT_</c> variables this process
+/// inherited, so a test gives the same result on every machine.</item>
+/// <item>Git never waits for a person: it opens no editor and asks for no password, and its standard input is empty and
+/// closed.</item>
+/// <item>A call that times out or is cancelled kills git's whole process tree, and waits until it has exited before it
+/// throws.</item>
+/// <item>A missing git, or one older than 2.32, throws, saying to install or update it. So a test fails instead of
+/// skipping: a skipped layer goes unnoticed.</item>
+/// </list>
 /// </remarks>
 public static partial class GitCli
 {
@@ -182,6 +175,21 @@ public static partial class GitCli
             workingDirectory, $"{Executable} {arguments}", argumentText, signature, DefaultTimeout, cancellation);
     }
 
+    /// <summary>
+    /// Runs git once and returns how it ended. Process handling is CliWrap's alone, with no Windows job object, so the
+    /// runner works on Linux too.
+    /// <list type="bullet">
+    /// <item>The forceful token is the caller's token linked with the timeout. Cancelling it kills git's whole process
+    /// tree and waits until it has exited. The graceful token is never used: on Windows it starts a helper program to
+    /// send Ctrl+C.</item>
+    /// <item>A tree kill misses a child whose parent has already exited. The children git is known to leave running are
+    /// background maintenance, the fsmonitor daemon, and a credential-cache helper. <see cref="ConfigArguments"/> turn
+    /// off the first two, and the isolation in <see cref="CreateEnvironment"/> removes the third.</item>
+    /// <item>Standard output and standard error are read at the same time. Line-ending warnings fill the standard error
+    /// pipe, so a reader that finished one stream before the other would deadlock.</item>
+    /// <item>Standard input stays CliWrap's default, empty and closed, so git never waits for input.</item>
+    /// </list>
+    /// </summary>
     private static async Task<GitRun> ExecuteAsync(
         string workingDirectory,
         string command,
@@ -226,11 +234,16 @@ public static partial class GitCli
     }
 
     /// <summary>
-    /// The environment variables to set on every git call: every inherited <c>GIT_</c> variable removed (a null
-    /// value), then the isolation and the caller's signature. Inside a git hook, git can set <c>GIT_DIR</c> and
+    /// The environment variables to set on every git call; a null value removes one.
+    /// <list type="bullet">
+    /// <item>Every inherited <c>GIT_</c> variable is removed. Inside a git hook, git can set <c>GIT_DIR</c> and
     /// <c>GIT_INDEX_FILE</c>, and they would send the command to the repository the hook runs in instead of the one the
-    /// caller names. A variable named in both lists keeps the runner's value. <c>MSYSTEM</c> is removed too: the real git
-    /// puts its own folders on PATH only when it is not set (<see cref="FindProgramAsync"/>).
+    /// caller names.</item>
+    /// <item><c>MSYSTEM</c> is removed too: the real git puts its own folders on PATH only when it is not set
+    /// (<see cref="FindProgramAsync"/>).</item>
+    /// <item>Then come the isolation and the caller's signature. A variable that was inherited too gets the runner's
+    /// value.</item>
+    /// </list>
     /// </summary>
     /// <param name="inheritedNames">The names of the variables this process has.</param>
     /// <param name="emptyConfigHome">
@@ -262,7 +275,7 @@ public static partial class GitCli
 
         // Git never waits for a person: no credential prompt, and no editor, which on Windows can open a window on
         // the user's desktop. The runner's values win and no call can add its own, so no test can edit the todo list
-        // of an interactive rebase (docs/tasks.md, T5.1).
+        // of an interactive rebase. That limit is accepted.
         environment["GIT_TERMINAL_PROMPT"] = "0";
         environment["GIT_EDITOR"] = "true";
         environment["GIT_SEQUENCE_EDITOR"] = "true";

@@ -1,14 +1,20 @@
 namespace GitAssertions.Tests;
 
 /// <summary>
-/// Pins what the message builder does with an unsafe file name and with a huge message (docs/specification.md,
-/// Security, Shell-safe paths and Output limits), for every check alike: a name with a shell character stays out of
-/// every command and is named in the note; a control or format character prints escaped, so an entry stays on one
-/// line; a long path is shortened; a message past 16,000 characters is cut at a full line. No repository is read:
-/// Windows cannot hold most of these names on disk (<c>"</c>, <c>*</c>, <c>|</c>, a leading <c>:</c>, a newline), so
-/// every input is written by hand under a made-up rule name, the way <see cref="CheckResultTests"/> does. The names
-/// Windows can hold also run through real checks, in the snapshot tests of the checks.
+/// Pins what a failure message does with an unsafe file name and with too much text. The rules are the same for every
+/// check:
+/// <list type="bullet">
+/// <item>A name with a shell character stays out of every command, and a note names it.</item>
+/// <item>A control or format character prints escaped, so an entry stays on one line.</item>
+/// <item>A path longer than 200 characters is shortened.</item>
+/// <item>A message longer than 16,000 characters is cut after a full line.</item>
+/// </list>
 /// </summary>
+/// <remarks>
+/// No repository is read. Windows cannot hold most of these names on disk (<c>"</c>, <c>*</c>, <c>|</c>, a leading
+/// <c>:</c>, a newline), so every input is written by hand under a made-up rule name, as in
+/// <see cref="CheckResultTests"/>. The names Windows can hold also run through real checks, in the tests of the checks.
+/// </remarks>
 public sealed class FailureMessageSafetyTests
 {
     private const string Rule = "SomeRule";
@@ -27,14 +33,14 @@ public sealed class FailureMessageSafetyTests
 
     private const string TruncationLine = "  ...message truncated.";
 
-    /// <summary>The longest path an entry prints whole (spec, Output limits); a longer one is shortened.</summary>
+    /// <summary>The longest path an entry prints whole; a longer one is shortened.</summary>
     private const int LongestWholePath = 200;
 
     private const int ShortenedHead = 100;
 
     private const int ShortenedTail = 60;
 
-    /// <summary>The most characters one message holds (spec, Output limits).</summary>
+    /// <summary>The most characters one message holds.</summary>
     private const int MessageLimit = 16_000;
 
     /// <summary>A long path as an entry prints it: its first 100 characters, three dots, its last 60.</summary>
@@ -357,13 +363,21 @@ public sealed class FailureMessageSafetyTests
     }
 
     /// <summary>
-    /// Ten paths of 199 bidirectional overrides and one letter, which print as 199 x 8 + 1 = 1,593 characters (each
-    /// override is the eight characters <c>\u{202E}</c>), 1,595 with the indent, and are under the 200 characters
-    /// after which a path is shortened; then one more path, of plain letters, that sorts after them. With no fix
-    /// block, the message is the rule line (27 characters with the usual summary) and eleven lines joined by eleven
-    /// line breaks: 27 + 10 x 1,595 + (2 + <paramref name="lastPathLength"/>) + 11 characters, which is 16,000 for a
-    /// last path of 10.
+    /// A failing result whose message has exactly 16,000 characters when <paramref name="lastPathLength"/> is 10 and
+    /// <paramref name="summary"/> is the usual one.
     /// </summary>
+    /// <remarks>
+    /// It lists ten unsafe paths, then one of plain letters, which sorts after them. It has no fix block. The message
+    /// is the sum of these:
+    /// <list type="bullet">
+    /// <item>27 characters for the rule line, with the usual summary;</item>
+    /// <item>10 x 1,595 for the unsafe paths. Each is 199 bidirectional overrides and one letter. An override prints as
+    /// the eight characters <c>\u{202E}</c>, so the path prints as 199 x 8 + 1 = 1,593, and the indent adds 2;</item>
+    /// <item>2 + <paramref name="lastPathLength"/> for the last path;</item>
+    /// <item>11 line breaks.</item>
+    /// </list>
+    /// An unsafe path has 200 characters before it is escaped, the most that prints whole, so none is shortened.
+    /// </remarks>
     private static CheckResult FailWithEntriesThatFillTheLimit(int lastPathLength, string summary = Summary)
     {
         string[] paths =

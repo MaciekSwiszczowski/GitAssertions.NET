@@ -4,15 +4,19 @@ namespace GitAssertions.Tests;
 
 /// <summary>
 /// Lets git judge how <see cref="GitAssert.NoUntrackedFiles"/> and <see cref="GitAssert.NoTrackedIgnoredFiles"/> read
-/// ignore rules (docs/specification.md, Ignore rules). libgit2 reads some rules differently, and the checks make up for
-/// it. A hand-written scenario shows only a case someone thought of, so this test compares the two answers on random
-/// rules. It is a value test: what matters is that the files are the same, and the check tests pin the messages.
+/// ignore rules. libgit2 reads some rules differently from git, and the checks make up for it
+/// (<see cref="DroppedIgnoreRules"/>). A hand-written scenario shows only a case someone thought of, so this test
+/// compares the two answers on random rules.
 /// </summary>
+/// <remarks>
+/// It is a value test, not a snapshot: what matters is that both sides report the same files, and the check tests pin
+/// the messages.
+/// </remarks>
 [Trait("Category", TestCategories.Integration)]
 public sealed class RandomIgnoreRulesTests
 {
     /// <summary>
-    /// The rule sets of one row of the long run. The rows run in parallel, each on a repository of its own.
+    /// How many rule sets one row of the long run tries. The rows run in parallel, each on a repository of its own.
     /// </summary>
     private const int LongRun = 500;
 

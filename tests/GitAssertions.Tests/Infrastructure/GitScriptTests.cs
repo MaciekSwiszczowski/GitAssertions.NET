@@ -4,6 +4,10 @@ using Meziantou.Framework;
 
 namespace GitAssertions.Tests.Infrastructure;
 
+/// <summary>
+/// Pins <see cref="GitScript"/>, which plays the scripts of the end-to-end tests: what each instruction writes to disk,
+/// and that a line it cannot play stops the script with a message naming the script and the line.
+/// </summary>
 public sealed class GitScriptTests
 {
     private const string ScriptName = "test.script.txt";

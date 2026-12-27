@@ -5,9 +5,13 @@ using LibGit2Sharp;
 namespace GitAssertions;
 
 /// <summary>
-/// Gives back the <c>!</c> rules that libgit2 drops (docs/specification.md, Ignore rules). libgit2 throws a <c>!</c>
-/// rule away when it finds no earlier rule in the same file that it negates, and it overlooks many: with
-/// <c>[Bb]in/</c> and <c>!/tools/bin/</c> it still ignores <c>tools/bin/</c>, which Git does not.
+/// Gives back the <c>!</c> rules that libgit2 drops. libgit2 throws a <c>!</c> rule without a wildcard away when it
+/// finds no earlier rule in the same file that it negates, and it overlooks many: with <c>[Bb]in/</c> and
+/// <c>!/tools/bin/</c> it still ignores <c>tools/bin/</c>, which Git does not.
+/// <para>
+/// Only <c>.gitignore</c> files get their rules back. A rule dropped from <c>.git/info/exclude</c>, or from the file
+/// <c>core.excludesFile</c> names, stays dropped.
+/// </para>
 /// <para>
 /// Delete this class, and keep its tests, once LibGit2Sharp ships a libgit2 without the error:
 /// https://github.com/libgit2/libgit2/issues/7284.
@@ -15,14 +19,15 @@ namespace GitAssertions;
 /// </summary>
 internal static class DroppedIgnoreRules
 {
+    // Known gap on Windows, not fixed: Git also reads a file named ".GitIgnore" there, and this class does not.
     private const string FileName = ".gitignore";
 
     /// <summary>The characters with a meaning of their own in a rule, which a folder's name can hold too.</summary>
     private const string SpecialCharacters = @"\*?[";
 
     /// <summary>
-    /// Adds every rule from the first <c>!</c> rule on again, to the open <paramref name="repository"/>'s memory only.
-    /// The dropped rules alone are not enough: a rule in memory beats every file, so a later or deeper rule that
+    /// Adds every rule again, from the first <c>!</c> rule on, in the memory of the open <paramref name="repository"/>
+    /// only. The dropped rules alone are not enough: a rule in memory beats every file, so a later or deeper rule that
     /// ignores the path again would lose. The rules before the first <c>!</c> need nothing, because libgit2 asks the
     /// files when no rule in memory matches.
     /// </summary>
@@ -35,6 +40,8 @@ internal static class DroppedIgnoreRules
     {
         // The last match wins, and in Git a deeper file wins over the ones above it, so the root file goes first. The
         // folders are sorted, not the paths: "src/(app)/.gitignore" sorts before "src/.gitignore".
+        // Known defect on Windows, not fixed: when the index spells one folder both "src/" and "Src/", "Src/sub/" sorts
+        // before its parent "src/", because capital letters sort first, and the parent's rules win.
         var folders = trackedPaths
             .Where(static path => Path.GetFileName(path.AsSpan()) is FileName)
             .Select(static path => path[..^FileName.Length])

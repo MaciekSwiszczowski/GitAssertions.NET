@@ -3,10 +3,9 @@ using LibGit2Sharp;
 namespace GitAssertions.Tests.Infrastructure;
 
 /// <summary>
-/// Pins the scenario helpers of <see cref="TempRepo"/> (<c>AddFile</c>, <c>Stage</c>, <c>Commit</c>, <c>Delete</c>,
-/// <c>StageAsExecutable</c>, <c>StageForced</c>, <c>CreateBranch</c>, <c>Checkout</c>, <c>Diverge</c>, <c>Merge</c>, <c>Rebase</c>,
-/// <c>CherryPick</c>, <c>Revert</c>, <c>AddGitIgnore</c>): each one must leave the repository in the state its name
-/// says, because every later test sets up its own scenario with them and trusts the result.
+/// Pins the scenario helpers of <see cref="TempRepo"/>, such as <c>AddFile</c>, <c>Stage</c> and <c>Merge</c>. Each one
+/// must leave the repository in the state its name says, because every other test sets up its scenario with them and
+/// trusts the result.
 /// </summary>
 public sealed class TempRepoScenarioTests
 {

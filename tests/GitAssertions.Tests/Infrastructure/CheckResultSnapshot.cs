@@ -7,11 +7,20 @@ using Xunit.v3;
 namespace GitAssertions.Tests.Infrastructure;
 
 /// <summary>
-/// The snapshot every check test ends in: a <see cref="CheckResult"/>, or the <see cref="RunAllResult"/> of RunAll,
+/// The snapshot every check test ends in. A <see cref="CheckResult"/>, or the <see cref="RunAllResult"/> of RunAll, is
 /// rendered as text and compared with a reviewed <c>.verified.txt</c> file beside the test class. One file pins the
-/// whole result, so a change to a message is one reviewed diff, not a hunt through string literals. Read the
-/// snapshot-tests-csharp skill before adding a snapshot test.
+/// whole result, so a change to a message is one reviewed diff, not a hunt through string literals.
 /// </summary>
+/// <remarks>
+/// <list type="bullet">
+/// <item>A failing scenario ends in <see cref="Verify(CheckResult, string)"/> and has a file of its own.</item>
+/// <item>A healthy one ends in <see cref="VerifyHealthy(string, CheckResult, string)"/>. All healthy scenarios of a
+/// check share one file.</item>
+/// <item>The test asserts nothing else, because the file holds the whole result.</item>
+/// <item>Write a new verified file by hand, before the first run. A file accepted from a first run pins whatever the
+/// code printed, mistakes included.</item>
+/// </list>
+/// </remarks>
 internal static class CheckResultSnapshot
 {
     /// <summary>
@@ -66,15 +75,21 @@ internal static class CheckResultSnapshot
     }
 
     /// <summary>
-    /// Verifies what git answered (<paramref name="gitAnswers"/>), then <paramref name="result"/>, what
-    /// <see cref="GitAssert.RunAll"/> returned, after a script was played, against <c>&lt;fileName&gt;.verified.txt</c>,
-    /// with <paramref name="fileName"/> the script's file name without its <c>.script.txt</c>, so the script and its
-    /// snapshot sit side by side under the test class. Each answer is its command on a line ending in <c>:</c>, then
-    /// each line git printed, exactly as printed and indented by two spaces; a command that printed nothing is its line
-    /// alone. A line of <c>---</c> ends the block, so git's last command cannot read as the start of the RunAll result.
-    /// A healthy result is pinned per script too, never chosen from the result, and git's answers are never
-    /// scrubbed: a git version that answers differently must fail the test.
+    /// Verifies what git answered about the repository a script built, and what <see cref="GitAssert.RunAll"/> returned
+    /// for it, against <c>&lt;fileName&gt;.verified.txt</c>.
     /// </summary>
+    /// <remarks>
+    /// A healthy result is pinned for each script too. Never pick the shared healthy file from the actual result: a
+    /// script that should fail but comes out healthy would then pass. Never scrub git's answers either: a git version
+    /// that answers differently must fail the test.
+    /// </remarks>
+    /// <param name="fileName">
+    /// The script's file name without its <c>.script.txt</c>, so the script and its snapshot sit side by side under the
+    /// test class.
+    /// </param>
+    /// <param name="gitAnswers">Git's answers. They come first in the file, above a line of <c>---</c>.</param>
+    /// <param name="result">What <see cref="GitAssert.RunAll"/> returned. It comes last in the file.</param>
+    /// <param name="sourceFile">The caller's file; leave it to the compiler.</param>
     public static Task VerifyScript(
         string fileName,
         IReadOnlyList<GitAnswer> gitAnswers,
@@ -123,10 +138,10 @@ internal static class CheckResultSnapshot
     }
 
     /// <summary>
-    /// Each answer's command on a line of its own, ending in a colon, then each line git printed, exactly as printed,
-    /// indented by two spaces, and a line of <see cref="GitBlockEnd"/> after the last answer. Without it, a command that
-    /// printed nothing, as the last one often does, reads as the first line of the RunAll result that follows, such as
-    /// <c>git ls-files -i -c --exclude-standard: IsHealthy: False</c>.
+    /// Each answer is its command on a line ending in a colon, then each line git printed, exactly as printed and
+    /// indented by two spaces. A command that printed nothing is its line alone. After the last answer comes a line of
+    /// <see cref="GitBlockEnd"/>. Without it, a last command that printed nothing would read as the first line of the
+    /// RunAll result below it: <c>git ls-files -i -c --exclude-standard: IsHealthy: False</c>.
     /// </summary>
     private static string Render(IReadOnlyList<GitAnswer> gitAnswers)
     {

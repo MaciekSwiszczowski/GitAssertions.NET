@@ -1,4 +1,6 @@
-# A bisect with its first good and bad commits given: Git has checked out a commit between them, and the bisect stays open until git bisect reset. The tree is clean and git status --porcelain says nothing about a bisect, so git's block is empty; only git status in words says "You are currently bisecting".
+# A bisect with its first good and bad commits given: Git has checked out a commit between them, and the bisect stays
+# open until git bisect reset. The tree is clean and git status --porcelain says nothing about a bisect, so git's block
+# is empty. Only git status in words says "You are currently bisecting".
 git init
 echo one readme.txt
 git add readme.txt

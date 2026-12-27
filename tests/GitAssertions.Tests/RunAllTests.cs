@@ -5,16 +5,19 @@ using LibGit2Sharp;
 namespace GitAssertions.Tests;
 
 /// <summary>
-/// Pins <see cref="GitAssert.RunAll"/> (docs/specification.md, Public API and RunAll message): it runs the five checks
-/// one after another and reports every result, healthy ones included, and the failing ones again in
-/// <see cref="RunAllResult.Failures"/> and in one message. A failing check does not stop the checks after it. Each
-/// check's own scenarios are pinned by its own tests and are not repeated here, except that a repository with no
-/// commits is run through every check at once. The three snapshot tests end in their snapshot with no other assertion:
-/// a reviewed <c>.verified.txt</c> file beside this class holds the whole result. The healthy ones end in
-/// <see cref="CheckResultSnapshot.VerifyHealthy(string, RunAllResult, string)"/> and share
-/// RunAll.IsHealthy.verified.txt; the failing one has a file of its own. The two value tests pin what a snapshot
-/// cannot state: an exception passing through, and a result that cannot be changed after it is made.
+/// Pins <see cref="GitAssert.RunAll"/>. It runs the five checks one after another, and a failing check does not stop
+/// the ones after it. It reports every result, healthy ones included, and the failing ones again in
+/// <see cref="RunAllResult.Failures"/> and in one message.
 /// </summary>
+/// <remarks>
+/// The scenarios of each check are pinned by its own tests and not repeated here. The one exception is a repository
+/// with no commits, which goes through every check at once.
+/// <para>
+/// Three tests end in a snapshot (<see cref="CheckResultSnapshot"/>) and assert nothing else. The healthy ones share
+/// RunAll.IsHealthy.verified.txt. The other two are value tests, because a snapshot cannot show what they pin: an
+/// exception that passes through, and a result that cannot be changed after it is made.
+/// </para>
+/// </remarks>
 public sealed class RunAllTests
 {
     // Trigger: An agent finishes its work and leaves the repository exactly as it was committed.

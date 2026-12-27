@@ -22,10 +22,14 @@ public sealed class CheckResult
     public bool IsHealthy { get; }
 
     /// <summary>
-    /// <c>&lt;Rule&gt;: OK.</c> when healthy. Otherwise the rule line, the offending entries (at most 20), and a
-    /// <c>Fix:</c> command to run from the repository root. Fix commands are suggestions: read one before running it.
-    /// A path is printed escaped and, when long, shortened, and goes into a command only when it is shell-safe; a note
+    /// <c>&lt;Rule&gt;: OK.</c> when healthy. Otherwise the rule line, the offending entries (at most 20), and how to
+    /// fix them, usually a <c>Fix:</c> command to run from the repository root. Fix commands are suggestions: read one
+    /// before running it.
+    /// <para>
+    /// A path is printed escaped, such as <c>\n</c> for a line break, and shortened when it is longer than 200
+    /// characters. It goes into a command only when it is safe to paste into a shell, and a note after the commands
     /// names the others. The message is at most 16,000 characters.
+    /// </para>
     /// </summary>
     public string Message { get; }
 

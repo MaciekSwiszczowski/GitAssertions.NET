@@ -5,11 +5,10 @@ using LibGit2Sharp;
 namespace GitAssertions;
 
 /// <summary>
-/// The NoConflicts check (docs/specification.md, Checks): fails for every file that still has conflicting versions in
-/// the index, which <c>git ls-files -u</c> lists and <c>git status</c> shows as unmerged. It reads the index alone,
-/// not the working tree: a file counts as resolved once <c>git add</c> has replaced its versions with one entry,
-/// whatever the file on disk holds. It reads an open repository: <see cref="GitAssert"/> opens one for this check
-/// alone, also when <see cref="GitAssert.RunAll"/> calls it, and closes it when the check returns.
+/// The NoConflicts check: fails for every file that still has conflicting versions in the index, which
+/// <c>git ls-files -u</c> lists and <c>git status</c> shows as unmerged. It reads the index alone, not the working
+/// tree: a file counts as resolved once <c>git add</c> has replaced its versions with one entry, whatever the file on
+/// disk holds, conflict markers included.
 /// </summary>
 internal static class NoConflictsCheck
 {

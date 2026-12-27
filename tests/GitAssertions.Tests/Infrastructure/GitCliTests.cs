@@ -10,12 +10,21 @@ using FileStatus = LibGit2Sharp.FileStatus;
 namespace GitAssertions.Tests.Infrastructure;
 
 /// <summary>
-/// Pins the runner that sets up scenarios with the real git CLI (<see cref="GitCli"/>, docs/tasks.md, T5.1): a command
-/// run in a <see cref="TempRepo"/> changes what libgit2 reads; git is cut off from the machine's and the user's
-/// config, as libgit2 is in the unit tests; a command that fails, or outlives its timeout, fails the test with a message
-/// that says what ran; and a missing or too old git fails the test, saying to install or update it. The tests that run
-/// git are tagged <see cref="TestCategories.Integration"/>; the ones that read only the runner's own values are not.
+/// Pins <see cref="GitCli"/>, the runner that sets up scenarios with the real git CLI:
+/// <list type="bullet">
+/// <item>A command run in a <see cref="TempRepo"/> changes what libgit2 reads.</item>
+/// <item>Git is cut off from the machine's and the user's config, as <see cref="LibGit2Isolation"/> cuts off
+/// libgit2.</item>
+/// <item>A command that fails, or runs longer than its timeout, fails the test with a message that says what
+/// ran.</item>
+/// <item>A missing or too old git fails the test with a message that says to install or update it.</item>
+/// <item>On Windows the runner starts the real <c>git.exe</c>, not the launcher in front of it.</item>
+/// </list>
 /// </summary>
+/// <remarks>
+/// The tests that run git are tagged <see cref="TestCategories.Integration"/>. The ones that read only the runner's own
+/// values are not.
+/// </remarks>
 public sealed partial class GitCliTests
 {
     private const string FixtureAuthor = "GitAssertions Tests <tests@gitassertions.invalid>";

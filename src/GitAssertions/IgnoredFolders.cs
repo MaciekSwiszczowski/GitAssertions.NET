@@ -3,9 +3,9 @@ using LibGit2Sharp;
 namespace GitAssertions;
 
 /// <summary>
-/// Which folders of an open repository are ignored (docs/specification.md, Ignore rules). In Git an ignored folder
-/// decides for everything in it, and no <c>!</c> rule brings a file in it back. libgit2 asks about the file first, so
-/// a <c>!</c> rule that matches the file wins, and a check has to ask about the folders above it too.
+/// Tells which folders of an open repository are ignored. In Git an ignored folder decides for everything in it, and
+/// no <c>!</c> rule brings a file in it back. libgit2 asks about the file first, so a <c>!</c> rule that matches the
+/// file wins, and a check has to ask about the folders above it too.
 /// </summary>
 /// <remarks>
 /// Each folder is asked about once, not once per file in it: a build folder can hold thousands. So one instance is

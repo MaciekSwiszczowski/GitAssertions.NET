@@ -5,10 +5,12 @@
   </PropertyGroup>
 
   <!--
-    The NuGet package (T8.2). The version is not here: it is given when packing, `-p:Version=0.3.0`, so no file holds a
-    release number. The target stays net11.0 (Directory.Build.props), so a project that installs the package targets
-    .NET 11 or later. The license is MIT, as in LICENSE, and the package carries no author signature (spec, Security >
-    Supply chain).
+    The NuGet package:
+    - The version is not here: it is given when packing, `-p:Version=0.3.0`, so no file holds a release number.
+    - The target stays net11.0 (Directory.Build.props), so a project that installs the package targets .NET 11 or later.
+    - The license is MIT, as in LICENSE.
+    - The package carries no author signature: a code-signing certificate costs money every year, and most packages on
+      nuget.org have none.
   -->
   <PropertyGroup>
     <PackageId>GitAssertions</PackageId>

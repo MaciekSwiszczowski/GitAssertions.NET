@@ -114,9 +114,10 @@ replaced the earlier rule, which staged only new files and left edits and delete
 ## The repository's own tests are a ratchet
 
 `GitAssertions.Architecture.Tests` holds rules about this repository, not tests of the library: today the library's
-checks, run on this repository itself (`ThisRepositoryTests`). An agent may add a rule there. Only a person may change,
-weaken, or delete one: an allow-list entry, a looser pattern, a skip, and a removed assertion are all changes. A
-change needs a task in `docs/tasks.md` that names it, or the user's own request.
+checks, run on this repository itself (`ThisRepositoryTests`), and the rule that every GitHub Action is pinned to a
+commit (`WorkflowPinTests`). An agent may add a rule there. Only a person may change, weaken, or delete one: an
+allow-list entry, a looser pattern, a skip, and a removed assertion are all changes. A change needs a task in
+`docs/tasks.md` that names it, or the user's own request.
 
 - If your work fails one of these tests, fix the work, not the test.
 - If you believe a rule is wrong, say so and stop.

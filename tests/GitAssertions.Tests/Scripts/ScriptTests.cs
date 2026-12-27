@@ -7,30 +7,43 @@ using Meziantou.Framework;
 namespace GitAssertions.Tests.Scripts;
 
 /// <summary>
-/// End-to-end scenarios against real Git. Each <c>ScriptTests.&lt;Name&gt;.script.txt</c> in this folder builds a
-/// repository with the git CLI (<see cref="GitScript"/>), and <c>ScriptTests.&lt;Name&gt;.verified.txt</c> beside it
-/// holds what real Git answers about the finished repository, <see cref="GitQuestions"/>, then a <c>---</c> line, then
-/// what RunAll must return for it, so the library is checked against git in one file. Both are named after this class, so the IDE nests
-/// them under it, as it nests the verified files of any snapshot test. A new scenario is those two files and no code:
-/// the theory finds every script in the folder.
+/// End-to-end scenarios against real Git. A scenario is two files in this folder and no code, because the test finds
+/// every script here:
+/// <list type="bullet">
+/// <item><c>ScriptTests.&lt;Name&gt;.script.txt</c> builds a repository with the git CLI
+/// (<see cref="GitScript"/>).</item>
+/// <item><c>ScriptTests.&lt;Name&gt;.verified.txt</c> holds what git answers about the finished repository
+/// (<see cref="GitQuestions"/>), a <c>---</c> line, and what RunAll must return for it. So one file shows whether the
+/// library agrees with git.</item>
+/// </list>
 /// </summary>
+/// <remarks>
+/// Both names start with the name of this class, so the IDE nests the files under it, as it nests the verified files of
+/// any snapshot test.
+/// </remarks>
 public sealed class ScriptTests
 {
     private const string FilePrefix = nameof(ScriptTests) + ".";
 
     /// <summary>
-    /// What the tests ask git after RunAll, about the same folder. <c>git status --porcelain --untracked-files=all</c>
-    /// shows untracked files (<c>??</c>, one by one, as NoUntrackedFiles lists them), unstaged changes (<c>M</c> or
-    /// <c>D</c> in the second column) and conflicts (<c>UU</c>, <c>AA</c>, <c>DU</c>, <c>UD</c>). Porcelain v1, because
-    /// git guarantees its format does not change between versions or with user config, and never translates it:
-    /// https://git-scm.com/docs/git-status#_porcelain_format_version_1
-    /// <c>git ls-files -i -c --exclude-standard</c> shows tracked files that match an ignore rule, which
-    /// <c>git status</c> does not show (NoTrackedIgnoredFiles):
-    /// https://git-scm.com/docs/git-ls-files
-    /// NoOperationInProgress has no machine-readable answer from git, so it is not asked. Asking changes nothing
-    /// RunAll read, because <see cref="GitCli"/> sets <c>GIT_OPTIONAL_LOCKS=0</c> and <c>git status</c> does not
-    /// rewrite the index.
+    /// What the tests ask git after RunAll, about the same folder.
     /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    /// <item><c>git status --porcelain --untracked-files=all</c> shows untracked files (<c>??</c>), one by one, as
+    /// NoUntrackedFiles lists them. It shows unstaged changes (<c>M</c> or <c>D</c> in the second column, or <c>A</c>
+    /// for a file recorded with <c>git add -N</c>) and conflicts (<c>UU</c>, <c>AA</c>, <c>DU</c>, <c>UD</c>). The
+    /// format is porcelain v1: git guarantees that it does not change between versions or with user config, and never
+    /// translates it. https://git-scm.com/docs/git-status#_porcelain_format_version_1</item>
+    /// <item><c>git ls-files -i -c --exclude-standard</c> shows tracked files that match an ignore rule, as
+    /// NoTrackedIgnoredFiles does. <c>git status</c> does not show them. https://git-scm.com/docs/git-ls-files</item>
+    /// </list>
+    /// NoOperationInProgress has no machine-readable answer from git, so it is not asked.
+    /// <para>
+    /// Asking changes nothing RunAll read: <see cref="GitCli"/> sets <c>GIT_OPTIONAL_LOCKS=0</c>, so <c>git status</c>
+    /// does not rewrite the index.
+    /// </para>
+    /// </remarks>
     private static readonly string[][] GitQuestions =
     [
         ["status", "--porcelain", "--untracked-files=all"],

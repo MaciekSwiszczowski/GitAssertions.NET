@@ -17,9 +17,9 @@ namespace GitAssertions.Benchmarks;
 /// so there a <see cref="GitCli"/> that starts Git for Windows' launcher again would look as fast as one that does not.
 /// </para>
 /// <para>
-/// The command is <c>git status</c> on the small repository, the one docs/tasks.md measures in T11.6 and T11.7. Most of
-/// its time is the start of the process, which is what <see cref="GitCli"/> can change. A new version of git moves the
-/// times too, and the reports do not name it, so note it beside a run worth keeping.
+/// The command is <c>git status</c> on the small repository. Most of its time is the start of the process, which is
+/// what <see cref="GitCli"/> can change. A new version of git moves the times too, and the reports do not name it, so
+/// note it beside a run worth keeping.
 /// </para>
 /// </remarks>
 [MemoryDiagnoser]

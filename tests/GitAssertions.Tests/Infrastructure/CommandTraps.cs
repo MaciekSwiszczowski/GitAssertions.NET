@@ -1,21 +1,23 @@
 namespace GitAssertions.Tests.Infrastructure;
 
 /// <summary>
-/// Six traps in a <see cref="TempRepo"/>, the things a repository can ask git to run: two hooks, a clean/smudge
-/// filter driver, a process filter driver, and an fsmonitor hook (docs/tasks.md, T2.4). Each trap, when it runs,
-/// creates a marker file named after itself in <see cref="MarkerFolder"/>, so a test reads which traps ran from the
-/// folder. The marker folder is under <c>.git</c>, never in the working tree, so a marker cannot show up as an
-/// untracked file, and it is deleted with the <see cref="TempRepo"/>.
+/// Arms a <see cref="TempRepo"/> with six traps, the things a repository can ask git to run: two hooks, the clean and
+/// the smudge command of a filter driver, a process filter driver, and an fsmonitor hook. A trap that runs creates a
+/// marker file named after itself in <see cref="MarkerFolder"/>, so a test reads from the folder which traps ran.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The traps are plain git configuration and shell scripts, so they fire when git is the reader: the control tests
-/// prove it for each one, and the safety test reads the same repository with the library and finds every marker
-/// missing. A trap built wrong (a CR after the shebang, no executable bit, a path the shell misreads) would never
-/// fire, and the safety test would pass for nothing.
+/// The marker folder is under <c>.git</c>, never in the working tree, so a marker cannot show up as an untracked file.
+/// It is deleted with the <see cref="TempRepo"/>.
 /// </para>
 /// <para>
-/// Every script names its marker by absolute path, with forward slashes and in single quotes, so a trap that ran from
+/// The traps are plain git configuration and shell scripts, so they run when git reads the repository.
+/// <see cref="RepositoryCommandsTests"/> proves that for each one, then reads the same kind of repository with the
+/// library and finds no marker. The proof matters: a trap built wrong (a CR after the shebang, no executable bit, a
+/// path the shell misreads) would never run, and the safety test would pass for nothing.
+/// </para>
+/// <para>
+/// Every script names its marker by absolute path, with forward slashes and in single quotes. So a trap that ran from
 /// another working directory still writes where the test looks, and <c>sh</c> on Windows reads <c>C:/...</c>.
 /// </para>
 /// </remarks>
@@ -46,14 +48,19 @@ internal sealed class CommandTraps
     public const string FsMonitorHook = ".git/trap-fsmonitor";
 
     /// <summary>
-    /// What the process driver answers to git's greeting: one packet, in git's packet-line format (four hex digits for
-    /// the length with the digits themselves, then the text), holding <c>x</c>, where git expects
-    /// <c>git-filter-server</c>. Git reports "Unexpected line" and carries on. A driver that exits without a word makes
-    /// git 2.34 stop with "fatal: the remote end hung up unexpectedly" (measured on Ubuntu 22.04 in WSL), before the
-    /// clean filter and the hooks of the same command have run, and the other controls would fail there. Newer git only
-    /// reports an error.
-    /// https://git-scm.com/docs/gitattributes#_long_running_filter_process
+    /// What the process driver answers to git's greeting: one packet that holds <c>x</c>, where git expects
+    /// <c>git-filter-server</c>. Git reports "Unexpected line" and carries on.
     /// </summary>
+    /// <remarks>
+    /// The packet is in git's packet-line format: four hex digits for the length, which count themselves, then the
+    /// text.
+    /// https://git-scm.com/docs/gitattributes#_long_running_filter_process
+    /// <para>
+    /// The driver must answer something. When it exits without a word, git 2.34 stops with "fatal: the remote end hung
+    /// up unexpectedly" (measured on Ubuntu 22.04 in WSL), before the clean filter and the hooks of the same command
+    /// have run, and the other control tests fail there. Newer git only reports an error.
+    /// </para>
+    /// </remarks>
     private const string ProcessReply = "0005x";
 
     private const string CommittedContent = $"one{Lf}";
@@ -70,9 +77,9 @@ internal sealed class CommandTraps
 
     /// <summary>
     /// Arms <paramref name="repo"/> with all six traps, in the order that makes a reader like <c>git status</c> run the
-    /// filters: the two filtered files and <c>.gitattributes</c> are committed first, then the hooks and the config are
-    /// written, then both files are edited, so their stat no longer matches the index and git must read them through
-    /// their drivers.
+    /// filters. The two filtered files and <c>.gitattributes</c> are committed first, and then the hooks and the config
+    /// are written. Both files are edited last, so their size and time no longer match the index, and git must read
+    /// them through their drivers.
     /// </summary>
     public static async Task<CommandTraps> ArmAsync(TempRepo repo)
     {
@@ -116,8 +123,8 @@ internal sealed class CommandTraps
     /// <summary>
     /// The marker path as one word for <c>sh</c>: forward slashes, in single quotes, and each apostrophe in the path
     /// written as <c>'\''</c> (close the quote, an escaped apostrophe, open it again). The temp path comes from the
-    /// machine, and a user name can hold an apostrophe, such as <c>C:\Users\O'Brien\AppData\Local\Temp</c>; an unescaped
-    /// one ends the quote early, no trap fires, and the safety test would pass for nothing.
+    /// machine, and a user name can hold an apostrophe, such as <c>C:\Users\O'Brien\AppData\Local\Temp</c>. An
+    /// unescaped one ends the quote early, no trap runs, and the safety test would pass for nothing.
     /// </summary>
     private string ShellMarkerPath(string trap)
     {

@@ -5,11 +5,15 @@
   </PropertyGroup>
 
   <!--
-    The second NuGet package (T9.19): the git CLI runner this repository's tests build repositories with, for any
-    project whose tests do the same, so the isolation and the process handling are written and fixed in one place. It
-    depends on neither LibGit2Sharp nor a test framework: a test history built with git stays independent of the
-    libgit2 that reads it, and the caller passes its own cancellation token. Its version is its own, given when packing
-    (`-p:Version=0.1.0`), as for GitAssertions. Metadata, documentation and SourceLink are set as in GitAssertions.csproj.
+    The second NuGet package: the git CLI runner this repository's tests build repositories with, for any project whose
+    tests do the same. So the isolation and the process handling are written and fixed in one place.
+
+    It depends on neither LibGit2Sharp nor a test framework:
+    - a test history built with git stays independent of the libgit2 that reads it;
+    - the caller passes its own cancellation token.
+
+    Its version is its own, given when packing (`-p:Version=0.1.0`), as for GitAssertions. Metadata, documentation and
+    SourceLink are set as in GitAssertions.csproj.
   -->
   <PropertyGroup>
     <PackageId>GitAssertions.Testing</PackageId>

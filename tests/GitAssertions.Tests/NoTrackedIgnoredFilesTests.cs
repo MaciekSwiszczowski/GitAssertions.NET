@@ -5,16 +5,19 @@ using GitAssertions.Tests.Infrastructure;
 namespace GitAssertions.Tests;
 
 /// <summary>
-/// Pins <see cref="GitAssert.NoTrackedIgnoredFiles"/> against real repositories (docs/specification.md, Checks,
-/// NoTrackedIgnoredFiles): a tracked file that an ignore rule matches fails the check, whether it was committed before
-/// the rule or forced in past it; a folder whose every tracked file is ignored, and which is itself ignored, is listed
-/// as one entry; a file a rule does not match, an ignored file nobody tracks, and a file a <c>!</c> rule brings back
-/// pass. Every test is a snapshot test with no other assertion: a reviewed <c>.verified.txt</c> file beside this class
-/// holds the whole result, rule, health, files, and message. A failing scenario ends in
-/// <see cref="CheckResultSnapshot.Verify(CheckResult, string)"/> and has a file of its own; every healthy one ends in
-/// <see cref="CheckResultSnapshot.VerifyHealthy(string, CheckResult, string)"/> and shares
-/// NoTrackedIgnoredFiles.IsHealthy.verified.txt.
+/// Pins <see cref="GitAssert.NoTrackedIgnoredFiles"/> against real repositories. A tracked file that an ignore rule
+/// matches fails the check, whether it was committed before the rule or forced in past it. A folder is listed as one
+/// entry when it is ignored itself and so is every tracked file in it. These pass:
+/// <list type="bullet">
+/// <item>a tracked file that no rule matches;</item>
+/// <item>an ignored file that nobody tracks;</item>
+/// <item>a file that a <c>!</c> rule brings back.</item>
+/// </list>
 /// </summary>
+/// <remarks>
+/// Every test ends in a snapshot (<see cref="CheckResultSnapshot"/>) and asserts nothing else. The healthy scenarios
+/// share NoTrackedIgnoredFiles.IsHealthy.verified.txt.
+/// </remarks>
 public sealed class NoTrackedIgnoredFilesTests
 {
     // Trigger: An agent finishes its work in a repository whose only tracked file is the one from the first commit.

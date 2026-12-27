@@ -24,8 +24,8 @@ jobs:
   build-and-test:
     name: build-and-test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # A leg takes under two minutes. On 2026-12-26 the macOS leg lost its runner three times, and each time GitHub
-    # failed the job only after 45 minutes.
+    # A leg, the job on one system, takes under two minutes. The macOS leg has lost its runner three times, and each
+    # time GitHub failed the job only after 45 minutes.
     timeout-minutes: 10
     strategy:
       # One platform failing must not hide how the others do: each leg reports its own result.
@@ -33,8 +33,9 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     steps:
-      # Every action is pinned to a commit SHA, with its release in the comment (spec, Security > Supply chain).
-      # Dependabot moves the SHA and the comment together.
+      # Every action is pinned to a commit SHA, with its release in the comment: whoever owns a tag can move it to other
+      # code, and a SHA always names the same code. WorkflowPinTests fails on an action that is not pinned. Dependabot
+      # moves the SHA and the comment together.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -57,10 +58,12 @@ jobs:
       - name: Test
         run: dotnet test --configuration ${{ env.CONFIGURATION }} --no-build
 
-  # A change that breaks packing fails here, on every run, before a release needs it (T8.2, T9.19). One leg is enough:
-  # neither package holds a platform-specific file. It packs Release, as a release does, and the version is a
-  # placeholder: a release gives its own (-p:Version=0.3.0), so no file holds a release number. The packages are not
-  # kept: the build only has to succeed, and warnings are errors, so a bad metadata field (NU5xxx) fails it.
+  # A change that breaks packing fails here, on every run, before a release needs it.
+  # - One system is enough: neither package holds a platform-specific file.
+  # - It packs Release, as a release does. The version is a placeholder: a release gives its own (-p:Version=0.3.0), so
+  #   no file holds a release number.
+  # - The packages are not kept. The build only has to succeed, and warnings are errors, so a bad metadata field
+  #   (NU5xxx) fails it.
   pack:
     name: pack
     runs-on: ubuntu-latest

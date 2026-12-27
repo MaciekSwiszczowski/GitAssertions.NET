@@ -39,14 +39,12 @@ public sealed class RunAllResult
     /// </summary>
     public string Message { get; }
 
-    /// <summary>
-    /// Builds the result from every check's result, in the order they ran. Both lists are copied, so the caller's
-    /// list may change afterwards and a read-only list cannot be cast back and edited.
-    /// </summary>
+    /// <summary>Builds the result from every check's result, in the order they ran.</summary>
     internal static RunAllResult Create(IReadOnlyList<CheckResult> results)
     {
-        // Typed as the read-only interface, so the collection expression builds a list that cannot be cast back to an
-        // array or a List<T> and edited, as an array assigned here would be.
+        // Both lists are copies, so a later change of the caller's list does not reach the result. They are typed as
+        // the read-only interface, so the collection expression builds a list that cannot be cast back and edited, as
+        // an array or a List<T> assigned here could be.
         IReadOnlyList<CheckResult> failures = [.. results.Where(static result => !result.IsHealthy)];
 
         var message = failures.Count == 0

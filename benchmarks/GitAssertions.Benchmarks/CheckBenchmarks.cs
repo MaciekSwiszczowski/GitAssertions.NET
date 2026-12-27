@@ -94,7 +94,9 @@ public class CheckBenchmarks
         return _git.RunAll();
     }
 
-    /// <summary>What a test that checks its repository pays, and the figure Phase 11 sets its goal in.</summary>
+    /// <summary>
+    /// What a test that checks its repository pays. A goal for the library's speed is set in this figure.
+    /// </summary>
     [Benchmark]
     public RunAllResult OpenAndRunAll()
     {

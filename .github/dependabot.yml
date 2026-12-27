@@ -1,5 +1,5 @@
-# Dependabot version updates (docs/specification.md, Security > Supply chain). Dependabot alerts and security
-# updates are switched on in the repository's settings, not in this file.
+# Dependabot version updates: every week, pull requests for the packages and actions that have a new release.
+# Dependabot alerts and security updates are switched on in the repository's settings, not in this file.
 # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
 version: 2
 
@@ -12,8 +12,8 @@ updates:
       interval: "weekly"
     groups:
       # The analyzer packages are referenced only under the *_Analyzers configurations (Directory.Build.props), and a
-      # new release often adds warnings that fail those builds. One PR moves them together, so the new warnings are fixed once.
-      # A new analyzer package is added here and in Directory.Packages.props.
+      # new release often adds warnings that fail those builds. One PR moves them together, so the new warnings are
+      # fixed once. A new analyzer package is added here and in Directory.Packages.props.
       analyzers:
         patterns:
           - "Meziantou.Analyzer"
@@ -27,8 +27,8 @@ updates:
       # maintenance fee, so a PR for the next one would come every week. Moving past it is the owner's decision.
       - dependency-name: "Verify.XunitV3"
 
-  # GitHub Actions: with every action pinned to a commit SHA and its release in a comment (T7.1), a PR moves the SHA and
-  # the comment together.
+  # GitHub Actions: every action is pinned to a commit SHA, with its release in a comment, and a PR moves the two
+  # together.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

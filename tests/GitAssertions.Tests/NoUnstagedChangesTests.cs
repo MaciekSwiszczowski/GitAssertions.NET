@@ -3,19 +3,20 @@ using GitAssertions.Tests.Infrastructure;
 namespace GitAssertions.Tests;
 
 /// <summary>
-/// Pins <see cref="GitAssert.NoUnstagedChanges"/> against real repositories (docs/specification.md, Checks,
-/// NoUnstagedChanges): a tracked file that differs from the index, edited or deleted, fails the check, a file staged
-/// and then changed again included; untracked and staged changes do not, and neither do the line-ending and
-/// file-mode differences git status leaves out. A file recorded with <c>git add -N</c> (intent to add) is a kind of
-/// its own and is offered <c>git add</c> and no sentence about discarding the changes; LibGit2Sharp cannot record
-/// one, so the tests here stage an empty file and then write it, which leaves the same state, and the scripts
-/// <c>Intent_to_add_file</c>, <c>Intent_to_add_next_to_edited_file</c> and <c>Intent_to_add_empty_file</c>
-/// (<see cref="Scripts.ScriptTests"/>) use real Git. Every test is a snapshot test with no other assertion: a reviewed
-/// <c>.verified.txt</c> file beside this class holds the whole result, rule, health, files, and message. A failing
-/// scenario ends in <see cref="CheckResultSnapshot.Verify(CheckResult, string)"/> and has a file of its own; every
-/// healthy one ends in <see cref="CheckResultSnapshot.VerifyHealthy(string, CheckResult, string)"/> and shares
-/// NoUnstagedChanges.IsHealthy.verified.txt.
+/// Pins <see cref="GitAssert.NoUnstagedChanges"/> against real repositories. A tracked file that differs from the
+/// index, edited or deleted, fails the check, also when it was staged and then changed again. Untracked files and
+/// staged changes pass. So do the differences in line endings and file mode that git status leaves out.
 /// </summary>
+/// <remarks>
+/// A file recorded with <c>git add -N</c> (intent to add) is a kind of its own: the message offers <c>git add</c> for
+/// it, and no sentence about discarding the changes. LibGit2Sharp cannot record one, so the tests here stage an empty
+/// file and then write it, which leaves the same state. Three scripts of <see cref="Scripts.ScriptTests"/> use real
+/// Git: <c>Intent_to_add_file</c>, <c>Intent_to_add_next_to_edited_file</c> and <c>Intent_to_add_empty_file</c>.
+/// <para>
+/// Every test ends in a snapshot (<see cref="CheckResultSnapshot"/>) and asserts nothing else. The healthy scenarios
+/// share NoUnstagedChanges.IsHealthy.verified.txt.
+/// </para>
+/// </remarks>
 public sealed class NoUnstagedChangesTests
 {
     /// <summary>
@@ -313,15 +314,15 @@ public sealed class NoUnstagedChangesTests
 
     // Trigger: Merging a feature branch stops on a conflict in readme.txt, and nobody resolves it, so the file on disk
     //          holds conflict markers.
-    // Behavior: A conflicted file is the conflicts check's business, so this check passes and the file is not listed
-    //           twice when both checks run; git restore would fail on it anyway, because the path is unmerged.
+    // Behavior: A conflicted file is the conflicts check's business, so this check passes, and the file is not listed
+    //           twice when both checks run.
     // Assertion: The shared healthy snapshot: a healthy result with no files.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task NoUnstagedChanges_UnresolvedConflict_IsHealthy()
     {
         // Arrange
-        // Measured on 2026-11-20 with LibGit2Sharp 0.32.0: the status of a conflicted file reads Conflicted alone, with
-        // no ModifiedInWorkdir, in the work-directory-only status this check reads.
+        // Measured with LibGit2Sharp 0.32.0: the status of a conflicted file reads Conflicted alone, with no
+        // ModifiedInWorkdir, in the work-directory-only status this check reads.
         using var repo = TempRepo.Create();
         repo.CreateBranch("feature")
             .Checkout("feature")
@@ -378,8 +379,8 @@ public sealed class NoUnstagedChangesTests
     public async Task NoUnstagedChanges_LineEndingsChangedWithAutoCrlf_FailsAsModified()
     {
         // Arrange
-        // Measured on 2026-11-19 with Git for Windows 2.56.0: git status lists the file as modified, and git diff
-        // prints no change, only the warning "LF will be replaced by CRLF the next time Git touches it".
+        // Measured with Git for Windows 2.56.0: git status lists the file as modified, and git diff prints no change,
+        // only the warning "LF will be replaced by CRLF the next time Git touches it".
         using var repo = TempRepo.Create();
         repo.Repo.Config.Set("core.autocrlf", true);
         repo.AddFile("windows.txt", $"line{CrLf}").Stage("windows.txt").Commit("Add windows.txt");

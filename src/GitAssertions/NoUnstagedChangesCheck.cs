@@ -5,11 +5,9 @@ using LibGit2Sharp;
 namespace GitAssertions;
 
 /// <summary>
-/// The NoUnstagedChanges check (docs/specification.md, Checks): fails for every tracked file whose working-tree copy
-/// differs from the index, edited or deleted. A file recorded with <c>git add -N</c> (intent to add) is listed as a
-/// kind of its own, and the sentence about discarding changes is left out when it is the only kind. It reads an open
-/// repository: <see cref="GitAssert"/> opens one for this check alone, also when <see cref="GitAssert.RunAll"/> calls
-/// it, and closes it when the check returns.
+/// The NoUnstagedChanges check: fails for every tracked file whose working-tree copy differs from the index, edited or
+/// deleted. A file recorded with <c>git add -N</c> (intent to add) is listed as a kind of its own, and the sentence
+/// about discarding changes is left out when it is the only kind.
 /// </summary>
 internal static class NoUnstagedChangesCheck
 {
@@ -32,8 +30,8 @@ internal static class NoUnstagedChangesCheck
         FixStep.WithPaths("Fix:", "git add"),
 
         // Discarding edits cannot be undone, because Git never stored them. So it is said in words, last, and never
-        // given as a command (spec, Common format). It is left out when every entry is an intent-to-add file: the index
-        // holds such a file with no content, so discarding it would empty it, and it would stay unstaged.
+        // given as a command. It is left out when every entry is an intent-to-add file: the index holds such a file
+        // with no content, so discarding would empty it, and it would stay unstaged.
         FixStep.TextOnly(
             "Or discard the changes, if they are not needed. Discarding cannot be undone, " +
             "so an agent may need a person to confirm it.",
@@ -62,8 +60,13 @@ internal static class NoUnstagedChangesCheck
     }
 
     /// <summary>
-    /// The entry for an edit, a delete, or an intent-to-add file, and null for anything else this status reports, such
-    /// as a conflict, which is the conflicts check's business.
+    /// The entry for an edit, a delete, or an intent-to-add file, and null for anything else this status reports:
+    /// <list type="bullet">
+    /// <item>a conflict, which <see cref="NoConflictsCheck"/> reports;</item>
+    /// <item>a file replaced by one of another type, such as a symbolic link
+    /// (<see cref="FileStatus.TypeChangeInWorkdir"/>). Known gap, not fixed: <c>git status</c> lists it, and no check
+    /// does.</item>
+    /// </list>
     /// </summary>
     private static FailureEntry? ToFailureEntry(Repository repository, StatusEntry entry)
     {
@@ -80,10 +83,15 @@ internal static class NoUnstagedChangesCheck
     /// <summary>
     /// True for a file in the state <c>git add -N</c> leaves, which LibGit2Sharp does not expose as a flag: the index
     /// holds the empty blob, and HEAD holds no such file. The caller has already found the file changed in the working
-    /// tree, which is why an empty file recorded with <c>git add -N</c> and left empty is not found: it matches the
-    /// index, and no content can be lost. An empty file staged with a plain <c>git add</c> and written afterwards is in
-    /// the same state, and gets the same answer. A file HEAD holds is a plain edit, even when the index holds it empty:
-    /// <c>git restore</c> brings back what was committed.
+    /// tree.
+    /// <list type="bullet">
+    /// <item>An empty file recorded with <c>git add -N</c> and left empty is not found: it matches the index, and no
+    /// content can be lost.</item>
+    /// <item>An empty file staged with a plain <c>git add</c> and written afterwards is in the same state, and gets the
+    /// same answer.</item>
+    /// <item>A file HEAD holds is a plain edit, even when the index holds it empty: discarding the edit brings back the
+    /// staged version, and nothing stays unstaged.</item>
+    /// </list>
     /// </summary>
     private static bool IsIntentToAdd(Repository repository, string path)
     {
@@ -100,10 +108,11 @@ internal static class NoUnstagedChangesCheck
     {
         return new StatusOptions
         {
-            // Unstaged changes sit between the index and the working tree; HEAD against the index is not needed.
+            // An unstaged change shows when the working tree is compared with the index. Comparing HEAD with the index
+            // is not needed.
             Show = StatusShowOption.WorkDirOnly,
 
-            // Untracked files are the untracked-files check's business. Off, libgit2 does not walk new folders at all.
+            // Untracked files are left to NoUntrackedFiles. Off, libgit2 does not walk new folders at all.
             IncludeUntracked = false,
             IncludeIgnored = false,
 

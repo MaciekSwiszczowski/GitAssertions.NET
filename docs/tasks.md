@@ -1,10 +1,8 @@
 # GitAssertions.NET — TDD Task List
 
-Version 1 is a two-day build done with agents: an empty GitHub repo with CI, then five checks and RunAll (Phases 0 to 4). Tasks are INVEST (Independent, Negotiable, Valuable, Estimable, Small, Testable), and each feature goes red, green, refactor: failing tests from the spec first, then the simplest code that passes, then cleanup. The later phases follow in order: integration tests with real Git, accurate messages, security, a test package, the tasks before 1.0, options and file names (Phase 12, also before 1.0), performance (Phase 11, also before 1.0), and nice-to-have features (Phase 10).
+What is left to build, and what was built and why. What the library does is in [specification.md](specification.md).
 
-A task builds the generic behavior first. Each corner case that makes it more exact, such as one more operation named in a message, is a small task of its own in a later phase, with a commit of its own.
-
-Releases: each release closes a phase, and the phases run in order, except that Phase 9 is followed by Phase 12, then Phase 11, then Phase 10.
+Phases 0 to 8 are done. What is left, in this order: [Phase 9](#phase-9-before-10), [Phase 12](#phase-12-options-and-file-names), [Phase 11](#phase-11-performance), and then [Phase 10](#phase-10-nice-to-have), whose tasks are picked up when they are needed.
 
 | Release | Closes | Contents |
 |---|---|---|
@@ -13,9 +11,41 @@ Releases: each release closes a phase, and the phases run in order, except that 
 | 0.3 | Phase 8 | Security (Phase 7), and a test package for private testing, kept in a local folder feed. |
 | 1.0 | Phases 9, 12 and 11 | The first release on nuget.org, while the library matures. |
 
-A security finding is sorted like any other task: realistic and needed before 1.0, into Phase 9; realistic but not urgent, into Phase 10. A critical finding, one that harms a user of the library, such as lost work or a leaked secret or credential, goes into the current phase or Phase 9, as the owner decides. Out of scope since 2026-11-25: a hostile repository, one whose commits or `.git` folder were written to attack the library, because the library trusts the repository it checks as much as building it does (spec, Security); and new defenses against file names crafted to attack the library. File names can come from outside the commits, so a command takes only shell-safe names, and a path prints escaped and shortened; a gap found in those is fixed.
+## How a task is written
 
-Phase 10 holds nice-to-have features, picked up after Phases 9, 12 and 11 when they're needed. Task IDs are never reused. A task moved to another phase gets the next number there, unless a commit names it, and its title names its former ID. Deleted on 2026-11-25, after a review that kept only realistic threats: T8.9, T8.13, T9.1 to T9.7, and T9.10, whose text git history keeps; Phase 9, Security Pass II, became the phase before 1.0.
+A task is read by someone who has not read the code: the owner, who picks the next one, an agent that gets it cold, and whoever finds its ID in a commit message.
+
+- It opens with one plain sentence: what gets better for whoever uses the library, or what the tests will be able to catch.
+- **What is wrong** shows what happens today, with an example. **What changes** is the solution. **Proof** is the test or the check that shows it works.
+- The reason for a choice stays, because without it someone makes the choice again. Its history goes: no dates, no former IDs, no word on who decided it. `git log` has all that. A measurement names the version of the tool, not the day.
+- One task is one small change, with a commit of its own (INVEST: Independent, Negotiable, Valuable, Estimable, Small, Testable). The generic behavior comes first. Each corner case, such as one more operation named in a message, is a later task.
+- A feature goes red, green, refactor: failing tests from the spec first, then the simplest code that passes, then cleanup.
+- A done task is ticked and stays, because commits name it. It says what was wrong, what changed and why, in the same plain words. It keeps its measurements and the gaps that were accepted, and names the later task that changed its result.
+- An ID is never used twice, because commits name it. A task that moves to another phase gets the next free number there, unless a commit names the one it has. These are used up and have no task below: T2.5, T3.3, T3.7, T7.3 to T7.6, T7.8, T7.9, T7.13, T8.3 to T8.14, T9.1 to T9.7, T9.10, T9.11, T9.27, T9.28, T9.31, T10.14, T10.15.
+
+## Where a security finding goes
+
+- It can happen to a user and is needed before 1.0: Phase 9.
+- It can happen, but is not urgent: Phase 10.
+- It is critical, which means that it harms a user of the library, such as lost work or a leaked secret: the current phase or Phase 9, as the owner decides.
+- It needs a hostile repository, one whose commits or `.git` folder were written to attack the library: out of scope. The library trusts the repository it checks as much as building it does (spec, Security).
+- It needs a file name made up to attack the library: no new defense is added. File names can come from outside the commits, so a command takes only shell-safe names, and a path prints escaped and shortened. A gap in that is fixed.
+
+## Words used below
+
+| Word | What it means |
+|---|---|
+| Index | Git's list of the files it tracks, kept in `.git/index`. `git add` puts a file's content there, and the next commit is made from it. |
+| Stale index | The index also remembers the size and time of each file. After a repository is copied, or opened from WSL, these no longer match the disk, so every file has to be read again to see whether it changed. |
+| Walk | Going through every folder of the repository on disk, as `git status` does. |
+| Worktree | A second working folder of the same repository, made with `git worktree add`. |
+| libgit2 | The C library that reads the repository for us, through LibGit2Sharp. It is not Git, and sometimes gives another answer. |
+| Real Git | The `git` program. Only the tests run it. |
+| The Fix | The command that the message of a failing check offers. |
+| Spec first | The new message goes into the spec, as a template and an example, before the code changes. |
+| Snapshot test | A test that compares the whole result with a `.verified.txt` file. |
+| Script scenario | A snapshot test without code: one file with git commands that build a repository, and one with the expected result. |
+| Value test | A test that checks single values with Shouldly. |
 
 ## Definition of done
 
@@ -30,40 +60,51 @@ Phase 10 holds nice-to-have features, picked up after Phases 9, 12 and 11 when t
 
 ## Phase 0: Repository and build
 
-- [x] **T0.1 Create and seed the GitHub repo.** Repo `GitAssertions.NET` (this repository) with README, .gitignore for .NET, .editorconfig, a license, and docs/specification.md and docs/tasks.md. Proof: the repo exists on GitHub with these files, and the local folder C:\_github\GitAssertions has it as `origin`.
-- [x] **T0.2 Solution skeleton.** Solution with `GitAssertions` (class library) and `GitAssertions.Tests` (xUnit or NUnit) projects, plus Directory.Build.props (nullable on, warnings as errors). Proof: `dotnet build` and `dotnet test` pass with one placeholder test.
-- [x] **T0.3 GitHub Actions CI.** Workflow that runs restore, build, and test on push and PRs, on windows-latest. Proof: a PR shows a green check.
+- [x] **T0.1 Create and seed the GitHub repo.** The project has a home on GitHub, with the documents that say what to build. The repository `GitAssertions.NET` got a README, a license, a `.gitignore` for .NET, an `.editorconfig`, the specification and this task list. Proof: the files are on GitHub, and the local clone has the repository as its `origin`.
+- [x] **T0.2 Solution skeleton.** An empty solution that builds and runs its tests, so the first feature starts from something that works. It has the class library `GitAssertions` and the xUnit project `GitAssertions.Tests`. `Directory.Build.props` turns on nullable reference types and makes every warning an error. Proof: `dotnet build` and `dotnet test` pass with one placeholder test.
+- [x] **T0.3 GitHub Actions CI.** GitHub builds and tests every push to `main` and every pull request, so a change that breaks something is seen there. It ran on Windows only; T8.1 added Linux and macOS. Proof: a pull request shows a green check.
 
 ## Phase 1: Test infrastructure
 
-- [x] **T1.1 TempRepo fixture.** Test helper that creates a temp folder, runs `Repository.Init`, makes an initial commit, and deletes everything on dispose. Tests first: the folder exists during the test and is gone afterward.
-- [x] **T1.2 Scenario helpers.** Fluent helpers on TempRepo: AddFile, Stage, Commit, Delete, CreateBranch, Checkout, AddGitIgnore. Tests first: each helper produces the expected `RetrieveStatus` result. (Helpers for merge, rebase, cherry-pick, and revert are added with the check that needs them, T3.4 and T3.5.)
+- [x] **T1.1 TempRepo fixture.** Every test gets a Git repository of its own, in a temporary folder that is gone when the test ends. `TempRepo.Create()` makes the folder, initializes the repository, and commits `readme.txt` on the branch `main`; `Dispose` closes the repository and deletes the folder. Proof: `TempRepoTests` shows that the folder is there during the test and gone after it.
+- [x] **T1.2 Scenario helpers.** A test says in one readable line what happened to its repository: `repo.AddFile("a.txt").Stage("a.txt").Commit()`. The helpers are AddFile, Stage, Commit, Delete, CreateBranch, Checkout and AddGitIgnore. The ones for a merge, a rebase, a cherry-pick and a revert came with the checks that need them (T3.4, T3.5). Proof: `TempRepoScenarioTests` reads the status of the repository after each helper.
 
 ## Phase 2: Core API
 
-- [x] **T2.1 GitAssert.Open.** Checks that a path is a repository root and keeps the path. `GitAssert` holds no `Repository` handle: every read opens the repository and disposes it before returning, so an instance has nothing to dispose and may be stored and shared. Throws a clear error for a path that isn't a repo or is a bare repo, and re-throws LibGit2Sharp exceptions as `InvalidOperationException` with the message only. Tests first: open reads the right repository, a bad path throws, and one instance shared by parallel readers works.
-- [x] **T2.2 CheckResult.** `Rule`, `IsHealthy`, `Message`, `Files`, and a factory for healthy and failing results. Tests first, for the rules every check's message shares: the rule line, entries sorted ordinally, the 20-entry limit, `--` before the paths, `\n` between lines; a path with a space, a non-ASCII letter, or `+ , = @` is double-quoted in commands and a plain path is not; `Files` is sorted, read-only, and keeps every path; a healthy result is `<Rule>: OK.` with no files. What only some checks print (kinds of change, renames, commands without paths, sentence-only fix lines, a failure with no entries) is tested in Phase 3 by the checks that print it, against the spec's example messages.
+- [x] **T2.1 GitAssert.Open.** A test opens a repository once, by its path, and may share that object with tests that run at the same time.
+  - **What was wrong.** The first version kept the repository open inside the object. When parallel tests shared one, and one of them disposed it while another was reading, the whole test run crashed with a native access violation.
+  - **What changed.** `GitAssert` keeps only the path. Every check opens the repository, reads it, and closes it before it returns, so there is nothing to dispose.
+    - `Open` refuses a path that is not the root of a repository, and a bare repository, which has no working files to check.
+    - An exception of LibGit2Sharp becomes an `InvalidOperationException` with the same message, so a project that uses the library needs no types of that package.
+  - **Proof.** `GitAssertLifetimeTests`: parallel readers share one object, and a wrong path gives an error that says what is wrong with it.
+- [x] **T2.2 CheckResult.** Every check answers in the same form: the name of the rule, healthy or not, the files, and a message that says how to fix it.
+  - **What changed.** What all messages share is built in one place:
+    - The line with the rule comes first, and the entries are sorted the same way on every machine.
+    - At most 20 entries are listed, and the rest are counted. `Files` still holds every path.
+    - A command has `--` before the paths, so Git never takes a path for an option. A path with a space or a letter such as `ł` is in double quotes.
+    - A healthy result reads `NoUntrackedFiles: OK.`
+  - **Proof.** `CheckResultTests`, on results written by hand, without a repository. What only some checks print is tested with those checks.
 
-## Phase 3: Version 1 checks (one task each, any order after Phase 2)
+## Phase 3: Version 1 checks
 
-Each task: write the spec's v1 test scenarios as failing snapshot tests (skip the ones marked *(later)* in the spec). A failing scenario ends in `CheckResultSnapshot.Verify` and a healthy one in `CheckResultSnapshot.VerifyHealthy`, which shares one `<Check>.IsHealthy.verified.txt` between all of them. Each `.verified.txt` is written by hand before the check exists, a failing scenario's from the spec's template and example message (see AGENTS.md and the `snapshot-tests-csharp` skill). Then implement the check, refactor, and update the README. All scenarios are set up with LibGit2Sharp through TempRepo. Also add the check to `ThisRepositoryTests` (project `GitAssertions.ThisRepository.Tests`), which runs every check on this repository itself.
+The five checks of version 1, one task each. Every scenario is a snapshot test. Its expected file was written by hand from the spec before the check existed, so it says what the check should print, not what it happened to print. Each check also runs on this repository itself (`ThisRepositoryTests`).
 
-- [x] **T3.1 NoUntrackedFiles**, including nested folders and ignored files.
-- [x] **T3.2 NoUnstagedChanges**, including deletes, files changed again after staging, and the autocrlf and file-mode edge cases.
-- [x] **T3.4 NoConflicts**, including merge, delete/modify, add/add, and binary conflicts. Adds a merge helper to TempRepo.
-- [x] **T3.5 NoOperationInProgress**, covering a conflicting merge, rebase, cherry-pick, and revert. Any other operation gets the spec's generic message, which names libgit2's `CurrentOperation` value, and is not tested; Phase 6 names the rest one task at a time (`git am` moved to T10.7). Adds rebase, cherry-pick, and revert helpers to TempRepo.
-- [x] **T3.6 NoTrackedIgnoredFiles**, covering files committed before the ignore rule, force-added files, bin/obj grouping (only a folder that is itself ignored and holds no tracked file the check does not report), and negated rules.
+- [x] **T3.1 NoUntrackedFiles.** A test fails when a file was created and neither added to Git nor ignored, such as `tmp/notes.txt` that an agent forgot. Files in a new folder are listed one by one, as `git status --untracked-files=all` does, so the message names the files and not just the folder. Ignored files and empty folders pass. Proof: `NoUntrackedFilesTests`.
+- [x] **T3.2 NoUnstagedChanges.** A test fails when a tracked file was edited or deleted, and the change was not staged. That includes a file that was staged and then changed again: a commit would leave the last change out. Line endings and the executable bit count only when `git status` counts them, so with `core.autocrlf=true` a CRLF file that was saved unchanged passes. Proof: `NoUnstagedChangesTests`.
+- [x] **T3.4 NoConflicts.** A test fails while a merge conflict is not resolved. The check asks Git's index and does not search the files for `<<<<<<<`, so it finds every kind of conflict: both sides edited a file, both added it, one side deleted it, and a binary file, which gets no markers. A file that was staged with the markers still in it passes, because Git counts it as resolved (T9.24). Proof: `NoConflictsTests`.
+- [x] **T3.5 NoOperationInProgress.** A test fails when a merge, a rebase, a cherry-pick or a revert stopped halfway, and nobody finished or aborted it. The message names the operation and its commands. Any other operation gets a general message with libgit2's name for it. T6.1 and T6.2 gave more of them a message of their own, and `git am` is T10.7. Proof: `NoOperationInProgressTests`.
+- [x] **T3.6 NoTrackedIgnoredFiles.** A test fails when Git tracks a file that an ignore rule matches. An ignore rule does not make Git forget a file: one that was committed before the rule was written, or added with `git add -f`, stays tracked, and shows up in every diff.
+  - A build folder is one entry, such as `bin/ (12 files)`. That is only so when the folder itself is ignored and every tracked file in it is reported. Otherwise the offered command would also untrack files that should stay.
+  - A file that a `!` rule brings back passes.
+  - Proof: `NoTrackedIgnoredFilesTests`.
 
 ## Phase 4: RunAll
 
-- [x] **T4.1 RunAll.** `git.RunAll()` (no options in v1) runs the five checks and returns a `RunAllResult` as defined in the spec: `Results`, `Failures`, `IsHealthy`, and `Message`.
-  - It calls the five checks one after another, in the spec's order, each exactly as if it were called on its own, so each opens and closes the repository itself. There is no shared handle: it would add a second way to run a check and a handle that is not thread-safe, to save four opens.
-  - `Message` is the spec's RunAll template: a header, then each failing check's own message, unchanged.
-  - If a check throws, `RunAll` throws the same exception and the checks after it do not run. Stopping is deliberate: a repository one check cannot read usually fails the others too, so going on would only repeat the error, and each check could first spend its own time failing, which on a large or broken working tree is slow.
-  - Each check's scenarios are already its own tests and are not repeated through RunAll. Tests first, two snapshot tests:
-    - a clean repo is healthy, with five healthy `Results` and `All Git checks passed.`; it ends in a `VerifyHealthy` for RunAll and shares `RunAll.IsHealthy.verified.txt`;
-    - the spec's RunAll example, an untracked `tmp/notes.txt` and an edited `readme.txt`, gives two `Failures`, three healthy `Results` after them (a failing check does not stop the rest), and the spec's example `Message` character for character.
-  - `CheckResultSnapshot` gets a renderer for `RunAllResult`, and AGENTS.md's snapshot rule gets a line saying it covers RunAll too. Each result is one line with its files below it; the result's own message is left out, because the check's tests pin it and `Message` repeats every failing one:
+- [x] **T4.1 RunAll.** One call runs the five checks and reports everything that is wrong at once.
+  - **What changed.** `RunAll` runs the checks one after another, in the order of the spec. Its result holds all five results, the failures, and one message: a header, and then the message of each failing check, unchanged.
+    - Every check runs as if it were called alone, so each opens the repository for itself. A shared one would save four opens, but it would be a second way to run a check, and it is not safe across threads. T11.5 changes that, when more can be saved.
+    - When a check throws, `RunAll` throws the same exception and stops. A repository that one check cannot read usually fails the others too, and on a large or broken one each could first take its time to fail.
+  - **Proof.** `RunAllTests` has two snapshot tests: a clean repository, and the example of the spec, where two checks fail and the three after them still run. A snapshot of `RunAll` has one line for each result, with its files below it:
 
     ```text
     IsHealthy: False
@@ -83,45 +124,46 @@ Each task: write the spec's v1 test scenarios as failing snapshot tests (skip th
     ...
     ```
 
-  - Add a RunAll test to `ThisRepositoryTests`, beside the five check tests, sharing that project's `RunAll.IsHealthy.verified.txt`.
-  - Reword the comments that promise a shared handle: the class summary of each of the five check classes ("a later RunAll on one it opens once for every check"), and the remark beside the per-read `StatusOptions` in `NoUntrackedFilesCheck` and `NoUnstagedChangesCheck`, which says "checks run in parallel" and means that a `GitAssert` may be shared by tests that run in parallel.
-- [x] **T4.2 Run every test in parallel.** Both test projects switch to xUnit's parallel mode `all` (xUnit 4.0 and later), so tests in one class run at the same time too, not only classes against each other: `[assembly: Parallelization(Mode = ParallelMode.All)]` in a file of its own in each project, with the reason beside it (https://xunit.net/docs/running-tests-in-parallel). That makes the suite itself exercise a `GitAssert` shared between parallel tests, and exposes any state the tests share by accident.
-  - The current-directory tests keep their `DisableParallelization` collection. In this mode such a test is "guaranteed not to run in parallel against any other test", but the docs no longer say it runs after the parallel ones, so reword the comment in `NonParallelCollectionForCurrentDirectoryTests` that says so.
-  - Proof: the whole suite is green on several runs in a row, locally and on CI. A test that fails only in parallel is a finding: fix the test or the library, never opt the test out without a stated reason.
+    The message of each single result is left out, because the tests of the check pin it, and the last part repeats the failing ones.
+- [x] **T4.2 Run every test in parallel.** All tests run at the same time, also those of one class. So the suite itself shows that a `GitAssert` can be shared, and it finds state that tests share by accident.
+  - **What changed.** Both test projects set xUnit's [parallel mode](https://xunit.net/docs/running-tests-in-parallel) to `All` (`AssemblyParallelization.cs`). Two groups of tests still run alone: those that change the current directory, which belongs to the whole process, and those that measure time (T11.2).
+  - **Proof.** The whole suite is green several times in a row, locally and on CI. A test that fails only in parallel is a finding: the test or the library is fixed, and the test is not taken out of the parallel run without a stated reason.
 
 ## Phase 5: Integration tests with real Git
 
-The git CLI sets up the scenarios libgit2 cannot create, and checks what libgit2 reads against what real Git does. Only the tests run git; the library never does (spec, Goals). The tests are tagged as integration tests and run on CI with all the others. A missing or too old git fails them; it never skips them.
+Real Git sets up the scenarios that libgit2 cannot create, and shows whether libgit2 reads a repository as Git does. Only the tests run git; the library never does (spec, Goals). These tests are tagged as integration tests, and CI runs them with all the others.
 
-- [x] **T5.1 CliWrap git runner.** A test helper that runs git in a TempRepo through CliWrap, with a timeout so no process is left running, and with the CLI's version of `LibGit2Isolation`. Tests first: a git command run in a TempRepo changes what `RetrieveStatus` reports. The design follows the test suites of MinVer, gitoxide, and jj, and the git runner in WindowsFileManager (`tests/WinUiFileManager.Architecture.Tests/Git.cs`):
-  - Process handling:
-    - CliWrap alone, with no job object, so the runner also works on Linux (spec, Platforms);
-    - CliWrap's forceful token is the test's cancellation token linked with the runner's own timeout. Cancelling it kills git's whole process tree and waits until it has exited. Never use the graceful token: on Windows it starts a helper program to send Ctrl+C;
-    - stdout and stderr are read at the same time, as CliWrap does, because line-ending warnings fill the stderr pipe and would deadlock a runner that reads one stream after the other;
-    - standard input stays CliWrap's default, empty and closed, so git never waits for input;
-    - a tree kill misses a child whose parent has already exited. The children git is known to leave running are background maintenance, the fsmonitor daemon, and a credential-cache helper: the config values below turn off the first two, and the isolation removes the third.
-  - Git on the machine:
-    - a missing git, or one older than 2.32, fails the test with a message that says to install or update git. It never skips, because a skipped layer goes unnoticed. Git 2.32 is the first version that reads `GIT_CONFIG_GLOBAL`; an older one ignores it, and the tests would read the user's config;
-    - CI prints `git --version` in a step before the tests, so a failure after a runner image update can be traced to a git version. The integration tests run in the existing CI job, with every other test.
-  - Environment variables for every git call:
-    - every inherited variable whose name starts with `GIT_` is removed first (CliWrap removes a variable set to `null`). Inside a git hook, git can set `GIT_DIR` and `GIT_INDEX_FILE`, and they would send the command to this repository's index instead of the TempRepo's;
-    - `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL` set to the null device (`NUL` on Windows, `/dev/null` elsewhere), and `GIT_ATTR_NOSYSTEM=1`: the CLI's version of `LibGit2Isolation`;
-    - `XDG_CONFIG_HOME` set to an empty folder, because `GIT_CONFIG_GLOBAL` does not cover the user's global ignore and attributes files (`git/ignore` and `git/attributes` under `$XDG_CONFIG_HOME`, or under `~/.config`), and a global ignore rule changes what `git status` reports;
-    - `GIT_TERMINAL_PROMPT=0`, so git never asks for credentials;
-    - `GIT_EDITOR=true` and `GIT_SEQUENCE_EDITOR=true`, so `git commit` without `-m` or `git rebase -i` never waits for an editor, which on Windows can open a window on the user's desktop. No call can set its own `GIT_SEQUENCE_EDITOR`, so no test can edit a rebase todo list (T6.3 stops a rebase with a failing `--exec` instead);
-    - `GIT_OPTIONAL_LOCKS=0`, because `git status` otherwise rewrites the index;
-    - a fixed author and committer, with names, emails, and dates (`GIT_AUTHOR_*` and `GIT_COMMITTER_*`), so a commit is the same on every machine.
-  - Config values for every git call:
-    - `gc.auto=0` and `maintenance.auto=false`, so no background maintenance starts;
-    - `core.fsmonitor=false`, because the fsmonitor process outlives git and keeps the temp folder locked;
-    - `init.defaultBranch=main` and `commit.gpgsign=false`, so `git init` and `git commit` behave the same on every machine and git version.
-- [x] **T5.5 Git's own answer in script snapshots (do it before T5.2 to T5.4).** Before this task, a script's verified file held only the RunAll result, so whether git agrees is checked by hand, once, by whoever writes the file, with the git on their machine. Phase 5 exists to check libgit2 against real Git, so after RunAll, `ScriptTests` asks git the same questions about the same folder, and the verified file holds git's answer above the RunAll result.
-  - Two commands, both run through `GitCli.RunAsync` after RunAll, so a failing command fails the test:
-    - `git status --porcelain --untracked-files=all` shows untracked files (`??`), unstaged changes (`M` or `D` in the second column), and conflicts (unmerged lines such as `UU`, `AA`, `DU`, `UD`). `--untracked-files=all` lists untracked files one by one, as NoUntrackedFiles does. Porcelain v1, because git guarantees that its format does not change between git versions or with user config, and it is never translated, unlike plain `git status`.
-    - `git ls-files -i -c --exclude-standard` shows tracked files that match an ignore rule, which `git status` does not show (NoTrackedIgnoredFiles).
-    - NoOperationInProgress has no machine-readable answer from git: the plain `git status` text changes between git versions and is translated, so it stays out.
-  - Asking git changes nothing RunAll read: `GitCli` sets `GIT_OPTIONAL_LOCKS=0`, so `git status` does not rewrite the index.
-  - The format: each command on a line of its own, ending in `:`, then each line git printed, exactly as printed, indented by two spaces; a command that printed nothing is its line alone. A line of `---` ends git's block, because without it a command that printed nothing reads as the first line of the result (`git ls-files -i -c --exclude-standard: IsHealthy: False`). The RunAll result follows, as now. For `ScriptTests.Merge_conflict`:
+- [x] **T5.1 CliWrap git runner.** A test can run real `git` in its repository, and git neither hangs, nor opens a window, nor picks up a setting of the machine.
+  - **What was wrong.** libgit2 cannot set up every scenario, such as a rebase that stopped halfway. And a test that simply starts `git` can wait for ever for an editor, leave a process behind, or give another result on each machine, because it reads the developer's own settings.
+  - **What changed.** `GitCli` runs git through the CliWrap package. Its design follows the test suites of MinVer, gitoxide and jj.
+    - **Ending a call.** The test's cancellation token and a timeout both end it: git's whole process tree is killed, and the call waits until it is gone. CliWrap's softer way is never used, because on Windows it starts a helper program to send Ctrl+C. No Windows job object is used either, so the runner works on Linux too.
+    - **A process that outlives git.** Killing the tree misses a child whose parent has already ended. Git is known to leave three such children: background maintenance, the fsmonitor daemon and a credential-cache helper. The settings below turn off the first two, and hiding the user's config the third.
+    - **Reading the output.** Both output streams are read at the same time. A runner that reads one after the other hangs once line-ending warnings have filled the second. Git's input is empty and closed, so git never waits for it.
+    - **The git on the machine.** A missing git, or one older than 2.32, fails the test and says to install or update it. It never skips the test, because nobody notices a skipped layer. Git 2.32 is the first version that reads `GIT_CONFIG_GLOBAL`; an older one would read the user's own config. CI prints `git --version` before the tests, so a failure after an update of the runner image can be traced to it.
+    - **Environment variables.** Every inherited variable whose name starts with `GIT_` is removed first. Inside a git hook, `GIT_DIR` and `GIT_INDEX_FILE` would send the command to the repository of the hook. Then each call sets these:
+
+      | Variable | Why |
+      |---|---|
+      | `GIT_CONFIG_NOSYSTEM=1`, `GIT_ATTR_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL` set to the null device | Git does not read the settings of the machine and of the user. |
+      | `XDG_CONFIG_HOME` set to an empty folder | The settings in the row above do not cover the user's global ignore and attributes files, and an ignore rule there changes what `git status` reports. |
+      | `GIT_TERMINAL_PROMPT=0` | Git never asks for a password. |
+      | `GIT_EDITOR=true`, `GIT_SEQUENCE_EDITOR=true` | `git commit` without `-m` and `git rebase -i` never wait for an editor, which on Windows can open a window. The price: no test can edit the steps of a rebase (T6.3). |
+      | `GIT_OPTIONAL_LOCKS=0` | Without it, `git status` rewrites the index. |
+      | `GIT_AUTHOR_*`, `GIT_COMMITTER_*` | A fixed name, email and date, so a commit is the same on every machine. |
+
+    - **Settings, passed with `-c`:**
+
+      | Setting | Why |
+      |---|---|
+      | `gc.auto=0`, `maintenance.auto=false` | No background maintenance starts. |
+      | `core.fsmonitor=false` | That process outlives git and keeps the temporary folder locked. |
+      | `init.defaultBranch=main`, `commit.gpgsign=false` | `git init` and `git commit` do the same on every machine and in every git version. |
+
+  - **Proof.** `GitCliTests`. The first of them: after `git add`, libgit2 reads the file as added.
+  - T9.19 made the runner a package, `GitAssertions.Testing`, and T11.6 made it start the real `git.exe` on Windows.
+- [x] **T5.5 Git's own answer in script snapshots.** The expected file of a script scenario also shows what Git says about the same repository, so a reader sees at once whether the library agrees with it.
+  - **What was wrong.** The file held only the `RunAll` result. Whether Git agrees was checked by hand, once, by whoever wrote the file, with the git on their machine.
+  - **What changed.** After `RunAll`, the test asks git two questions about the same folder. Git's lines stand above the result, exactly as printed. For `Merge_conflict`:
 
     ```text
     git status --porcelain --untracked-files=all:
@@ -132,133 +174,114 @@ The git CLI sets up the scenarios libgit2 cannot create, and checks what libgit2
     Results (5):
     ...
     ```
-  - Tests first: write git's block into the three existing verified files by hand. `Committed_work` has both commands empty, `Merge_conflict` has `UU readme.txt`, and `Untracked_and_edited` has ` M readme.txt` and `?? tmp/notes.txt`. Then make `CheckResultSnapshot.VerifyScript` render them.
-  - Reading a snapshot: git's lines and the RunAll result must tell the same story. A person compares them, not the code: the mapping is not one-to-one (a staged change, `M ` or `A ` in the first column only, fails no check), and a check test asserts nothing but its snapshot. A script whose git block disagrees with its RunAll result is a finding: report it and decide with Maciek before the library changes.
-  - Git versions differ: on the development machine, Windows has git 2.56 and WSL has 2.34, and each CI runner has its own (CI prints `git --version`). Git's answer for the common cases has not changed in years; the known exceptions are line endings and ignore-rule corner cases, which T5.2 and T5.3 test. If two git versions print different blocks for one script, one verified file cannot match both. That is a finding too, decided with Maciek, for example a minimum git version for that script, or the newest git as the reference. Never scrub git's block, and never skip the script.
-  - Update AGENTS.md's script-scenario rule (the verified file holds git's block and the RunAll result, both written by hand first), and the summaries of `ScriptTests` and `VerifyScript`.
-  - Proof: green on Windows and on Ubuntu (WSL), two git versions apart, and on the three CI legs.
-- [x] **T5.6 Script instructions for spaces, more lines, and line endings (do it before T5.2).** `echo <content> <path>` writes one word and an LF, which cannot express a CRLF file (T5.2), an attribute line such as `* text=auto`, or a second ignore rule. Extend the script's own instructions, run in-process as `echo` is: no shell and nothing to install on a build machine. Real shell syntax (`>`, `>>`, globbing) was considered and rejected: it would change the existing scripts and invite shell expectations the parser does not meet.
-  - `echo "<text>" <path>`: content in double quotes may hold spaces, such as `echo "* text=auto" .gitattributes`. Unquoted content stays one word, as now. Quoted content cannot hold a double quote.
-  - `append <content> <path>`: adds the content and an LF to the end of the file, creating the file and its folders if needed. Content may be quoted, as for `echo`. Example: `echo bin/* .gitignore`, then `append !bin/keep.txt .gitignore`.
-  - `unix2dos <path>` and `dos2unix <path>`: rewrite the file with every line break as CRLF, or as LF, and nothing else changed; the names are the well-known tools', but the conversion runs in-process. The file is always rewritten, even when it already has those line breaks, so it gets a new write time, as a file saved unchanged does. A missing file is an error.
-  - A malformed line (an unclosed quote, a missing path, an unknown instruction) throws `InvalidOperationException` naming the script and the line, as now.
-  - Tests first, value tests in `GitScriptTests`: quoted content with spaces is written as one line; `append` adds a line to an existing file and creates a missing one; `unix2dos` and `dos2unix` convert every line break; each malformed line throws naming its line. The existing scripts and their verified files do not change.
-  - Update the summary of `GitScript` and the instruction list in AGENTS.md's script-scenario rule.
-- [x] **T5.2 Line endings against real Git (after T5.6).** Script scenarios, as in T5.3, that mirror the two NoUnstagedChanges autocrlf unit tests with real git. Git's own answer in the verified file (T5.5) shows whether `git status` agrees; a disagreement is a finding: report it and decide with Maciek before the library changes.
-  - A file committed with `core.autocrlf=true` from CRLF content, then rewritten with LF, fails NoUnstagedChanges as modified, as `NoUnstagedChanges_LineEndingsChangedWithAutoCrlf_FailsAsModified` does. Measured with Git for Windows 2.56.0: `git status` lists the file as modified, because its size no longer matches the size git cached, although `git diff` prints no change.
 
-    ```text
-    git init
-    git config core.autocrlf true
-    echo line windows.txt
-    unix2dos windows.txt
-    git add windows.txt
-    git commit -m "Add windows.txt"
-    dos2unix windows.txt
-    ```
-  - The same file saved unchanged, ending in `unix2dos windows.txt` instead of `dos2unix`, is healthy, as `NoUnstagedChanges_CrlfFileSavedUnchangedWithAutoCrlf_IsHealthy` is: git reads the file again and compares it with its CRLF turned back into LF.
-- [x] **T5.7 Line endings set by `.gitattributes` and `core.autocrlf=input` against real Git (after T5.2).** Many .NET repositories set line endings with `* text=auto` in `.gitattributes`, as the Visual Studio template does, instead of `core.autocrlf`; Linux and macOS users usually set `core.autocrlf=input`. Script scenarios, as in T5.2, with the T5.6 instructions. Each commits its `.gitattributes` too, so only NoUnstagedChanges can fail. Git's answers below were measured with Git for Windows 2.56.0 and with git 2.34.1 on Ubuntu (WSL), which agree; a RunAll result that disagrees with git's block is a finding: report it and decide with Maciek before the library changes.
-  - `* text=auto`, a file committed from CRLF content (`echo`, `unix2dos`, `git add`, `git commit`), then rewritten with LF (`dos2unix`): `git status` lists it as modified, so NoUnstagedChanges fails. Saved unchanged instead (`unix2dos` again): healthy.
-  - `*.txt eol=crlf`, the same file rewritten with LF: modified.
-  - `git config core.autocrlf input`, the same file rewritten with LF: modified. Saved unchanged: healthy.
-  - A file committed with CRLF before any rule, so the committed version holds CRLF; then `echo "* text=auto" .gitattributes`, committed; then the file saved unchanged: healthy. Git does not normalize a file whose committed version already holds CRLF until `git add --renormalize` is run, and libgit2 may not follow that rule, which makes this the likeliest disagreement.
+    - `git status` shows untracked files (`??`), unstaged changes (`M` or `D` in the second column) and conflicts (`UU`, `AA`, `DU`, `UD`). With `--porcelain`, its format is the same in every git version and language. With `--untracked-files=all`, it lists untracked files one by one, as NoUntrackedFiles does.
+    - `git ls-files` shows the tracked files that match an ignore rule, which `git status` does not show.
+    - Nothing asks about an operation in progress, such as a rebase. Only the plain text of `git status` names one, and that text changes between git versions and is translated.
+    - The line `---` ends git's part. Without it, a command that printed nothing would read as the first line of the result: `git ls-files -i -c --exclude-standard: IsHealthy: False`.
+    - Asking changes nothing, because `GitCli` keeps `git status` from rewriting the index (`GIT_OPTIONAL_LOCKS=0`).
+  - **Who compares the two.** A person, not the code. They do not match line by line: a staged change (`M ` or `A `) fails no check. A script whose two parts disagree is a finding, and so is one for which two git versions print different lines. Git's part is never edited to hide it, and the script is never skipped.
+  - **Proof.** The script tests pass with git 2.56 on Windows, with git 2.34 on WSL, and on the three systems of CI.
+- [x] **T5.6 Script instructions for spaces, more lines, and line endings.** A script can write every file that the scenarios of T5.2 and T5.3 need.
+  - **What was wrong.** `echo <content> <path>` writes one word and a line break. So no script could write a CRLF file, a line with a space such as `* text=auto`, or a second ignore rule.
+  - **What changed.** Quotes, and three more instructions. They run inside the test, so nothing has to be installed:
 
-    ```text
-    git init
-    echo line windows.txt
-    unix2dos windows.txt
-    git add windows.txt
-    git commit -m "Add windows.txt with CRLF"
-    echo "* text=auto" .gitattributes
-    git add .gitattributes
-    git commit -m "Normalize line endings"
-    unix2dos windows.txt
-    ```
-- [x] **T5.3 Ignore rules against real Git.** Script scenarios (`tests/GitAssertions.Tests/Scripts`, one `ScriptTests.<Name>.script.txt` and its `.verified.txt` each), whose RunAll result agrees with git's own answer in the same verified file (T5.5). Write each verified file by hand from the spec first. A result that disagrees with git is a finding: report it and decide with Maciek before the library changes.
-  - A file committed before its ignore rule was added fails NoTrackedIgnoredFiles.
-  - A file force-added with `git add -f` fails NoTrackedIgnoredFiles.
-  - A tracked `bin/` folder, then `bin/` ignored, fails with the folder grouped (`bin/ (<k> files)`), as the spec's template shows.
-  - The fix: `git rm -r --cached` on the ignored file and folder, then a commit, ends healthy.
-  - The ignore rule in `.git/info/exclude` (`echo *.log .git/info/exclude`) instead of `.gitignore` fails the same way.
-  - The ignore rule in the file named by `git config core.excludesFile <file>` fails the same way. Check how a relative path in `core.excludesFile` resolves in git and in libgit2 before choosing the path the script gives.
-  - Negated rules, where libgit2 is likeliest to differ from git. Each script commits the files, then writes and commits `.gitignore` (`echo`, then `append` for the second rule), so only NoTrackedIgnoredFiles can fail. Git's answers below were measured with Git for Windows 2.56.0 and with git 2.34.1 on Ubuntu (WSL), which agree:
-    - `debug.log` and `keep.log` tracked, then `*.log` and `!keep.log`: `git ls-files -i -c --exclude-standard` lists `debug.log` only, so the check lists `debug.log` alone (mirrors `NoTrackedIgnoredFiles_FileBroughtBackByNegatedRule_IsHealthy`, with a second file that stays ignored).
-    - `bin/keep.txt` and `bin/app.dll` tracked, then `bin/*` and `!bin/keep.txt`: git lists `bin/app.dll` only. The check lists it alone, not grouped, because `bin/` holds a tracked file it does not report (mirrors `NoTrackedIgnoredFiles_FolderContentsIgnoredButOneFileKept_ListsOnlyTheIgnoredFile`).
-    - The same files, then `bin/` and `!bin/keep.txt`: git lists both, because a file cannot be brought back when its folder is ignored (gitignore documentation). The check lists the folder grouped, `bin/ (2 files)`. This is the classic trap, and the likeliest place for libgit2 to bring the file back where git does not.
-- [x] **T5.4 Operations left in progress by real Git.** Script scenarios, as in T5.3, of operations an agent stops halfway, and of their ends. The conflicting `git merge` is there already (`ScriptTests.Merge_conflict`).
-  - A conflicting `git rebase` fails NoConflicts and NoOperationInProgress, with the rebase Fix lines.
-  - A conflicting `git rebase --apply` fails the same way. Each kind of rebase leaves a different state, and the check maps all three to `rebase` (measured with Git for Windows 2.56.0): a plain `git rebase` leaves `.git/rebase-merge/` with an `interactive` file, which libgit2 reports as `RebaseInteractive`; `--apply` leaves `.git/rebase-apply/`, reported as `Rebase`; LibGit2Sharp's own rebase, in the unit tests, gives `RebaseMerge`. With this scenario, every rebase state the check maps is tested.
-  - The same rebase resolved (`echo`, `git add`, `git rebase --continue`) ends healthy: the "broken, then fixed" story.
-  - A conflicting merge resolved and staged but not committed passes NoConflicts and fails NoOperationInProgress.
-  - A conflicting cherry-pick of one commit, and a conflicting revert of one commit, fail with the cherry-pick and revert Fix lines. Several commits are T6.1.
-  - A delete/modify conflict, `git rm` on one branch and an edit on the other, lists the file in NoConflicts.
-  - A conflicting `git stash pop` leaves the file conflicted with no operation in progress: NoConflicts fails, NoOperationInProgress passes. libgit2 cannot set this up the way git does.
-  - The aborted merge stays in T6.4.
+    | Instruction | What it does |
+    |---|---|
+    | `echo "* text=auto" .gitattributes` | Content in double quotes may hold spaces, but no double quote. |
+    | `append !bin/keep.txt .gitignore` | Adds a line to the end of a file. It creates the file and its folder when they are missing. |
+    | `unix2dos <path>`, `dos2unix <path>` | Writes the file again with every line break as CRLF, or as LF, and nothing else changed. A file that already has those line breaks is written again too, so it gets a new time, as a file that was saved unchanged does. |
+
+    A line that makes no sense, such as one with an unclosed quote, stops the test and names the script and the line.
+  - **Why not a real shell.** `>`, `>>` and wildcards would have changed the scripts that were already there, and a reader would expect more of a shell than a small parser can do.
+  - **Proof.** `GitScriptTests`.
+- [x] **T5.2 Line endings against real Git.** Real Git confirms what NoUnstagedChanges says when Git converts line endings, as Git for Windows does with `core.autocrlf=true`.
+  - **What was wrong.** Two unit tests covered it, `NoUnstagedChanges_LineEndingsChangedWithAutoCrlf_FailsAsModified` and `NoUnstagedChanges_CrlfFileSavedUnchangedWithAutoCrlf_IsHealthy`. They show what libgit2 answers, not whether Git agrees.
+  - **What changed.** The same two cases as scripts. In both, a file with CRLF line endings is committed first:
+    - `Autocrlf_file_rewritten_with_lf`: the file is then written with LF. `git status` lists it as modified, because its size is not the one Git remembers, although `git diff` prints no change (git 2.56.0). The check fails too.
+    - `Autocrlf_file_saved_unchanged`: the file is saved with the same bytes. Git reads it again, turns its CRLF into LF, and finds what was committed. The check passes.
+  - **Proof.** In both verified files, git's part and the result agree.
+- [x] **T5.7 Line endings set by `.gitattributes` and `core.autocrlf=input` against real Git.** The cases of T5.2, for the other usual ways to set line endings: `* text=auto` in `.gitattributes`, as in the Visual Studio template, and `core.autocrlf=input`, as on Linux and macOS.
+  - **What changed.** Six scripts. In each, a file with CRLF line endings is committed first:
+
+    | Script | Setting | What happens to the file | `git status` |
+    |---|---|---|---|
+    | `Text_auto_file_rewritten_with_lf` | `* text=auto` | written with LF | modified |
+    | `Text_auto_file_saved_unchanged` | `* text=auto` | saved unchanged | clean |
+    | `Eol_crlf_file_rewritten_with_lf` | `*.txt eol=crlf` | written with LF | modified |
+    | `Autocrlf_input_file_rewritten_with_lf` | `core.autocrlf=input` | written with LF | modified |
+    | `Autocrlf_input_file_saved_unchanged` | `core.autocrlf=input` | saved unchanged | clean |
+    | `Text_auto_added_after_crlf_commit` | `* text=auto`, added after the file was committed | saved unchanged | clean |
+
+    The last one was the likeliest to differ. The committed version itself holds CRLF there, and Git leaves such a file alone until someone runs `git add --renormalize`. libgit2 does the same.
+  - **Proof.** The check agrees with git in all six, with git 2.56.0 and 2.34.1.
+- [x] **T5.3 Ignore rules against real Git.** Real Git confirms which tracked files match an ignore rule, the question of NoTrackedIgnoredFiles.
+  - **What changed.** Nine scripts. Git's answer comes from `git ls-files -i -c --exclude-standard`.
+
+    | Script | What happens | The check lists |
+    |---|---|---|
+    | `Committed_before_ignore_rule` | `debug.log` is committed, then `*.log` is ignored | `debug.log` |
+    | `Force_added_file` | `*.log` is ignored, then `git add -f debug.log` | `debug.log` |
+    | `Tracked_folder_then_ignored` | files in `bin/` are committed, then `bin/` is ignored | `bin/ (3 files)`, the folder as one entry |
+    | `Ignored_files_removed_from_index` | the fix is applied: `git rm -r --cached`, then a commit | nothing |
+    | `Rule_in_info_exclude` | the rule is in `.git/info/exclude`, the ignore file of this clone alone | `debug.log` |
+    | `Rule_in_core_excludes_file` | the rule is in the file that `core.excludesFile` names, by a path relative to the root of the repository | `debug.log` |
+    | `Negated_rule_keeps_one_log` | `*.log`, then `!keep.log` | `debug.log`, but not `keep.log` |
+    | `Negated_rule_keeps_one_file_in_folder` | `bin/*`, then `!bin/keep.txt` | `bin/app.dll`, and not the folder, because `bin/keep.txt` stays |
+    | `Negated_rule_under_ignored_folder` | `bin/`, then `!bin/keep.txt` | `bin/ (2 files)`, with `keep.txt` |
+
+    The last one is a well-known trap: `!bin/keep.txt` looks as if it kept the file, but [a file cannot be brought back when its folder is ignored](https://git-scm.com/docs/gitignore).
+  - **Proof.** The check agrees with git in all nine, with git 2.56.0 and 2.34.1. T9.22 found `!` rules that libgit2 does read wrongly, and gives them back.
+- [x] **T5.4 Operations left in progress by real Git.** Real Git confirms what the checks say about an operation that stopped halfway, and about one that was finished.
+  - **What changed.** Eight scripts, next to `Merge_conflict`, which was there already:
+
+    | Script | What happens | What fails |
+    |---|---|---|
+    | `Rebase_conflict` | `git rebase` stops on a conflict | NoConflicts and NoOperationInProgress |
+    | `Rebase_apply_conflict` | the same with `git rebase --apply` | both |
+    | `Rebase_conflict_resolved` | the same conflict, resolved and continued | nothing |
+    | `Cherry_pick_conflict` | a cherry-pick of one commit stops on a conflict | both |
+    | `Revert_conflict` | a revert of one commit stops on a conflict | both |
+    | `Delete_modify_conflict` | one branch deletes a file, the other edits it, and `git merge` stops | both |
+    | `Merge_resolved_not_committed` | the conflict of a merge is resolved and staged, but not committed | NoOperationInProgress |
+    | `Stash_pop_conflict` | `git stash pop` stops on a conflict | NoConflicts, because a stash leaves no operation open |
+
+  - **Three kinds of rebase.** Each leaves other files in `.git`, and libgit2 has a name for each: `RebaseInteractive` for a plain `git rebase`, `Rebase` for `git rebase --apply`, and `RebaseMerge` for LibGit2Sharp's own rebase, which the unit tests use (git 2.56.0). The check calls all three a rebase, and each has a test.
+  - **Proof.** In every verified file, git's part and the result agree. A cherry-pick or a revert of several commits is T6.1, and an aborted merge is T6.4.
 
 ## Phase 6: Accurate messages
 
-Small tasks, one commit each, so that no message misleads: each one names a state the checks report generically today, or fixes advice that does not fit. A scenario libgit2 cannot set up is tested with real Git only (Phase 5), never by writing Git's state files by hand.
+Messages that mislead nobody. Each task gave a name to a state that the checks reported only in general words, or corrected advice that did not fit. A state that libgit2 cannot set up is made with real Git (Phase 5), never by writing Git's own files by hand.
 
-- [x] **T6.1 Multi-commit cherry-pick and revert.** libgit2 reports `CherryPickSequence` and `RevertSequence`, which T3.5 prints with the generic message. Map them to `cherry-pick` and `revert`, with the same Fix lines. Tests with real Git only, because libgit2 has no sequencer: `git cherry-pick A B` and `git revert A B`, each with a conflict in the first commit.
-- [x] **T6.2 Bisect.** libgit2 reports `Bisect`, which T3.5 prints with the generic message. Name it, with the fix `git bisect reset`; write its message template in the spec first. Test with real Git only, because libgit2 has no bisect: `git bisect start`, `git bisect bad`, `git bisect good <commit>`.
-- [x] **T6.3 Operations stopped without a conflict.** An operation can stop with no conflict: `git merge --no-commit` stops before the merge commit and reports `Merge`; an interactive rebase stops at an `edit` step, or after an `--exec` command fails, and reports `RebaseInteractive`. T3.5's Fix line, "once all conflicts are resolved and staged", then tells the reader to resolve conflicts that do not exist. The commands after it stay right.
-  - Decided: one wording for every operation, "all" becomes "any": `Fix: once any conflicts are resolved and staged, run:`. The check does not tell the two cases apart, because the state cannot: a merge reports `Merge` with or without a conflict, and a rebase stopped on a conflict reports `RebaseInteractive`, the same as one stopped without. Nothing is lost when there are conflicts: NoConflicts' own block in the `RunAll` message already says to resolve them and run `git add`.
-  - Change the template and the example in the spec (NoOperationInProgress) first, then the code, then every verified file that holds the old line: T3.5's, and the `Merge_conflict` script's.
-  - Test `merge --no-commit` in-process, with `MergeOptions.CommitOnSuccess = false`. The branches must have diverged: a fast-forward makes no merge commit, so nothing is left in progress.
-  - Test the rebase stop with a script, because libgit2 has no interactive rebase. Use a failing `--exec`, not an `edit` step: an `edit` step needs an edited todo list, and the script runner sets `GIT_SEQUENCE_EDITOR=true`, which overrides any `-c sequence.editor` a script line could pass. Measured on git 2.56.0 and 2.34.1: both stop with exit code 1 (the script runner logs it and goes on), leave `.git/rebase-merge/interactive`, which libgit2 reports as `RebaseInteractive`, and both git commands print nothing. The rebase stops even when the branch already sits on `main`'s tip.
+- [x] **T6.1 Multi-commit cherry-pick and revert.** When `git cherry-pick A B` or `git revert A B` stops on a conflict, the message names the cherry-pick or the revert, and its commands.
+  - **What was wrong.** libgit2 has names of their own for these two, `CherryPickSequence` and `RevertSequence`. The check knew only those of a single commit, so it printed its general message:
 
     ```text
-    # A rebase whose --exec command fails stops after the commit, with no conflict, and leaves the rebase open.
-    git init
-    echo one a.txt
-    git add a.txt
-    git commit -m "Add a.txt"
-    git switch -c feature
-    echo two b.txt
-    git add b.txt
-    git commit -m "Add b.txt"
-    git rebase -x "exit 1" main
+    NoOperationInProgress: a Git operation (CherryPickSequence) is in progress.
+    Fix: run "git status" to see how to finish or abort it.
     ```
 
-    The verified file, written by hand first:
+  - **What changed.** Both now give the same message as for a single commit.
+  - **Proof.** The scripts `Cherry_pick_sequence_conflict` and `Revert_sequence_conflict`. They need real Git, because libgit2 cannot pick or revert several commits in one go.
+  - Still missed: a conflict that was finished with `git commit` while more commits wait (T9.32).
+- [x] **T6.2 Bisect.** A bisect that nobody ended is named, with the command that ends it, `git bisect reset`. A bisect searches for the commit that broke something, and until it ends, an old commit is checked out. Before this task the check printed its general message (see T6.1). Proof: the script `Bisect_in_progress`, with real Git, because libgit2 has no bisect.
+- [x] **T6.3 Operations stopped without a conflict.** The message no longer sends the reader looking for conflicts that do not exist.
+  - **What was wrong.** The Fix began with "once all conflicts are resolved and staged". But an operation can stop without one: `git merge --no-commit` stops before it commits, and an interactive rebase stops at an `edit` step, or when a command given with `--exec` fails.
+  - **What changed.** "all" became "any", for every operation:
 
     ```text
-    git status --porcelain --untracked-files=all:
-    git ls-files -i -c --exclude-standard:
-    ---
-    IsHealthy: False
-    Results (5):
-      NoUntrackedFiles: IsHealthy True, Files (0):
-      NoUnstagedChanges: IsHealthy True, Files (0):
-      NoConflicts: IsHealthy True, Files (0):
-      NoOperationInProgress: IsHealthy False, Files (0):
-      NoTrackedIgnoredFiles: IsHealthy True, Files (0):
-    Failures (1):
-      NoOperationInProgress
-    Message:
-    1 of 5 Git checks failed.
-
     NoOperationInProgress: a rebase is in progress.
     Fix: once any conflicts are resolved and staged, run:
       git rebase --continue
-    Or abort it:
-      git rebase --abort
     ```
-- [x] **T6.4 Aborted operation passes.** Tests first: a conflicting rebase aborted with LibGit2Sharp's `Rebase.Abort()` passes NoOperationInProgress, and so does a conflicting merge aborted with `git merge --abort` (real Git, because LibGit2Sharp has no merge abort).
-- [x] **T6.5 Unborn HEAD.** A repository with no commits passes every check and RunAll. NoConflicts has this scenario already; add it, on `TempRepo.CreateUnborn`, to NoUntrackedFiles, NoUnstagedChanges, NoOperationInProgress, NoTrackedIgnoredFiles, and RunAll.
-- [x] **T6.6 Intent-to-add.** A file recorded with `git add -N` is reported as `modified` and offered `git restore`, which empties it, because the index holds it with no content. Measured on git 2.56.0: `git status --porcelain` prints ` A notes.txt`, and `git status` lists it as `new file` under "Changes not staged for commit"; `git commit` refuses with "no changes added to commit"; `git add -- notes.txt` stages it (`A `); `git restore -- notes.txt` exits 0 and leaves the file empty, still ` A`, so the check keeps failing after the advice destroyed the work.
-  - Decided: a kind of its own, `new (intent to add)`, offered `git add` and no discard line. It matches git's ` A` and "new file", so a script's git block and its `RunAll` result tell the same story.
-  - Fix lines take only some entries' paths: `git add` lists every entry, `git restore` lists every entry but the intent-to-add ones, and the discard line is left out when no path is left for it. Write the template and an example in the spec (NoUnstagedChanges) first:
 
-    ```text
-    NoUnstagedChanges: 2 files have unstaged changes.
-      modified: readme.txt
-      new (intent to add): notes.txt
-    Fix:
-      git add -- readme.txt notes.txt
-    Or discard the changes:
-      git restore -- readme.txt
-    ```
+    One wording serves both cases, because the check cannot tell them apart: libgit2 reports a merge as `Merge` and a plain rebase as `RebaseInteractive`, with a conflict or without. When there is one, NoConflicts reports it and says to resolve it, so nothing is lost.
+  - **Proof.** A unit test of `merge --no-commit`, on two branches that both have new commits, because a fast-forward leaves nothing in progress. And the script `Rebase_exec_fails`: `git rebase -x "exit 1" main` stops even when the branch is already up to date with `main` (git 2.56.0 and 2.34.1). It does not use an `edit` step, because no test can edit the steps of a rebase (T5.1).
+- [x] **T6.4 Aborted operation passes.** Two tests show that an operation leaves nothing to report once it is aborted: a rebase, aborted with LibGit2Sharp's `Rebase.Abort()`, and a merge, aborted with `git merge --abort`. The merge is a script, `Merge_conflict_aborted`, because LibGit2Sharp cannot abort one.
+- [x] **T6.5 Unborn HEAD.** A repository without a commit, as `git init` leaves it, passes every check and `RunAll`. Git calls this state an unborn `HEAD`: a branch is checked out, but it has no commit yet. The library was right already, and only NoConflicts had a test for it. Proof: a test for each other check and for `RunAll`, on `TempRepo.CreateUnborn`.
+- [x] **T6.6 Intent-to-add.** A file recorded with `git add -N` gets a name of its own in the message, and no advice that would empty it.
+  - **What was wrong.** `git add -N notes.txt` announces a new file: Git puts it into the index, but without its content. The check called it `modified` and offered `git restore`, which then overwrote the file with that empty content. Git reported no error, and the check still failed.
+  - **What changed.** The file is listed as `new (intent to add)`, close to git's own words, `new file`. Only `git add` is offered:
 
     ```text
     NoUnstagedChanges: 1 file has unstaged changes.
@@ -267,48 +290,52 @@ Small tasks, one commit each, so that no message misleads: each one names a stat
       git add -- notes.txt
     ```
 
-  - Remove the limitation where it is stated: the README's list of what `NoUnstagedChanges` does not support yet, the spec's sentence that intent-to-add is not supported in v1, and its entry in the spec's list of later features. Add the kind to the spec's entry kinds of NoUnstagedChanges.
-  - LibGit2Sharp does not expose the intent-to-add flag, so the file is recognized by its state: not in HEAD, the empty blob in the index, and changed in the working tree. In-process tests stage the empty blob, which libgit2 reads as it reads a real `git add -N`.
-  - The same state comes from an empty file staged with a plain `git add` and written afterwards. Measured: git prints `AM notes.txt`, and `git restore` empties that file too. It gets the same kind and the same advice: dropping the discard line protects it as well, and the name is the one inaccuracy, accepted.
-  - Known gap, accepted: an empty file recorded with `git add -N` matches the empty blob in the index, so nothing marks it as changed. Git prints ` A empty.txt` (measured); the library cannot tell it from an empty file staged with `git add`, which is healthy, and passes it. No content can be lost. Pin it in a script whose `#` comment names the gap, so the disagreement in its verified file is a recorded decision, not a finding.
-  - Tests with real Git, as scripts: one file recorded with `git add -N` (no discard line); the same file next to a tracked file that was edited (the discard line lists only the edited file); and the empty-file gap above.
+    When an edited file is listed too, the line about discarding changes comes back, for that file.
+  - **How the check knows.** LibGit2Sharp does not show the mark that `git add -N` sets. So the check goes by the state of the file: it is not in the last commit, it is empty in the index, and it has changed on disk.
+    - An empty file that was staged with a plain `git add`, and written afterwards, looks the same. It gets the same name, which is not quite right for it. The advice is right: `git restore` would empty that file too.
+    - An empty file recorded with `git add -N` is missed, although `git status` shows ` A empty.txt`. It cannot be told from an empty file staged with `git add`, which is healthy, and it has no content to lose. This gap is accepted.
+  - **Proof.** The scripts `Intent_to_add_file`, `Intent_to_add_next_to_edited_file` and `Intent_to_add_empty_file`, whose comment explains the gap. The unit tests stage an empty file, which libgit2 reads in the same way. Measured with git 2.56.0.
 
 ## Phase 7: Security
 
-Closed on 2026-11-24. Its open tasks moved on: T7.8 is T9.8, and T7.9 is T9.9; T7.3, later T9.7, was deleted (see the top of this file).
+What happens with a file name that a shell would run, a repository that names programs for Git to start, and a GitHub Action that changes under our feet. What the library protects against, and what it does not, is in the spec (Security).
 
-- [x] **T2.3 Shell-safe paths and output limits.** Message formatting follows the spec's Security > Shell-safe paths and Output limits. Tests first:
-  - A path with `$(...)`, a backtick, `;`, `&`, `|`, `%`, `"`, `'`, `*`, or a leading `:` is listed as an entry but left out of every command, and appears in the unsafe-path note.
-  - Newline, tab, carriage return, ESC, and a bidirectional override in a path are printed escaped (`\n`, `\t`, `\r`, `\u{001B}`, `\u{202E}`), so each entry stays on one line; a literal backslash prints as `\\`.
-  - When no listed path is safe, the message has no command lines, only the note.
-  - A 300-character path is shortened in entries (first 100 + `...` + last 60) and left out of commands.
-  - A message that would exceed 16,000 characters is cut at a full line and ends with `  ...message truncated.`
-  - `Files` still holds the raw, untruncated paths.
-- [x] **T2.4 Hostile-repo safety.** Prove the library never runs anything the repository asks for (spec, Security > Untrusted repositories and libgit2). No library change is expected: libgit2 runs no hooks, no external filter drivers, and no fsmonitor, and the library registers no filters and never calls `GlobalSettings`. If a test below finds that something ran, stop and report it: the library does not change in this task. Tests first, in a new `HostileRepositoryTests`.
-  - **Traps.** A test helper arms a `TempRepo` with six traps. Each one, when it runs, creates a marker file named after itself (`pre-commit`, `post-checkout`, `clean`, `smudge`, `process`, `fsmonitor`) in one marker folder:
-    - hooks: `.git/hooks/pre-commit` and `.git/hooks/post-checkout`, `#!/bin/sh` scripts written with `Lf` line breaks, made executable with `File.SetUnixFileMode` where the platform has the bit (`!OperatingSystem.IsWindows()`);
-    - a clean/smudge filter driver: `.gitattributes` gives `trapped.txt` `filter=trap`, and `.git/config` sets `filter.trap.clean` and `filter.trap.smudge` to a command that creates its marker and passes the content through, such as `touch '<marker>'; cat`;
-    - a process filter driver: a second driver, `filter.trapprocess.process`, on a second file (`processed.txt filter=trapprocess`). Git runs a driver's `process` command instead of its `clean` and `smudge` when it has one, so one driver cannot test both;
-    - fsmonitor: `core.fsmonitor` set to the path of a hook script. `git status` itself runs it, so it is the one trap a status read sets off. The first text of this task named only hooks and filters; fsmonitor is added because the spec and the README statement name it.
-  - The marker folder is outside the working tree, under `.git`, so a marker can never show up as an untracked file, and it goes with the `TempRepo`. Every script names its marker by absolute path, with forward slashes and in single quotes, so a trap that ran from another working directory would still write where the test looks, and `sh` on Windows reads `C:/...`.
-  - Order: commit `trapped.txt`, `processed.txt`, and `.gitattributes` first, then write the hooks and the config, then edit both files, so their stat no longer matches the index and a reader like `git status` must read them through the filters.
-  - **Control tests first**, value tests with Shouldly: a theory over the six traps. Each case arms the whole repository, runs the git command that sets its trap off, and asserts that its marker exists. Without them, a trap built wrong (a CR after the shebang, no executable bit, a path the shell misreads) never fires, and the safety test passes for nothing. Commands, to be measured: `git status` for `clean`, `process`, and `fsmonitor`; `git commit --allow-empty -m <message>` for `pre-commit`; `git checkout -- trapped.txt` for `smudge` and `post-checkout`.
-    - `GitCli` puts `-c core.fsmonitor=false` in front of every command, and a command-line `-c` beats the repository's config. The fsmonitor case passes its own `-c core.fsmonitor=<hook>` after it, which wins (measured on git 2.56 and 2.34.1). A hook path starts no daemon, so the reason `GitCli` turns fsmonitor off does not apply. The hook's path is relative to the working tree, where git runs it from (measured, from a subfolder too), so `core.fsmonitor=.git/trap-fsmonitor` needs no quoting.
-    - The process trap answers the filter protocol's handshake with one packet git does not expect (`printf 0005x`), so git reports an error and goes on. Every case runs through `GitCli.RunLineAsync`, which does not throw, and checks only the marker. Measured: a trap that exits without a word, as the first text of this task had it, makes git 2.34.1 (Ubuntu 22.04 in WSL) stop with `fatal: the remote end hung up unexpectedly` before the clean filter, the hooks, and the checkout finish, so the other cases failed there; git 2.56 on Windows only reports an error.
-  - **Safety test**, a value test: arm the whole repository, then `GitAssert.Open(root)` and `RunAll()`, which runs every check as if each were called on its own. The marker folder must be empty (`Directory.GetFiles(markers).ShouldBeEmpty()`), so a failure names the traps that fired. It asserts nothing about the result, not even with a snapshot: the check tests pin results, and a snapshot here would suggest the test is about them and repeat those tests (decided 2026-11-23). An exception from `Open` or `RunAll` still fails it.
-  - **Owner validation**, a value test: after `Open` and `RunAll`, `GlobalSettings.GetOwnerValidation()` is still true. The setting is process-wide, so no test may change it. A repository owned by another user, which would show the validation at work, needs root or admin to set up and is not tested; the test's header says so.
-  - **AGENTS.md**: add the exception to the snapshot rule, beside "Tests of `Open`, of exceptions, and of `CheckResult` itself stay value tests with Shouldly": a test that runs checks only to drive the library through a scenario, and proves something else, such as that no hook or filter ran, asserts only that, never the check's result.
-  - **README**: a Security section that says, in short, what the spec says under Security > Untrusted repositories and libgit2: the library never runs hooks, filter drivers (clean, smudge, process), fsmonitor, or any other command a repository asks for, and leaves libgit2's repository owner validation (`safe.directory`) switched on; libgit2's settings belong to the whole process, so a filter the caller's own code registered runs during the checks, and owner validation it switched off stays off; `Open` refuses a repository whose own files name a network share, because opening one could send the user's credentials to that server (T7.12), and a symlink inside `.git` is not checked, so the checks are meant for repositories cloned or created on this machine; and opening a hostile repository still runs libgit2's native parsing code.
-- [x] **T7.1 Supply chain: SHA-pinned actions.** Pin every action in the workflows to a full commit SHA, with its exact release in a comment: `uses: actions/checkout@<40 hex digits> # v7.x.y`. A tag such as `v7` is a pointer that whoever controls the action's repository can move, and every run then executes the commit it points to, with no change in this repository; a commit SHA names one exact content and cannot be moved. In March 2025 the tags of `tj-actions/changed-files` were moved to a malicious commit (CVE-2025-30066). Today `ci.yml` uses `actions/checkout@v7` and `actions/setup-dotnet@v6`. Proof: a green CI run with every `uses:` pinned.
-  - Take each SHA from the action's own repository and its exact release tag, not the major tag: `gh api repos/actions/checkout/commits/v7.x.y --jq .sha`. The commits endpoint resolves an annotated tag to its commit, whose SHA is the one to pin; the tag object's own SHA is not a commit. Never copy a SHA from elsewhere: GitHub also serves a commit from any fork of the repository under the original's name, so a SHA from a fork would run the fork's code.
-  - The version comment is what Dependabot (T7.2) reads to move the SHA and the comment together when a release comes out.
-  - A pin covers only the action's own code. What the action downloads as it runs, such as the .NET SDK that `setup-dotnet` installs, is not pinned by it.
-  - No NuGet lock files; the spec (Security > Supply chain) says why.
-- [x] **T7.2 Dependabot** for NuGet and GitHub Actions: `.github/dependabot.yml` with the `nuget` and `github-actions` ecosystems, both at `/`, on a weekly schedule, with the analyzer packages in one group. Proof: the file exists, Dependabot's first update check runs (Insights > Dependency graph > Dependabot), and its first NuGet PR edits `Directory.Packages.props`, where the versions are. Dependabot alerts and security updates are switched on in the repository's settings, not in the file, by the repository's owner.
-  - Ignore `Verify.XunitV3`: it is pinned to `[32.0.0]`, its last free version (`Directory.Packages.props`), and Dependabot would propose the next one every week.
-  - With SHA-pinned actions (T7.1), Dependabot moves each SHA and its version comment together.
-  - Dependabot is the whole policy for libgit2 too (spec, Security > Supply chain).
-- [x] **T7.7 A destructive alternative is said in words, never given as a command.** `git clean -f` deletes untracked files, and `git restore` overwrites edits; neither can be undone, because Git never stored that content. Today both are ready-to-paste command lines, and an agent told to make the tests green may run whichever line passes fastest. Decided (2026-11-23): drop both command lines. The message says what can be done, warns that it cannot be undone, and says that an agent may need a person to confirm it. It names no command, so nothing can be pasted, and an agent is not pointed at a broader one such as `git clean -fd`. Write the templates and the examples in the spec first (Common format, NoUntrackedFiles, NoUnstagedChanges, and the Shell-safe paths example):
+- [x] **T2.3 Shell-safe paths and output limits.** A file name can neither turn an offered command into another one, nor flood the output.
+  - **What was wrong.** A file name can hold almost any character. For a file named `$(touch pwned).txt`, the Fix would be `git add -- "$(touch pwned).txt"`, and a shell runs `touch pwned`, also inside the quotes. A name with a line break looks like two files, and one with a control character can change what the terminal shows.
+  - **What changed.**
+    - **Unsafe names.** A path with a character that means something to a shell or to git, such as `$`, a backtick, `;`, `&`, `|`, `%`, a quote, `*` or a `:` in front, is listed, but no command takes it. A note below the commands names it, to be handled by hand. When every path is unsafe, there is only the note.
+    - **Invisible characters.** A line break, a tab, the escape character and the ones that reverse the direction of the text print as `\n`, `\t`, `\u{001B}` and `\u{202E}`, and a backslash as `\\`. So an entry always stays on one line.
+    - **Long paths.** A path of more than 200 characters prints as its first 100, `...` and its last 60, and no command takes it.
+    - **Long messages.** A message of more than 16,000 characters is cut after a full line, and ends in `  ...message truncated.`
+    - `Files` still holds every path, whole and unchanged.
+  - **Proof.** `FailureMessageSafetyTests`, on results written by hand, because Windows cannot store most of these names.
+- [x] **T2.4 Hostile-repo safety.** Tests show that the library never runs a program because the repository it reads asks for it.
+  - **What was wrong.** A repository can name programs for Git to run: hooks, filters that convert a file as it is read or written, and a file system monitor (fsmonitor) that tells Git what changed. libgit2 runs none of them, but no test would have noticed if that changed.
+  - **What changed.** Only tests. `CommandTraps` sets six traps in a repository: the hooks `pre-commit` and `post-checkout`, both halves of a filter, the one that converts a file on its way into Git and the one for the way back (`clean`, `smudge`), a filter that keeps running (`process`), and `fsmonitor`. Each trap creates a file named after itself when it runs.
+    - **The control tests** run real git and see each trap work. A trap that is built wrong never works, and the safety test would then pass for nothing.
+    - **The safety test** opens the same repository with the library, calls `RunAll()`, and finds none of these files. It says nothing about the results of the checks, which their own tests pin.
+    - **Owner validation.** libgit2 refuses a repository that belongs to another user (`safe.directory`). The setting is shared by the whole process, and a test shows that the library leaves it on. The refusal itself is not tested, because a repository of another user needs root or admin rights to set up.
+  - **What building the traps showed** (git 2.56 and 2.34.1):
+    - Git runs a filter's `process` command instead of its `clean` and `smudge`, so the `process` trap has a filter and a file of its own.
+    - `GitCli` turns fsmonitor off with `-c`. The trap passes its own `-c core.fsmonitor=<hook>` after that, and the last one wins. Git runs the hook from the root of the repository, so its path can be relative and needs no quotes.
+    - The `process` trap answers git with a line that git does not expect. If it said nothing at all, git 2.34.1 would stop with `fatal: the remote end hung up unexpectedly` before the other traps have run. Git 2.56 only reports an error.
+  - **Proof.** `RepositoryCommandsTests`. What the library never runs is in the README (Security).
+- [x] **T7.1 Supply chain: SHA-pinned actions.** Nobody outside this repository can change what its CI runs.
+  - **What was wrong.** The workflows named each GitHub Action by a tag, such as `actions/checkout@v7`. A tag is a pointer, and whoever controls the action's repository can move it. Every run then executes other code, with no change here. In March 2025 the tags of `tj-actions/changed-files` were moved to a malicious commit (CVE-2025-30066).
+  - **What changed.** Each action is named by the full SHA of a commit, which cannot be moved, with its release in a comment: `uses: actions/checkout@<40 hex digits> # v7.0.1`. Dependabot (T7.2) reads that comment, and moves the SHA and the comment together.
+    - The SHA of a release comes from `gh api repos/actions/checkout/commits/v7.0.1 --jq .sha`, with the full version. For a tag that is an object of its own (an annotated tag), this gives the SHA of the commit, and not that of the tag, which cannot be pinned.
+    - It is always read from the action's own repository. GitHub also serves the commits of every fork under the original's name, so a SHA copied from somewhere else can run the code of a fork.
+  - **Not covered.** A pin covers the action itself, but not what the action downloads, such as the .NET SDK. There are no NuGet lock files; the spec (Security, Supply chain) says why.
+  - **Proof.** A green CI run with every `uses:` pinned. T7.11 added a test that keeps it so.
+- [x] **T7.2 Dependabot.** New versions of NuGet packages and of GitHub Actions arrive as pull requests, checked once a week (`.github/dependabot.yml`).
+  - The analyzer packages come together in one pull request. A new version often adds warnings, which fail the build, and so they are fixed once.
+  - `Verify.XunitV3` is left out. It is pinned to `[32.0.0]`, its last free version, and Dependabot would propose the next one every week.
+  - A fix of libgit2 arrives the same way, inside a new LibGit2Sharp.
+  - Security alerts and security updates are switched on in the settings of the repository on GitHub, and not in the file.
+  - Proof: Dependabot's first check ran, and its first pull request for a package changed `Directory.Packages.props`, where the versions are.
+- [x] **T7.7 A destructive alternative is said in words, never given as a command.** The message offers no command that destroys work.
+  - **What was wrong.** NoUntrackedFiles offered `git clean -f`, which deletes the files, and NoUnstagedChanges offered `git restore`, which overwrites the edits. Neither can be undone, because Git never stored that content. An agent told to make the tests green may run whichever line passes fastest.
+  - **What changed.** Both commands are gone. The last line of the message says what can be done, warns that it cannot be undone, and says that an agent may need a person to confirm it:
 
     ```text
     NoUntrackedFiles: 2 untracked files found.
@@ -320,103 +347,70 @@ Closed on 2026-11-24. Its open tasks moved on: T7.8 is T9.8, and T7.9 is T9.9; T
     Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
     ```
 
-    ```text
-    NoUnstagedChanges: 2 files have unstaged changes.
-      deleted: old.txt
-      modified: readme.txt
-    Fix:
-      git add -- old.txt readme.txt
-    Or discard the changes, if they are not needed. Discarding cannot be undone, so an agent may need a person to confirm it.
-    ```
+    - For NoUnstagedChanges the last line is: `Or discard the changes, if they are not needed. Discarding cannot be undone, so an agent may need a person to confirm it.` It is left out when every file is `new (intent to add)`, because discarding such a file empties it (T6.6).
+    - The line names no command, so an agent is not pointed at a broader one either, such as `git clean -fd`.
+  - **Proof.** The snapshot tests of both checks, the scripts' too.
+- [x] **T7.10 Rename `GitAssertions.ThisRepository.Tests` to `GitAssertions.Architecture.Tests`.** The name of the project says what it holds: rules about this repository, and not tests of the library.
+  - It is the usual name for such a project, so a rule copied from another repository lands in the same place. The class `ThisRepositoryTests` keeps its name, because it runs the library's checks on this repository.
+  - The project does not hide the machine's Git settings from libgit2, because a check of a real repository needs those that `git status` reads. A rule that needs them hidden belongs in `GitAssertions.Tests`.
+  - Proof: the analyzer build is clean, the tests pass on Windows and on WSL, and `git log --follow` shows the history of `ThisRepositoryTests.cs` through the rename.
+- [x] **T7.11 A test keeps every action pinned.** A line such as `uses: actions/upload-artifact@v4` fails a test before anyone commits it.
+  - **What was wrong.** T7.1 pinned the actions, but nothing stopped a person, or an agent that copies an example, from adding a new one by its tag. Dependabot does not help: it moves a pinned SHA, and leaves a tag a tag.
+  - **What changed.** `WorkflowPinTests` reads every `.yml` and `.yaml` file under `.github/`, and checks the value of each `uses:`. One in a comment or in a `run:` script does not count. Three forms pass:
 
-  - Common format: an `Or ...` alternative that cannot be undone is always a sentence, last in the message's fixes.
-  - NoUnstagedChanges keeps today's condition for the discard sentence: it is left out when every entry is `new (intent to add)`, because discarding such a file with `git restore` empties it.
-  - Every verified file that holds these messages changes, the scripts' too: read each diff before accepting it.
-- [x] **T7.10 Rename `GitAssertions.ThisRepository.Tests` to `GitAssertions.Architecture.Tests`.** The project holds rules about this repository, not tests of the library: today the library's checks, run on this repository itself, and next the action-pin test of T7.11. `<Solution>.Architecture.Tests` is the name the repository owner's other projects give such a project, so a rule copied between them lands in the same place.
-  - `git mv` the folder and the `.csproj`, and update every reference: `GitAssertions.slnx`, AGENTS.md (Keep Git healthy, and the ratchet section), the README, the spec, and the comment in `LibGit2Isolation.cs`. The namespace follows the new name. The class `ThisRepositoryTests` keeps its name, because it tests this repository, and the verified files keep theirs, named after the checks.
-  - The `.csproj` comment first says what the project holds: rules about this repository. Its reason for not isolating libgit2 stays: a check of a real repository needs the git config that `git status` reads. A future rule that needs isolation goes into `GitAssertions.Tests`.
-  - CI builds and tests the whole solution, and its job names stay, so `ci.yml` does not change, and T8.3's required checks still match.
-  - Proof: the analyzer build is clean, the tests pass on Windows and on WSL, and `git log --follow` on `ThisRepositoryTests.cs` shows its history through the rename.
-- [x] **T7.11 A test keeps every action pinned (after T7.10).** T7.1 pinned the actions, but nothing stops a later edit, by a person or by an agent copying an example, from adding `uses: actions/upload-artifact@v4`, which runs whatever the tag points to: Dependabot moves a pinned SHA, but leaves a tag a tag. A test in `GitAssertions.Architecture.Tests` fails on such a line, locally, before it is committed. Write it to be copied into other repositories: one file, `WorkflowPinTests.cs`, that needs only YamlDotNet, the test timeout constant, and the repository root the project already passes in (the `RepositoryRoot` assembly metadata), all named in the file's header.
-  - It parses every `.yml` and `.yaml` file under `.github/` with YamlDotNet, which covers workflows and composite actions (`action.yml`) alike, and checks the value of every `uses:` key: a step, a job that calls a reusable workflow, or a flow mapping (`- { uses: ... }`), quoted or not. Only real keys count, so a `uses:` in a comment or in a `run:` script is not read. A value passes only as one of:
-    - `<owner>/<repo>[/<path>]@<40 hex digits>`, with the release in a comment on its line (` # v1.2.3`), as the spec asks and Dependabot reads (T7.2). The parser drops comments, so the line itself is searched for ` #`;
-    - a local action or workflow, `./<path>`, which is this repository's own code;
-    - `docker://<image>@sha256:<64 hex digits>`, an image pinned by digest.
-  - The failure lists every bad `uses:` as `<file>:<line>: uses: <value>`, then says what to do: pin it to the full commit SHA of a release, with the release in a comment (`uses: <owner>/<repo>@<40 hex digits> # v1.2.3`), taken from the action's own repository with `gh api repos/<owner>/<repo>/commits/<release tag> --jq .sha`.
-  - A rule that finds nothing passes for ever, so the test also fails when it reads no `uses:` at all, naming the folder it read: a moved or renamed folder cannot make it pass by accident.
-  - Tests first, value tests with Shouldly: theories over the rule, each row a one-line YAML snippet that must hold exactly one `uses:`, which pass a pinned action with its comment, a quoted one, a reusable workflow, a `./` action, and a digest-pinned image, and fail a tag (`@v4`), a branch (`@main`), a short SHA (7 digits), a pinned action without its comment, no ref, an empty value, a flow mapping with a tag, a reusable workflow at a tag, and a `docker://` image with a tag; a theory that reads no `uses:` in a comment or a `run:` script; and the test of this repository's workflows, which passes today.
-- [x] **CI read-only token:** set `permissions: contents: read` in every workflow. Proof: a green CI run with the restricted permissions. (Already in the CI workflow from T0.3; keep it in any new workflow.)
-- [x] **T7.12 `Open` refuses a repository that names a network path (removed by T8.15).** The rule is in the spec (Security > Untrusted repositories and libgit2, Network paths; Public API): before any LibGit2Sharp call, `Open` reads the files the repository brings, and throws an `ArgumentException` for `repoPath` when one names a network path.
-  - The check is the first thing `Open` does once it has the full path, before `Repository.IsValid`, which already reads the config. Say so in a comment there. When there is no `.git` folder or file under the path, the check finds nothing, and `Open` throws its "not a Git repository" error as today.
-  - It needs a reader for the part of git's config format the rule uses, not a whole parser: sections (`[core]`, `[includeIf "gitdir:~/work/"]`, and the old `[section.subsection]` form), names compared ignoring case, values with or without double quotes, the escapes `\\`, `\"`, `\n`, `\t`, and `\b`, a `\` at the end of a line that continues the value, and comments after `#` or `;` outside quotes (https://git-scm.com/docs/git-config#_syntax). An include path is resolved as git resolves it: `~/` against the home folder, a relative one against the folder of the file that includes it; a missing file is skipped, as git skips it. Measure first what real git writes: `git config include.path '\\server\share\x'` stores the backslashes escaped.
-  - Every other file the rule names is plain: one path per line in `alternates` (a `#` line is a comment, and a relative path is resolved against the `objects` folder), and a `.git` file's `gitdir: <path>` line.
-  - Tests first, value tests with Shouldly. Every network path in them uses the host `gitassertions.invalid`, a name that can never resolve (RFC 2606), so a check that misses one fails visibly instead of reaching a server:
-    - refused, each value written with real git (`TempRepo.GitAsync`, `git config`), both as `\\gitassertions.invalid\share\x` and as `//gitassertions.invalid/share/x`: `include.path`, `includeIf."gitdir:**".path`, `core.excludesFile`, and `core.attributesFile`; a local included file that sets one; an alternates file with such a line; a `.git` file whose `gitdir:` names one; and a hand-written config with the value quoted, escaped, and split over two lines by a trailing `\`. Each message names the file, the key, and the value;
-    - opened: `remote.origin.url` set to `//gitassertions.invalid/repo.git`, which the checks never contact; `core.excludesFile` set to a local long path, `\\?\C:\ignore` (Windows only, skipped elsewhere with the reason); and a linked worktree and a submodule's folder, whose `.git` files name local folders.
+    | Form | Why |
+    |---|---|
+    | `<owner>/<repo>[/<path>]@<40 hex digits> # v1.2.3` | A commit cannot be moved. Dependabot reads the comment. |
+    | `./<path>` | It is this repository's own code. |
+    | `docker://<image>@sha256:<64 hex digits>` | The digest names one exact image. |
+
+    - The failure lists each bad line as `<file>:<line>: uses: <value>`, and says how to pin it.
+    - A rule that finds nothing passes for ever. So the test also fails when it reads no `uses:` at all, for example after the folder was renamed.
+    - The test is one file, made to be copied into other repositories. Its header names what it needs, such as the YamlDotNet package.
+  - **Proof.** Tests of the rule itself, on good and bad lines, and the test of this repository's own workflows.
+- [x] **CI read-only token.** The token that GitHub gives to a workflow can only read the repository (`permissions: contents: read`), so nothing that runs in CI can change it. One job may do more: CodeQL also gets `security-events: write`, to upload its results. Proof: a green CI run with these permissions.
+- [x] **T7.12 `Open` refuses a repository that names a network path (removed by T8.15).** Windows can send the user's credentials to the server of a path such as `\\server\share`, and a repository's own files can name such a path. So `Open` read the Git config, the files it includes, `.git/objects/info/alternates` and a `.git` file by itself, and threw an `ArgumentException` when one of them did. That took a reader for Git's config format. T8.15 removed all of it, and says why.
 
 ## Phase 8: Release 0.3, a test package
 
-The smallest step to a package a project can try: packed, tagged, and kept in a local folder feed, not on nuget.org. Every other task waits for Phase 9.
+The smallest step to a package that a project can try: packed, tagged, and kept in a local folder feed, not on nuget.org.
 
-- [x] **T8.1 Linux and macOS CI legs.** Run restore, build, and test on `ubuntu-latest` and `macos-latest` as well as `windows-latest`, as a job matrix with `fail-fast: false` (see the spec's Test tooling > Platforms). Fix or skip, with a stated reason, each test that depends on the behavior of one platform. Proof: a green CI run on all three.
-  - The matrix is in `ci.yml`. All three legs are green on CI (2026-11-22).
-- [x] **T8.2 NuGet package.** The library becomes a package that a test project on .NET 11 or later can install.
-  - The target stays `net11.0` (decided 2026-11-25), so a project that installs the package targets .NET 11 or later. .NET 11 is supported until November 2028, as long as .NET 10, the LTS release (https://learn.microsoft.com/dotnet/core/releases-and-support). LibGit2Sharp 0.32.0 ships `net8.0` assemblies, so it sets no limit.
-  - Package metadata in the `.csproj`: `PackageId` `GitAssertions`, a description, `PackageLicenseExpression` `MIT`, `RepositoryUrl`, `PackageTags`, and the README as `PackageReadmeFile`. XML documentation on for the library (`GenerateDocumentationFile`), so the doc comments show in a consumer's IDE; fix every warning it raises.
-  - SourceLink, which the .NET SDK includes for GitHub repositories, a symbols package (`.snupkg`), and no author signature (spec, Security > Supply chain). The version is given when packing (`-p:Version=0.3.0`), so no file holds a release number.
-  - CI runs `dotnet pack` on every run, so a change that breaks packing fails before a release needs it.
-  - README: a usage sample, and the LibGit2Sharp version the package depends on: a consumer that uses LibGit2Sharp too gets one shared version, and the native library's file name is fixed for each version.
-  - Proof: CI packs on every run, and NuGet Package Explorer's health check shows SourceLink and a deterministic build.
-- [x] **T8.15 Remove the network-path refusal and its config reader (T7.12).** Decided on 2026-11-25: the library trusts the repository it checks as much as building it does. The checks run in the test suite of the repository they check, so that repository is built first, and the build runs its code (MSBuild targets, `Directory.Build.props`, the tests) with the user's rights: whoever can write a hostile `.git/config` or commit a symlinked `.gitignore` can write a build target instead. Git reads the same config before the library does: measured on 2026-11-24, `git config --get` read a value from a file that `include.path` names on `//localhost/C$/...`, so git opens a share named there whenever an IDE or a shell prompt runs `git status`, and git also runs commands the config names (`core.fsmonitor`, `core.hooksPath`), which libgit2 never does. Sending credentials to a share is stopped by the system, for every program at once: the SMB client blocks NTLM on Windows 11 24H2 and later (`Set-SmbClientConfiguration -BlockNTLM $true`, https://learn.microsoft.com/windows-server/storage/file-server/smb-ntlm-blocking). The refusal also turns away a repository set up on purpose, such as a clone made with `git clone --reference` to a mirror on a share, whose alternates file names it.
-  - Spec first:
-    - Non-goals: add "Defending against a hostile repository, one whose commits or `.git` folder were written to attack the library: it trusts the repository it checks as much as building it does (Security)."
-    - Security > Untrusted repositories and libgit2: delete the Network paths point with its sub-points, and the "Not covered yet" point. In place of "Who can bring what", say the trust model and its reason, as above: the checks run in the test suite of the repository they check, so it is built first, and git reads its config first; a repository from somewhere untrusted is unsafe to build or to run git in, and the library adds no defense of its own. File names stay untrusted input, because they can come from outside the repository's commits, such as an untracked download, an unpacked archive, or generated output, and fix lines are run in a shell (Shell-safe paths, Output limits). The points on hooks, filters, fsmonitor, owner validation, and libgit2's native parsing stay.
-    - Public API, `Open`: delete the sentence on a repository whose own files name a network path.
-  - Code, each file deleted with `git rm`:
-    - `src/GitAssertions`: `NetworkPathGuard.cs`, `NetworkPathReference.cs`, `GitConfigReader.cs`, and `GitConfigEntry.cs`.
-    - `GitAssert.Open`: the `NetworkPathGuard.FindFirst` call, its comment, and the words "or holds a repository whose own files name a network path" in the `ArgumentException` doc.
-    - `FailureMessage`: `DisplayInMessage`, and the `doubleBackslashes` parameter it added to `Display` and `AppendEscaped`, so both are as they were before T7.12 (`git show 2ed7cc8 -- src/GitAssertions/FailureMessage.cs`), with any later change kept.
-    - Tests: `GitConfigReaderTests.cs`, `NetworkPathGuardTests.cs`, `NetworkPathReferenceTests.cs`, and `OpenNetworkPathTests.cs`. No other test changes, and no verified file: these were value tests.
-  - README, Security: in place of its first paragraph, the trust model in a sentence or two, and delete the point on `Open` refusing a repository that names a network share. The other points stay.
-  - Proof: `git grep -n -E "NetworkPath|GitConfigReader|GitConfigEntry|DisplayInMessage" -- src tests` finds nothing; the analyzer build is clean; the tests pass on Windows and on WSL, and their count falls by exactly the number of tests the four deleted files held.
-- [x] **T8.16 The docs name only realistic threats (after T8.15).** A review on 2026-11-25 found wording that still treats the checked repository as hostile, which the trust model rules out (spec, Security > Untrusted repositories and libgit2):
-  - Spec, Scope: the phases after version 1 add integration tests with real Git, accurate messages, security, a test package, the tasks before 1.0, and nice-to-have features; there is no second security pass.
-  - Spec, Security > Shell-safe paths: in place of "File names come from the repository, which may be hostile (for example, a repo an agent cloned)", the real reasons: a person or an agent pastes a `Fix:` command into a shell; file names can come from outside the commits, such as a download, an unpacked archive, or generated output; and ordinary names hold spaces and non-ASCII letters, which a command must quote right. The same in the summary of `FailureMessage`.
-  - Spec, Untrusted repositories and libgit2: the trust-model point in two sentences, the rule and its reason (the repository is built before its tests run, and git reads its config first); the NTLM and `git clone --reference` details stay in T8.15. Delete "Opening a hostile repository still runs native libgit2 parsing code": a hostile repository is out of scope, and how a libgit2 fix arrives is said under Supply chain.
-  - Spec, Supply chain: the `WorkflowPinTests` point says twice that a test fails on an unpinned `uses:` line; keep the first.
-  - README: the paragraph on file names under Status joins Security, in place of its sentence on file names, without "which may be hostile"; delete the point on opening a hostile repository.
-  - Proof: `git grep -n -i "may be hostile" -- README.md docs/specification.md src` finds nothing, and the analyzer build is clean, because a doc comment changed.
-- [x] **T8.17 Release 0.3.0 to a local folder feed (after T8.2 and T8.16).** 0.3 is for private testing, so it goes to no public feed: nothing to unlist later, and no API key to keep. nuget.org waits for 1.0. The package ID `GitAssertions` was free on nuget.org on 2026-11-25.
-  - Tag the release commit `v0.3.0`, and pack it: `dotnet pack src/GitAssertions -c Release -p:Version=0.3.0 -o <folder>`.
-  - Each project that tests it commits the package in a folder of its own, such as `nuget-local/`, and names that folder in a `nuget.config` at its root, so its GitHub build restores it with no credentials, as a build on a developer's machine does. Package source mapping takes `GitAssertions` from that folder only, so a package of the same name published on nuget.org later is never restored in its place:
-
-    ```xml
-    <configuration>
-      <packageSources>
-        <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-        <add key="local" value="nuget-local" />
-      </packageSources>
-      <packageSourceMapping>
-        <packageSource key="nuget.org">
-          <package pattern="*" />
-        </packageSource>
-        <packageSource key="local">
-          <package pattern="GitAssertions" />
-        </packageSource>
-      </packageSourceMapping>
-    </configuration>
-    ```
-
-  - Not `packages/`: the .NET `.gitignore` template ignores `**/[Pp]ackages/*` and `*.nupkg`, so the package would need `git add -f`, and NoTrackedIgnoredFiles would then fail in that project. Its `.gitignore` gets `!nuget-local/*.nupkg` after the `*.nupkg` rule, and `git check-ignore` on the package prints nothing and exits 1. Leave `-v` off: it prints the `!` rule that matches.
-  - A version is packed once: NuGet keeps the first package of a version in its global cache on every machine, so a changed package under the same version is never seen. A fix ships as 0.3.1.
-  - README, Status, and the spec's Scope, which says to use a project reference until NuGet packaging: 0.3 is a test package, kept in a local folder feed, not on nuget.org.
-  - An infrastructure task. Proof: a project that tests it restores 0.3.0 from its folder, on a developer's machine and on its GitHub build, and a test there passes `RunAll`.
+- [x] **T8.1 Linux and macOS CI legs.** CI builds and tests on Windows, Linux and macOS, so a mistake that shows on one of them only is found before anyone hits it. The job in `ci.yml` runs once for each, and one that fails does not stop the others (`fail-fast: false`). A test that depends on how one platform behaves is written for each, or skipped where it does not apply, with the reason in its header (spec, Platforms). Proof: a green CI run on all three.
+- [x] **T8.2 NuGet package.** Another project can install the library as a package. The details, with their reasons, are in the spec (Packaging).
+  - The package needs .NET 11 or later. .NET 11 is supported until November 2028, [as long as .NET 10](https://learn.microsoft.com/dotnet/core/releases-and-support), the LTS release. LibGit2Sharp sets no limit of its own, because it is built for .NET 8.
+  - The doc comments are in the package, so they show in the IDE of whoever uses it. With SourceLink and a symbols package, a debugger can step into the source.
+  - The version is given when the package is made (`-p:Version=0.3.0`), so no file holds a release number.
+  - The README has a usage example, and names the LibGit2Sharp version. A project that uses LibGit2Sharp too gets one version for both.
+  - Proof: CI makes the package on every run, so a change that breaks it is seen long before a release. NuGet Package Explorer's health check shows SourceLink and a deterministic build.
+- [x] **T8.15 Remove the network-path refusal and its config reader (T7.12).** The library trusts the repository it checks as much as building that repository does.
+  - **What was wrong.** T7.12 made `Open` refuse a repository whose files name a network share. That protected nobody, and turned good repositories away:
+    - The checks run in the tests of the repository they check. So it is built first, and the build runs its code with the user's rights. Whoever can write a hostile `.git/config` there, or commit a `.gitignore` that is a link, can write a build target instead.
+    - Git reads the same config before the library does, whenever an IDE or a shell prompt runs `git status`. In a test, `git config --get` read a value from a file on `//localhost/C$/...` that `include.path` named. Git also runs commands that the config names (`core.fsmonitor`, `core.hooksPath`), which libgit2 never does.
+    - Windows itself can stop sending credentials to a share, for every program at once: from Windows 11 24H2, `Set-SmbClientConfiguration -BlockNTLM $true` [blocks NTLM](https://learn.microsoft.com/windows-server/storage/file-server/smb-ntlm-blocking).
+    - A repository can name a share on purpose, such as a clone made with `git clone --reference` to a mirror there.
+  - **What changed.** The refusal, the config reader and their tests are gone. The spec says what the library trusts, and why (Security, Untrusted repositories and libgit2). File names are still not trusted (T2.3). They can come from outside the commits, such as from a download, an unpacked archive or generated files, and people paste the offered commands into a shell.
+  - **Proof.** Nothing in `src` or `tests` names the deleted classes, and the other tests pass on Windows and on WSL.
+- [x] **T8.16 The docs name only realistic threats.** After T8.15 the spec and the README no longer describe the checked repository as an attacker. For example, the reason for shell-safe paths was that a repository "may be hostile". The real reasons stand there now: a command is pasted into a shell, a file name can come from outside the commits, and an ordinary name can hold a space or a letter such as `ł`, which the command has to quote. Proof: `git grep -n -i "may be hostile" -- README.md docs/specification.md src` finds nothing.
+- [x] **T8.17 Release 0.3.0 to a local folder feed.** A project can try the library before 1.0, without a release on nuget.org.
+  - **Why a folder.** Nothing has to be hidden on nuget.org later, and there is no API key to keep.
+  - **What changed.** The release commit is tagged `v0.3.0` and packed with `dotnet pack src/GitAssertions -c Release -p:Version=0.3.0 -o <folder>`. A project that tests it commits the package in its own `nuget-local/` folder and names that folder in its `nuget.config`, so its CI needs no password. The file to copy, and why the folder is not called `packages/`, are in the spec (Packaging).
+  - **A version is packed once.** NuGet keeps the first package of a version in a cache on every machine, so a changed package with the same version is never seen. A fix ships as 0.3.1.
+  - **Proof.** A project that tests the library restores 0.3.0 from its folder, on a developer's machine and on CI, and a test there passes `RunAll`.
 
 ## Phase 9: Before 1.0
 
-The most urgent tasks after 0.3, then 1.0, the first release on nuget.org. Agent safety first: T9.8 and T9.9 fit the definition of critical at the top of this file. Publishing to nuget.org becomes a task here once what starts it is decided. T9.21 to T9.29 come from the [review](review-2026-12-25.md) of 2026-12-25, which has the measurements behind them.
+The most urgent tasks. T9.8 and T9.9 come first. They are critical as defined above, because an agent that pastes the offered command can leak a secret or lose work. Publishing to nuget.org becomes a task here once what starts it is decided. The measurements behind T9.21 to T9.29 are in the [review](review-2026-12-25.md).
 
-- [ ] **T9.8 A file that looks like a secret is not offered to `git add` (formerly T7.8).** For an untracked `.env`, the first Fix line today is `git add -- .env`, which commits a secrets file. Decided (2026-11-23): NoUntrackedFiles leaves such a file out of `git add` and prints a line for it, after the entries and before `Fix:`. Write the template and the example in the spec first (Common format, NoUntrackedFiles):
+- [ ] **T9.8 A file that looks like a secret is not offered to `git add`.** Today an agent that pastes the offered command can commit your `.env` file, with the passwords in it.
+  - **What is wrong.** For an untracked `.env` next to `tmp/notes.txt`, NoUntrackedFiles offers this:
+
+    ```text
+    Fix:
+      git add -- .env tmp/notes.txt
+    ```
+
+    NoUnstagedChanges does the same after `git add -N .env`, which puts the file into the index without its content: it offers `git add -- .env`.
+  - **What changes.** Both checks leave such a file out of the command, and print a line about it above `Fix:`. Spec first (Common format, NoUntrackedFiles):
 
     ```text
     NoUntrackedFiles: 2 untracked files found.
@@ -429,66 +423,165 @@ The most urgent tasks after 0.3, then 1.0, the first release on nuget.org. Agent
     Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
     ```
 
-  - One line per such file, with its whole path, escaped like any displayed path. The file is not in the unsafe-path note, because the note names only a path a command would have taken.
-  - It is a heuristic, and the spec says so: it goes by the file name, the last part of the path, not by the content, compared ignoring case, because Windows and macOS open `.ENV` as `.env`. The names are `.env`, `.env.local`, and `.env.<mode>.local`, which Vite and Next.js keep local-only and say can hold secrets; and the OpenSSH private keys `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ecdsa_sk`, `id_ed25519`, `id_ed25519_sk`, and `id_mldsa44_ed25519`, the default names `ssh-keygen` gives them (`id_dsa` for keys made before OpenSSH 10 dropped DSA). Every other file is offered to `git add` as today: mode files such as `.env.production` and `.env.test`, which projects commit with defaults; templates such as `.env.example`; the public halves, `*.pub`; and `*.pfx`, `*.p12`, and `*.key`, which .NET test certificates and Keynote documents use too. A secret saved under any other name is not recognized.
-  - Tests first, snapshot tests: `.env` next to a plain file (the example above); `.env` alone (no `Fix:` block, as when no path is left for a command); `config/.env`, whose line names the whole path; `.env.production.local` and `id_ed25519_sk`, each left out of `git add`; `.env.production`, `.env.example`, and `id_ed25519.pub`, each offered to `git add` like any file.
-  - Added on 2026-12-25: NoUnstagedChanges leaves such a file out of `git add` too, with the same line. After `git add -N .env` (intent to add) the file is in the index without its content, and today that check offers `git add -- .env`, which stages the secret. A snapshot test: `.env` recorded with `git add -N`.
-- [ ] **T9.9 The abort line is said in words too (after T7.7; formerly T7.9).** NoOperationInProgress offers `Or abort it:` with `git <operation> --abort`, which makes the check pass at once, so it is the fastest line for an agent told to make the tests green. `git merge --abort` throws away the conflict resolutions made so far, and git's documentation warns that it cannot always rebuild uncommitted changes from before the merge; `git rebase --abort`, `git cherry-pick --abort`, and `git revert --abort` put the branch back, and the work done meanwhile can be found again only through the reflog. So it is a destructive alternative, and T7.7's rule applies: the command line becomes `Or abort it, if it is not wanted. Aborting throws away the conflict resolutions made so far, so an agent may need a person to confirm it.` The `--continue` fix keeps its command, and bisect keeps `git bisect reset`, which loses nothing. Write the template and the example in the spec first (NoOperationInProgress); every verified file of an operation in progress changes, the scripts' too.
-- [ ] **T9.12 A script scenario: an ignored file forced into the index and left staged.** NoTrackedIgnoredFiles reads the index, so it fails for a file an ignore rule matches as soon as the file is staged, before any commit. An agent that runs `git add -f .env` past a `.env` rule fails the check in its own test run, before a person commits. Two tests pin a forced file today, `NoTrackedIgnoredFiles_FileForceAddedPastIgnoreRule_FailsAndListsIt` and the `Force_added_file` script, and both commit it, so nothing pins the staged state.
-  - `ScriptTests.Force_added_file_left_staged.script.txt`: `git init`; `echo .env .gitignore`; `git add .gitignore`; `git commit -m "Ignore .env"`; `echo secret .env`; `git add -f .env`; and no commit. Its first comment says what it pins.
-  - Its verified file, written by hand first: git's block (`A  .env` from `git status`, `.env` from `git ls-files -i -c`), then `RunAll` failing NoTrackedIgnoredFiles alone, listing `.env`, with its `git rm -r --cached -- .env` line.
-  - Check by hand that the fix line, run in the finished repository, unstages `.env` and leaves it on disk.
-- [ ] **T9.13 README: running the checks in your own test suite (formerly T8.5).** A section for consumers:
-  - Put the Git checks in an xUnit collection with `DisableParallelization = true`, which runs after the parallel tests: other tests write files while they run (snapshots, coverage, logs, test databases), so a NoUntrackedFiles test beside them fails now and then. This repository needs none: its tests write only `.received.txt` files, which are ignored.
-  - Results follow the machine's Git config, as `git status` does (`core.autocrlf`, global ignore rules and `core.excludesFile`, `core.longpaths`, `safe.directory`), so the same repository can get a different verdict on another machine. When `Open` throws because the repository is not owned by the current user, as in a container whose checkout belongs to another user, the fix is `git config --global --add safe.directory <path>`.
-  - Some changes are hidden from Git and from the checks alike: an edit to a file marked `assume-unchanged` or `skip-worktree`, and on Windows a rename that changes only letter case, made outside Git (`git mv Readme.md README.md` does it right).
-  - A test's `Timeout` cannot stop a libgit2 call that hangs: native code is not interrupted, so the call keeps its thread, and the test host, alive.
-  - Run `git status` once after copying a repository, or after entering it from WSL. Its index then holds other timestamps than the disk, so every run reads and hashes every file again (5.2 s instead of 0.3 s on 1,027 files), and the checks, which write nothing, cannot repair that.
-  - `git commit -a` in a pre-commit hook gives a false `modified`: say so, and that `git add` before a plain `git commit` does not.
-  - The Git features that libgit2 reads differently, from T9.26.
-- [ ] **T9.14 The checks write nothing (formerly T8.6).** Measured on 2026-11-19: libgit2's reads left `.git` unchanged, while a plain `git status` rewrote the index. Pin the read-only promise with a value test: on a repository with an untracked file, an unstaged edit, a staged change, and an ignored file, hash every file under `.git` (its path and content) before and after `Open`, every check, and `RunAll`, and the two sets must be equal. It asserts nothing about the results, under the AGENTS.md exception T2.4 adds.
-- [ ] **T9.15 `Open` on a path with non-ASCII letters and a space (formerly T8.7).** Such paths are common, such as `C:\Users\Michał Test\repo`, and they go through libgit2's conversion of paths to UTF-8. Test first: a repository in a folder named `Michał Test` opens, and RunAll on it is healthy (`VerifyHealthy`). `TempRepo` gets a way to create the repository under a named folder.
-- [ ] **T9.16 Exception messages say where and what to do (formerly T8.10).** A libgit2 error is re-thrown with libgit2's text alone today, and a test pins that (spec, Public API). Add the repository path, the check's name, and a next step where one is known, with libgit2's text at the end, so the error tells the caller what to do. Write the format in the spec first; the test that pins today's text changes with it.
-  - The known case: a long untracked path on Windows, over 260 characters without `core.longpaths` (deep `node_modules`, test output), throws `path too long: '<path>'` (measured for an untracked path). Its next step is `git config core.longpaths true`: measure first that libgit2 then reads the path, and if it does not, the message names the limit instead. The check throws rather than skipping the path, as `git status` does, because skipping would hide the untracked file the check exists to find.
-  - Measured on 2026-12-25: after `git config core.longpaths true` libgit2 reads the long path, so the message names that command.
-  - Two more known cases, whose next step is to run the check again: a changed tracked file that another program holds open (`could not find '<path>' to open: The process cannot access the file...`), and a file that is written while the check reads it (`could not read (expected 12 bytes, read 0)`). The first gets a test on Windows, with the file opened with `FileShare.None`; the second depends on timing, so only its mapping is tested.
-  - A path longer than 200 characters is left out of the Fix command with a note that it has characters unsafe in a shell, although its only problem is its length. The note says which of the two it is.
-  - Tests first, value tests: a check on a repository whose folder was deleted names the path and the check; the long path names its next step (Windows only, skipped elsewhere with the reason).
-- [ ] **T9.17 Packfiles (formerly T2.5).** Research first: how Git stores objects in packfiles (`.git/objects/pack`), which every cloned repository uses, and how libgit2 reads them. Background, measured on 2026-11-18: libgit2 keeps a packfile open once it has read from it, and Windows then refuses to delete it; loose objects are never held open, so a fresh TempRepo cannot show a leaked handle, and no test today proves that a read releases its handle (a `Repository` kept in a field passes them all). Then, tests first: a TempRepo helper that packs the repository's objects, and a test that on a packed repository the folder can be deleted right after a `GitAssert` read, with nothing disposed. A `Repository` kept in a field must turn that test red.
-  - libgit2 shares open packfiles across the whole process by path, so the `TempRepo`'s own `Repo` handle can keep a pack open: release it before asserting that the folder can be deleted.
-- [x] **T9.18 The test folders on a Dev Drive, measured (formerly T8.14).** Measured on 2026-11-23 on this laptop (i5-10210U, 4 cores, 8 threads), with nothing else running: `GitAssertions.Tests` (359 tests) took 27.3 s, and the tests' own times add up to 199 s, so about 7.4 ran at any moment and the CPU was the limit. `ScriptTests` took 129 s of the 199 (65%), and a git call that takes about 80 ms on its own took 400 to 600 ms in the run. Every test writes a new repository under `%TEMP%`, and Defender's real-time protection scans each file as it is written. A Dev Drive is a ReFS volume that Windows trusts when it is created, and on it Defender runs in performance mode: it scans a file after it is opened, not while (https://learn.microsoft.com/windows/dev-drive/). The scan still runs, Microsoft says performance mode does not lower Defender's CPU use, and git, installed on C:, is scanned as it starts, as before. So the gain may be smaller than for a build. This task moves the test folders there and measures the gain. It replaces a Defender exclusion for the same folders (T8.13, deleted on 2026-11-25): performance mode still scans every file, where an exclusion would scan none.
-  - Result, measured on 2026-12-10 on one commit with 273 tests: the run went from 21.7 s to 11.7 s, 46% less.
-- [x] **T9.19 The git CLI runner becomes a package, `GitAssertions.Testing`.** Decided on 2026-12-10, when another project's test fixture was compared with `GitCli`: it had written its own isolation and lacked two of the lessons here, the editor and prompt that never wait for a person, and the minimum git version. One runner, used by every repository of the owner whose tests build histories with git, keeps those lessons in one place (spec, Packaging > GitAssertions.Testing).
-  - `GitCli` and `GitRun` move from `tests/GitAssertions.Tests/Infrastructure` to `src/GitAssertions.Testing`, public, in the namespace `GitAssertions.Testing`. The environment, the version check and the probe stay internal, and the tests reach them through `InternalsVisibleTo`.
-  - What tied the runner to this repository's tests becomes a parameter: a `GitSignature` (name, email, date) in place of `TempRepo`'s author and the fixed noon date, which `TempRepo.GitCliSignature` now holds; and the caller's cancellation token in place of `TestContext.Current.CancellationToken`. The arguments come before the token, as a list.
-  - The empty `XDG_CONFIG_HOME` folder is made with `Directory.CreateTempSubdirectory` and deleted when the process exits, so the package depends on CliWrap alone, not on Meziantou's `TemporaryDirectory`.
-  - The package's README says what a call guarantees; the `pack` job packs both packages.
-  - Tests: every test passes as before; the environment test signs with another name and a date at `+02:00`, so it shows the values come from the signature; a new test cancels the caller's token while git hangs and gets `OperationCanceledException`, not `TimeoutException`.
-- [x] **T9.20 Release GitAssertions.Testing 0.1.0 to the local folder feed (after T9.19).** As T8.17, for the second package: the release commit is tagged, and packed with `dotnet pack src/GitAssertions.Testing -c Release -p:Version=0.1.0 -o <folder>`, into the folder that holds `GitAssertions.0.3.0.nupkg`.
-  - Released: tag `testing-v0.1.0`, its own scheme beside the library's `v0.3.0`, on the T9.19 commit, which the package names as its source.
-  - An infrastructure task. Proof: a project that builds its test histories with git restores 0.1.0 from its `nuget-local/`, runs every git command through `GitCli`, and its tests pass.
-- [ ] **T9.21 A committed file that matches an ignore rule: keep it, or stop tracking it (before T9.12).** NoTrackedIgnoredFiles offers `git rm -r --cached -- <path>` today. Once that is committed, the next pull deletes the file from everyone else's disk, and "the files stay on disk" is true only for the person who ran it. The check failed on 8 of 12 popular .NET repositories whose `git status` is clean, and on Serilog the command would untrack a source file ([review](review-2026-12-25.md)). Write the template and the example in the spec first (NoTrackedIgnoredFiles):
+    Each such file gets a line of its own, with its whole path, escaped like any path in a message. The note about unsafe paths does not name it, because that note is for paths that a command would have taken.
+  - **Which files.** Only the name counts, the last part of the path, and not the content. Letter case is ignored, because Windows and macOS open `.ENV` as `.env`. This is a guess, and the spec says so: a secret with another name is not recognized. Every other file is offered as today; the table shows the ones that come close.
+
+    | Name | Offered to `git add`? | Why |
+    |---|---|---|
+    | `.env`, `.env.local`, `.env.<mode>.local` such as `.env.production.local` | no | Vite and Next.js keep these on the developer's machine, and say that they can hold secrets. |
+    | `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ecdsa_sk`, `id_ed25519`, `id_ed25519_sk`, `id_mldsa44_ed25519` | no | `ssh-keygen` gives a private key one of these names (`id_dsa` before OpenSSH 10, which dropped DSA). |
+    | `.env.production`, `.env.test` | yes | Projects commit these, with default values. |
+    | `.env.example` | yes | It is a template. |
+    | `*.pub` | yes | It is the public half of a key. |
+    | `*.pfx`, `*.p12`, `*.key` | yes | .NET test certificates and Keynote documents have these names too. |
+
+  - **Proof.** Snapshot tests:
+    - `.env` next to a plain file, as above;
+    - `.env` alone, which prints no `Fix:` block, as when no path is left for a command;
+    - `config/.env`, whose line names the whole path;
+    - `.env.production.local` and `id_ed25519_sk`, each left out of `git add`;
+    - `.env.production`, `.env.example` and `id_ed25519.pub`, each offered like any file;
+    - `.env` recorded with `git add -N`.
+- [ ] **T9.9 Aborting is said in words, not offered as a command (together with T9.25).** Today an agent that wants green tests finds a ready command that throws away the work done so far.
+  - **What is wrong.** A merge that stopped on a conflict gives this message:
+
+    ```text
+    NoOperationInProgress: a merge is in progress.
+    Fix: once any conflicts are resolved and staged, run:
+      git merge --continue
+    Or abort it:
+      git merge --abort
+    ```
+
+    The last line makes the check pass at once, so it is the quickest one to paste. But it throws away every conflict resolved so far, and git's documentation warns that it cannot always bring back changes that were not committed before the merge. After `git rebase --abort`, `git cherry-pick --abort` or `git revert --abort`, the work done in between can be found only through the reflog, git's local list of the commits you were on.
+  - **What changes.** A step that throws work away is said in words and never given as a command, as T7.7 did for `git restore`. The last two lines of the message become one. Spec first (NoOperationInProgress):
+
+    ```text
+    Or abort it, if it is not wanted. Aborting throws away the conflict resolutions made so far, so an agent may need a person to confirm it.
+    ```
+
+    `--continue` stays a command. So does `git bisect reset`, which loses nothing.
+  - **Proof.** The verified file of every operation in progress changes, the scripts' too. Read each diff before accepting it.
+- [ ] **T9.12 A test for an ignored file that was forced into the index and not committed yet (after T9.21).** The library already catches this in the agent's own test run, before a person commits the secret. The test makes sure that it stays so.
+  - **What is wrong.** `git add -f .env` stages `.env` although a rule ignores it, and NoTrackedIgnoredFiles then fails at once. Two tests cover a forced file, `NoTrackedIgnoredFiles_FileForceAddedPastIgnoreRule_FailsAndListsIt` and the `Force_added_file` script. Both commit the file, so neither would notice if the check began to wait for the commit.
+  - **What changes.** A new script scenario, `ScriptTests.Force_added_file_left_staged.script.txt`:
+
+    ```text
+    # An ignored file is forced into the index and left staged: the check fails before anyone commits it.
+    git init
+    echo .env .gitignore
+    git add .gitignore
+    git commit -m "Ignore .env"
+    echo secret .env
+    git add -f .env
+    ```
+
+  - **Proof.** Its verified file, written by hand first. Git's block:
+
+    ```text
+    git status --porcelain --untracked-files=all:
+      A  .env
+    git ls-files -i -c --exclude-standard:
+      .env
+    ---
+    ```
+
+    Below it, `RunAll` fails NoTrackedIgnoredFiles alone, lists `.env`, and offers `git rm -r --cached -- .env`. That command is right here: tried by hand, it took `.env` out of the index and left it on disk.
+- [ ] **T9.13 The README explains the surprises of running the checks in your own tests.** Each of them looks like a bug in the library until you know the reason.
+  - **What changes.** A new section for users, with a short point for each:
+    - **Not beside other tests.** Other tests write files while they run (snapshots, coverage, logs, test databases), so NoUntrackedFiles beside them fails now and then. Put the Git checks into an xUnit collection with `DisableParallelization = true`, which runs after the parallel tests. This repository needs none: its tests write only `.received.txt` files, which are ignored.
+    - **Another machine can give another answer.** The checks follow the machine's Git settings, as `git status` does: `core.autocrlf`, the global ignore rules and `core.excludesFile`, `core.longpaths`, `safe.directory`.
+    - **`Open` throws in a container** when the checkout belongs to another user. `git config --global --add safe.directory <path>` fixes it.
+    - **Some changes are hidden from Git, and so from the checks.** One is an edit to a file marked `assume-unchanged` or `skip-worktree`. Another, on Windows, is a rename that changes only letter case and was made outside Git; `git mv Readme.md README.md` does it right.
+    - **A `Timeout` does not stop a hang inside libgit2.** Native code is not interrupted, so the call keeps its thread, and the test host, alive.
+    - **Every run is slow after a copy.** Run `git status` once after copying a repository, or after opening it from WSL. Until then the index is stale, and every run reads every file again: 5.2 s instead of 0.3 s on 1,027 files. The checks write nothing, so they cannot repair that. When Windows and WSL share the folder, `git status` on one side makes the index stale for the other, so give WSL a copy on the Linux disk.
+    - **`git commit -a` with the checks in a pre-commit hook.** They report a change as `modified` although it goes into the commit, because git keeps the new index in another file until the hook has run. After `git add` and a plain `git commit` they do not.
+    - T9.26 adds one more: the Git features that libgit2 reads wrongly, or not at all.
+  - **Proof.** Each command in the section is run once, and does what the section says.
+- [ ] **T9.14 A test shows that the checks write nothing.** The README promises that the library never changes a repository, and no test would notice if it did.
+  - **What is wrong.** The promise holds today, with libgit2 1.8.6. But [libgit2 2.0](https://github.com/libgit2/libgit2/releases/tag/v2.0.0) updates the index while it reads the status, as `git status` does. So a new version of LibGit2Sharp could break the promise without a word.
+  - **What changes.** A value test. On a repository with an untracked file, an unstaged edit, a staged change and an ignored file, it hashes every file under `.git` (path and content) before and after `Open`, each check and `RunAll`. The two sets must be equal. It says nothing about the results of the checks, the exception that AGENTS.md makes for such a test.
+  - **Proof.** The test passes today, so see it fail once: change a file under `.git` between the two.
+- [ ] **T9.15 A test for a repository whose path has a space and a letter such as `ł`.** Such paths are common, for example `C:\Users\Michał Test\repo`, and no test covers one.
+  - **What is wrong.** It works today. But libgit2 converts every path to UTF-8, and no test would notice if that stopped working.
+  - **What changes.** `TempRepo` can create its repository in a folder with a given name.
+  - **Proof.** A test: a repository in a folder named `Michał Test` opens, and `RunAll` on it is healthy (`VerifyHealthy`).
+- [ ] **T9.16 An error says where it happened and what to do next.** Today the user gets one line from libgit2 and has to work out the rest.
+  - **What is wrong.** When libgit2 cannot read something, the check throws with libgit2's text alone, such as `path too long: '<path>'`. It names neither the check nor a way out.
+  - **What changes.** The message names the repository's path and the check, then the next step where one is known, and ends with libgit2's text. Spec first (Public API). The known cases:
+
+    | What happened | libgit2's text | Next step |
+    |---|---|---|
+    | Windows: an untracked path has more than 260 characters, as in a deep `node_modules` or in test output | `path too long: '<path>'` | `git config core.longpaths true`. libgit2 then reads the path. |
+    | Windows: another program holds a changed file open | `could not open '<path>': The process cannot access the file because it is being used by another process.` | Run the check again. |
+    | A file is written while the check reads it | `could not read (expected 12 bytes, read 0)` | Run the check again. |
+    | The folder was deleted after `Open` | `Path '<path>' doesn't point at a valid Git repository or workdir.` | None. |
+
+    For a path that is too long, the check keeps throwing. `git status` only warns and skips the folder, but skipping would hide the untracked file that the check exists to find.
+  - **A wrong reason, fixed too.** A path of more than 200 characters is left out of the Fix, and the note says that it has characters that are unsafe in a shell, although only its length is the problem. After this task the note says which of the two it is.
+  - **Proof.** Value tests, and the test that pins today's text changes:
+    - A deleted folder: the message names the path and the check.
+    - A long path, and a file held open with `FileShare.None`: the message names the next step. Both run on Windows only. The changed file must keep its size, because libgit2 reports a file of another size as modified without opening it.
+    - A file written while it is read depends on timing, so only the step from libgit2's text to our message is tested.
+- [ ] **T9.17 A test shows that a check closes the repository when it is done.** A repository left open cannot be deleted or moved on Windows, and no test would notice.
+  - **What is wrong.** Git stores the contents of files either as loose objects, each in a small file of its own, or many together in a packfile (`.git/objects/pack`). Every cloned repository has packfiles. libgit2 keeps a packfile open once it has read from it, and Windows does not delete an open file. It never keeps a loose object open, and a new `TempRepo` has only loose ones. So a check that forgets to close the repository passes every test today.
+  - **What changes.** Research first: how Git fills packfiles, and when libgit2 opens and closes them. Then a `TempRepo` helper that packs the repository's objects.
+  - **Proof.** A test on a packed repository: right after a check, with nothing disposed, its folder can be deleted. The test must turn red when a `Repository` is kept in a field. libgit2 shares an open packfile across the whole process, so the test closes the `TempRepo`'s own `Repo` before it deletes the folder.
+- [x] **T9.18 The test folders on a Dev Drive, measured.** With the temporary folders on a Dev Drive, the tests run in about half the time: 11.7 s instead of 21.7 (273 tests, on one commit).
+  - **What was wrong.** The CPU was the limit. On a laptop (i5-10210U, 4 cores, 8 threads) with nothing else running, `GitAssertions.Tests` took 27.3 s for the 359 tests it had, with about 7.4 of them running at any moment. The script tests took 65% of the time of all tests, and a git call that takes 80 ms by itself took 400 to 600 there. Every test writes a new repository under `%TEMP%`, and Defender scans each file as it is written.
+  - **What changed.** Only the machine: `%TEMP%` is on a [Dev Drive](https://learn.microsoft.com/windows/dev-drive/) now, a Windows volume on which Defender scans a file after it is opened, and not while. It still scans every file. An exclusion in Defender would scan none of them, so it was not used.
+- [x] **T9.19 The git CLI runner becomes a package, `GitAssertions.Testing`.** Another project whose tests run git can use the runner of T5.1, instead of writing its own.
+  - **What was wrong.** One project had written its own, and it lacked two things that this one had learned: git must never wait for a person, at an editor or a password prompt, and a git that is too old must fail the test.
+  - **What changed.** `GitCli` and `GitRun` moved to `src/GitAssertions.Testing` and became public.
+    - What tied them to the tests of this repository became a parameter: the name, the email and the date of a commit (`GitSignature`), and the caller's cancellation token.
+    - The package brings no other package but CliWrap. Its README says what a call guarantees, and CI packs it too.
+  - **Proof.** Every test passes as before. Two are new: a commit carries the name and the time zone that the caller gave, and a caller who cancels gets an `OperationCanceledException`, not a `TimeoutException`.
+- [x] **T9.20 Release GitAssertions.Testing 0.1.0 to the local folder feed.** The second package can be tried in the same way as the first (T8.17).
+  - Its tag is `testing-v0.1.0`, beside the library's `v0.3.0`, because each package has a version of its own. It was packed with `dotnet pack src/GitAssertions.Testing -c Release -p:Version=0.1.0 -o <folder>`.
+  - Proof: a project that builds its test histories with git restores 0.1.0 from its `nuget-local/`, runs every git command through `GitCli`, and its tests pass.
+- [ ] **T9.21 The message also offers to keep a committed file that matches an ignore rule (after T9.8).** The only command offered today deletes the file from everyone else's disk.
+  - **What is wrong.** `src/Debug/` holds source code and is committed, and `.gitignore` has the usual rule `[Dd]ebug/`. The check says:
 
     ```text
     NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
-      src/Serilog.Sinks.Debug/Sinks/Debug/ (1 file)
+      src/Debug/ (1 file)
+    Fix (the files stay on disk), then commit:
+      git rm -r --cached -- src/Debug/
+    ```
+
+    The files stay on disk only for the person who runs this. Once it is committed, the next `git pull` deletes them for everyone else. And often the rule is wrong, not the file: 8 of 12 popular .NET repositories with a clean `git status` fail this check, and on Serilog the command would stop tracking a source file ([review](review-2026-12-25.md)).
+  - **What changes.** For a committed file, the message shows how to find the rule and how to keep the file, and says in words how to stop tracking it. Spec first (NoTrackedIgnoredFiles, which says today that no line offers to keep a file):
+
+    ```text
+    NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
+      src/Debug/ (1 file)
     See which rule matches:
-      git check-ignore -v --no-index -- src/Serilog.Sinks.Debug/Sinks/Debug
-    If it belongs in the repository, keep it: add !/src/Serilog.Sinks.Debug/Sinks/Debug/ to .gitignore, below that rule.
+      git check-ignore -v --no-index -- src/Debug
+    If it belongs in the repository, keep it: add !/src/Debug/ to .gitignore, below that rule.
     Or stop tracking it with git rm --cached, then commit. The next pull deletes it from everyone else's disk, so an agent may need a person to confirm it.
     ```
 
-  - For a file in `HEAD` only. A file that is staged and not yet committed keeps today's command, which harms nobody.
-  - A file that T9.8 treats as a secret gets no "keep it" line.
-  - `git check-ignore` gets the folder without its last slash: with it, git named a blank line of a `.gitignore` with CRLF line endings.
-  - Tests first, snapshot tests: a committed file, a committed folder, a staged file, both kinds together, and a committed `.env`. One test follows the "keep it" line and is healthy after it; for a rule that libgit2 drops this needs T9.22.
-- [x] **T9.22 Give dropped `!` rules back.** libgit2 throws a `!` rule away when it finds no earlier rule in the same file that it negates, and it overlooks rules such as `[Bb]in/`. With `[Bb]in/` and `!/tools/bin/`, NoTrackedIgnoredFiles reports tracked files in `tools/bin/`, and NoUntrackedFiles stays silent about new ones. Reported upstream (https://github.com/libgit2/libgit2/issues/7284), with a fix that is open and not merged (https://github.com/libgit2/libgit2/pull/7339).
-  - From the first `!` rule on, every rule is added again in memory (`Ignore.AddTemporaryRules`), in git's order of precedence. Only the dropped ones is not enough: a rule in memory beats every file, so a deeper rule that ignores the path again would lose. Each `!` rule comes right after the rule it negates, `/tools/bin/` and then `!/tools/bin/`, so libgit2 keeps it, and the first of the two decides nothing. The [prototype](review-2026-12-25-prototype.md) put one letter in brackets instead, `!/tools/bi[n]/`, and took a name with an escaped wildcard, such as `!/app/\[id\]/bin/`, for a rule libgit2 keeps.
-  - Not covered, and said in the spec: rules in `.git/info/exclude` and in the global ignore file, and a `.gitignore` that is not in the index yet.
-  - Tests first: snapshot tests for the example above in both checks, and for a nested `.gitignore` that brings a folder back. A random test then lets git be the judge: it compares random rule sets, from a fixed seed, with `git ls-files -o --exclude-standard` and `git ls-files -i -c --exclude-standard`. It asserts that no set differs, runs for a few seconds, and can be run longer by hand.
-  - `Keeps`, the prototype's method that skips rules libgit2 surely keeps, is left out. NoTrackedIgnoredFiles saves more without it: it asks without the rules in memory first, and again, with them, only about the files it found, because a dropped `!` rule can only make libgit2 ignore too much.
-  - It also ends the false alarm T11.4 was to end: libgit2 lets a `!` rule bring back a file whose folder is ignored, and git does not. Giving the rules back would have made it more frequent, so both checks ask about the folders above a file too (`IgnoredFolders`).
-  - Result, measured on 2026-12-26 on the machine of T11.1, 10,000 files, warm, in ms, before and after. The last row is a repository with this one's `.gitignore`, which is mostly that of `dotnet new gitignore`; it was timed with a stopwatch, the median of 11 calls.
+    - `git check-ignore` answers with the file, the line and the rule: `.gitignore:1:[Dd]ebug/`. It gets the folder without its last slash: with the slash, git named a blank line of a `.gitignore` that has CRLF line endings.
+    - A file that is staged and not committed yet keeps today's command, which harms nobody.
+    - A file that T9.8 takes for a secret gets no line that offers to keep it.
+  - **Proof.** Snapshot tests: a committed file, a committed folder, a staged file, a committed and a staged one together, and a committed `.env`. One more test follows the advice for `src/Debug/` and is healthy after it, which T9.22 made possible: libgit2 alone drops this `!` rule.
+- [x] **T9.22 Give dropped `!` rules back.** A tracked file in a folder that a `!` rule brings back is no longer reported by mistake, and a new file there is no longer missed.
+  - **What was wrong.** These two rules ignore every `bin` folder but `tools/bin`:
+
+    ```text
+    [Bb]in/
+    !/tools/bin/
+    ```
+
+    libgit2 drops a `!` rule when it finds no earlier rule in the same file that this one takes something back from, and it does not see that `[Bb]in/` is such a rule. So NoTrackedIgnoredFiles reported the tracked files in `tools/bin/`, and NoUntrackedFiles said nothing about new ones there. The bug is [reported](https://github.com/libgit2/libgit2/issues/7284), and a [fix](https://github.com/libgit2/libgit2/pull/7339) is open but not merged.
+  - **What changed.** Before it asks libgit2, the library adds the rules again, in memory (`Ignore.AddTemporaryRules`).
+    - From the first `!` rule on, it adds every rule, in Git's order, and not only the dropped ones. A rule in memory beats every file, so a deeper rule that ignores the path again would lose otherwise.
+    - Each `!` rule comes right after the rule it needs, such as `/tools/bin/` and then `!/tools/bin/`, so libgit2 keeps it. The first of the two decides nothing. The [prototype](review-2026-12-25-prototype.md) put one letter in brackets instead, `!/tools/bi[n]/`, and got a name with an escaped wildcard wrong, such as `!/app/\[id\]/bin/`.
+    - NoTrackedIgnoredFiles asks without these rules first, and with them only about the files it found. That is enough, because a dropped `!` rule can only make libgit2 ignore too much, and it is faster than the prototype's way, which skipped the rules that libgit2 surely keeps.
+    - libgit2 also lets a `!` rule bring back a file whose folder is ignored, and Git does not. The rules in memory would have made this more frequent, so both checks also ask about the folders above a file (`IgnoredFolders`).
+  - **Not covered,** as the spec says: rules in `.git/info/exclude` and in the global ignore file, and a `.gitignore` that is not in the index yet.
+  - **Proof.** Snapshot tests of the example above for both checks, and of a nested `.gitignore` that brings a folder back. In a random test, git is the judge: random rules, from a fixed seed, must give the files that `git ls-files` lists. It takes a few seconds, and can run longer by hand.
+  - **What it costs.** In ms, before and after, on 10,000 files, warmed up, on the machine of T11.1. The last row is a repository with the `.gitignore` of this one, which is mostly that of `dotnet new gitignore`; it was timed with a stopwatch, the median of 11 calls.
 
     | | `NoUntrackedFiles` | `NoTrackedIgnoredFiles` |
     |---|---|---|
@@ -496,64 +589,198 @@ The most urgent tasks after 0.3, then 1.0, the first release on nuget.org. Agent
     | `!` rules in 100 nested `.gitignore` files | 126, 185 | 421, 472 |
     | A `.gitignore` of about 400 lines, nothing dropped | 136, 223 | 2,060, 2,260 |
 
-  - Delete the repair, and keep its tests, once LibGit2Sharp ships a libgit2 with the fix.
-- [ ] **T9.23 A nested repository is not offered to `git add`.** For an untracked folder with a repository of its own, such as `.claude/worktrees/task1/`, the Fix is `git add -- .claude/worktrees/task1/`. Git then records a link to the nested repository and none of its files, and `RunAll` is healthy. NoUntrackedFiles leaves such an entry out of the command and prints a line that says to add it to `.gitignore`, as T9.8 does for `.env`. Spec first. Snapshot tests: a nested repository alone, one next to a plain file, and a linked worktree, whose `.git` is a file.
-- [ ] **T9.24 NoConflicts finds leftover conflict markers.** `git add` on a conflicted file whose markers are still inside clears the conflict, so `RunAll` is healthy and the merge commit contains `<<<<<<<`. The index remembers which files were in conflict (https://git-scm.com/docs/index-format, Resolve undo), so the check reads only those, and fails for one that still has markers.
-  - Part of NoConflicts and not a check of its own, because such a conflict is not resolved. The message says to edit the file first and then run `git add`. Spec first, with what counts as a marker: the three kinds of marker line, at the start of a line, so a heading underlined with `=======` alone does not.
-  - Tests first, snapshot tests with real Git: markers left in and staged; resolved properly and staged; a file never in conflict that contains the markers, which stays healthy.
-- [ ] **T9.25 `--continue` opens no editor (with T9.9).** `git merge --continue` and `git rebase --continue` open an editor for the message, and an agent without a terminal waits there until its timeout. The Fix becomes `git -c core.editor=true merge --continue`, and the same for the other operations that take `--continue`. Measured from Git Bash, cmd and PowerShell. The same verified files change as in T9.9, so do both together. A test with real Git runs the command as printed and gets a merge commit.
-- [ ] **T9.26 Git features that libgit2 reads differently (after T9.16; absorbs T10.14).** The README lists the cases below, and the errors that already throw name the feature in T9.16's format. Nothing else is detected.
-  - Listed: sparse checkout (every file outside the selection is reported as deleted); a submodule with changes inside (reported as modified, and the Fix never clears it); filters such as Git LFS, and on Windows a `.gitattributes` pattern in another letter case than the file (a touched but unchanged file counts as modified until `git add` or the next `git status`); on Linux, a symbolic link to a folder that only a rule ending in a slash matches (not reported, although `git status` shows it).
-  - Named by `Open`: SHA-256 repositories, the reftable format, and relative worktrees, which today give libgit2's text alone, such as `unsupported extension name`.
-  - Named by every check, from T10.14: libgit2 refuses an index with an extension it does not know, so every check throws `unsupported mandatory extension: 'sdir'` with a sparse index (`git sparse-checkout set --sparse-index <folder>`) and `'link'` with a split index (`git config core.splitIndex true`) (measured with libgit2 1.8.6). The message names the git command that turns the feature off; measure the commands, which must leave an index the checks can read.
-  - Tests first, value tests with real Git: each error gives its message, and after the command that a sparse or split index message names, the checks read the repository.
-- [ ] **T9.29 An ignored junction is not reported (Windows).** When `node_modules` in a second worktree is a junction, git ignores it under the rule `node_modules/`, but libgit2 takes it for a file, so NoUntrackedFiles reports it. The Fix fails, and git's hint to use `-f` would stage every file behind the junction.
-  - For an untracked entry that is a junction, the check asks libgit2 once more, with a slash at the end of the path. .NET has no property that names a junction, so a link to a folder whose target is an absolute path counts as one ([prototype](review-2026-12-25-prototype.md)). An absolute symbolic link is then taken for a junction too: rare, and said in the spec.
-  - A junction that no rule ignores is reported, but never offered to `git add`: the message says to add it to `.gitignore`, as in T9.23.
-  - Tests first, snapshot tests, Windows only: a junction under `link/`, under `link`, under no rule, and brought back by `!link/`; and a relative symbolic link under `link/`, which stays reported, as in `git status`.
-- [x] **T9.30 Sweep.** The checks too slow or too wide for every task, run on 2026-12-25 over everything since the first commit: a Release build, `dotnet format`, JetBrains' inspections, a Codex review of the whole range, Stryker.NET on both libraries, and a read for drift between tasks.
-  - Fixed: the vulnerable YamlDotNet 18.1.0, by the package update before the sweep's second run; two settings in `.editorconfig` that contradicted the code, the final newline and the indentation of a block under a `case`, so that `dotnet format --verify-no-changes` passes; `FailureEntry.Rename`, which nothing called, and the several paths per entry that only it needed; three inspection findings in tests; and six mutants no test caught, five of them with tests and one with the dead code.
-  - Left: eight mutants. Two are the generic message for `git am`, which T10.7 replaces with tests of its own. The others are `/dev/null`, which only a run outside Windows reaches; the version call's 5 s timeout, too slow a test for what it shows; the cleanup as the process exits; and a timeout and a cancellation in the same instant, which the tests catch in some runs only.
+  - Once LibGit2Sharp ships a libgit2 with the fix, this code is deleted, and its tests stay.
+- [ ] **T9.23 A repository inside the repository is not offered to `git add` (after T9.8).** The command offered today commits a link that nobody else can use, and then every check passes.
+  - **What is wrong.** An agent can work in a worktree inside the repository, such as `.claude/worktrees/task1/`. When no rule ignores it, the Fix is `git add -- .claude/worktrees/task1/`. Git then stores a link to that repository and none of its files, `RunAll` is healthy, and whoever clones the repository gets an empty folder.
+  - **What changes.** NoUntrackedFiles leaves such a folder out of the command, and a line says to add it to `.gitignore`, as T9.8 does for `.env`. Spec first.
+  - **Proof.** Snapshot tests: a nested repository alone, one next to a plain file, and a worktree, whose `.git` is a file and not a folder.
+- [ ] **T9.24 Conflict markers left in a file are found.** Today a file with `<<<<<<<` in it can be committed, and every check passes.
+  - **What is wrong.** A merge stops on a conflict, and git writes both versions into the file:
 
-## Phase 12: Options and file names (after Phase 9, before Phase 11 and 1.0)
+    ```text
+    <<<<<<< HEAD
+    the text on main
+    =======
+    the text on feature
+    >>>>>>> feature
+    ```
 
-Names that one operating system accepts and another does not, or that git on Windows and macOS hides. Today the library misses most of them, and on Windows it answers some wrongly (measured on 2026-12-26 on Windows and Linux; macOS not tested). The new checks run in `RunAll` by default, because whoever makes the mistake on Linux sees nothing wrong and would never switch a check on. An owner can switch each one off (T12.1).
+    An agent runs `git add` without editing the file. For git the conflict is now resolved, so NoConflicts passes, and the only Fix left is `git merge --continue`, which commits the file as it is. After a `git stash pop` there is not even that: `RunAll` is healthy right after `git add`.
+  - **What changes.** NoConflicts also fails for a file that was in conflict and still has the markers. The message says to edit the file first and then to run `git add`. Spec first. The README says today that such a file passes, so it changes too.
+    - The check reads only files that were in conflict. The index remembers them ([Resolve undo](https://git-scm.com/docs/index-format)), and LibGit2Sharp lists them in `Index.Conflicts.ResolvedConflicts`. A fresh clone, as on CI, has no such list, so the check works only where the merge was made.
+    - The spec says what a marker is: the three kinds of marker line, at the start of a line. A heading underlined with `=======` alone is not one.
+    - It is part of NoConflicts and not a check of its own, because such a conflict is not resolved.
+  - **Proof.** Snapshot tests with real Git: markers left in and staged; resolved properly and staged; and a file that holds the markers but was never in conflict, which stays healthy.
+- [ ] **T9.25 The `--continue` command does not wait for an editor (together with T9.9).** Today an agent that pastes it can hang.
+  - **What is wrong.** `git merge --continue` and `git rebase --continue` open an editor for the commit message. An agent has no terminal to close it in, and waits there until its timeout.
+  - **What changes.** The command names `true` as the editor, a program that does nothing and ends at once, so git keeps the message it has prepared. Spec first:
 
-Only what is hard to add after 1.0 belongs here, mainly new checks in `RunAll`, which can turn a green build red. It comes before Phase 11, because T11.5 changes how `RunAll` runs its checks and has to know which ones to skip. Only T12.6 waits for a task of Phase 11.
+    ```text
+    git -c core.editor=true merge --continue
+    ```
 
-- [ ] **T12.1 Switch a check off in `RunAll` (part of T10.6).** `git.RunAll(new RunAllOptions { Skip = [GitCheck.NoNameClashes] })`, with an enum that names every check, so a typo does not compile (NoNameClashes comes with T12.2). This is the only option for now: others can be added after 1.0 without breaking a caller. `RunAll()` still runs every check, and so does calling a check by itself.
-  - The message names the skipped checks, healthy or not, so a skip is never silent. `Results` leaves them out, and the header counts only the checks that ran.
-  - A failure message never suggests skipping, because an agent told to make the tests green would do that first (as in T9.9). The README explains the option instead.
-  - Spec first (Public API, RunAll message, Configuration). Tests first: one check skipped, healthy and failing; every check skipped; and each check that `RunAll` runs has its enum member.
-- [ ] **T12.2 NoNameClashes: tracked names that differ only in letter case.** `Notes.txt` beside `notes.txt`; one folder spelled in two ways, `src/a.txt` and `Src/b.txt`; a file `Docs` beside a folder `docs/`. A Windows disk, and a macOS disk by default, holds only one of the two. Git merges two branches that each added one spelling without a conflict, and `RunAll` on Linux is healthy.
-  - Decided on 2026-12-26: a folder spelled in two ways fails too, even when nobody uses Windows, because such names confuse people. Git reports it nowhere. Of 50 popular .NET repositories, two have such a folder and none has two such files.
-  - The check reads only the names in the index, never the disk, so every system gives the same verdict. Names are compared with `OrdinalIgnoreCase`. A clash of folders is one entry, without the files below it.
-  - The Fix has to work on every system. For two files, `git mv -- Notes.txt <new name>` and then `git restore -- <new name> notes.txt` did, on Windows and Linux, but `git restore` discards unstaged edits, so the message says so. For a folder, `git mv -- Src/b.txt src/` did, file by file. Moving a whole subfolder, `git mv -- Src/sub src/`, fails on Windows.
-  - Spec first. Snapshot tests: the three cases above, names with a letter outside ASCII (`É.txt` and `é.txt`), and a healthy repository. A Windows disk cannot hold both names, so the tests add them with `git update-index --add --cacheinfo`.
-- [ ] **T12.3 NoUnstagedChanges does not offer `git add` for clashing names (Windows and macOS, after T12.2).** On Windows the check reports one of two clashing files as `deleted`, and its Fix does harm. After a merge that brought both names, `git add -- notes.txt` gives both files the text of `Notes.txt`. For a file `Docs` beside `docs/`, `git add -- Docs` stages the deletion of the file. The check leaves such a file out of every command and points to NoNameClashes. Spec first. Snapshot tests, Windows only: the merge, and `Docs` beside `docs/`.
-- [ ] **T12.4 A parent folder's ignore rules come first, however the folder is spelled (Windows; formerly T9.31).** `DroppedIgnoreRules` sorts the folders of the `.gitignore` files by name, and capital letters sort first. When the index spells one folder in two ways, `Src/sub/.gitignore` comes before `src/.gitignore`, so on Windows the parent's rules win over the deeper ones. With `bin/` in `src/.gitignore` and `!bin/` in `Src/sub/.gitignore`, NoTrackedIgnoredFiles reports a tracked `Src/sub/bin/run.txt`, and git does not. With the two rules swapped, it misses the file, and git reports it. Linux is right: there these are two folders.
-  - NoNameClashes fails for such a repository too, but NoTrackedIgnoredFiles must still answer as git does, or its Fix stops tracking a file that no rule ignores.
-  - The fix is one line: sort by the length of the folder's path. A parent's path is always shorter than its subfolder's, and the order of folders that do not contain each other changes nothing. Tried on 2026-12-26: both cases above, and the 40 random rule sets, then match git.
-  - A second mismatch: git on Windows also reads a file named `.GitIgnore`, but the class looks for `.gitignore` only, so its dropped `!` rules stay dropped. Compare the name ignoring case, but only where git does (`core.ignorecase`): on Linux `.GitIgnore` is an ordinary file.
-  - Tests first, for both checks: one folder spelled in two ways, with the two rules as above and swapped; and a `.GitIgnore`, on Windows and on Linux. The test adds the paths with `git update-index --add --cacheinfo`, because git on Windows keeps the spelling the index already has.
-  - One more test, which passes already: two folders that differ only in case, each with a `.gitignore` of its own, on Linux. `Distinct` keeps both, and that must stay so.
-- [ ] **T12.5 A check for names Windows does not allow.** With a single tracked `aux.cs`, `what?.txt`, `a:b.txt`, `a\b.txt`, or a name that ends in a dot or a space, `git clone` on Windows checks out no file at all (`error: invalid path`). On Linux everything is healthy. The check reads only the index, as NoNameClashes does. It is a check of its own, because a team without Windows may want to skip only this one. None of the 50 repositories of T12.2 has such a name.
-  - Its name is settled in the spec first, with the list of what it refuses: what git for Windows refuses, measured. T10.16 is about untracked files with such names, and can share the list.
-  - Snapshot tests: one for each kind of name, added as in T12.2.
-- [ ] **T12.6 A check for a rename that git hides (Windows and macOS, after T11.4).** After `Readme.md` is renamed to `README.md` without `git mv`, git on Windows [keeps the old name](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreignoreCase): `git status` is clean, `git add -A` does not record the rename, and Linux never gets the new name. The check compares the names in the index with those on disk, and the Fix is `git mv -- Readme.md README.md`, which works. The same goes for a renamed folder.
-  - It waits for T11.4, whose walk lists the names on disk already.
-  - It reports what `git status` hides, so the spec says why. Names that NoNameClashes reports are left out.
-  - Tests first, snapshot tests, Windows only: a renamed file, a renamed folder, and two clashing names, which stay healthy here.
+    The other operations that take `--continue` get the same. The command works from Git Bash, cmd and PowerShell.
+  - **Proof.** A test with real Git runs the command as printed and gets a merge commit. The verified files that change are those of T9.9, which is why the two are done together.
+- [ ] **T9.26 Git features that libgit2 reads wrongly, or not at all, are named (after T9.16).** Today a user of such a feature gets a wrong answer or an unclear error, and nothing says why.
+  - **What is wrong.** Some features give a wrong answer:
 
-## Phase 11: Performance (after Phase 12, before 1.0)
+    | Feature | What the checks say today |
+    |---|---|
+    | Sparse checkout, which puts only some folders on disk | Every other file is `deleted`, and the Fix fails. |
+    | A submodule with changes inside | It is `modified`, and the Fix never clears it. |
+    | A filter such as Git LFS (tried with a plain filter), or a `working-tree-encoding` such as UTF-16; on Windows also a pattern in `.gitattributes` in another letter case than the file | A file that was saved without a change is `modified`, until `git add` or the next `git status`. |
+    | Linux: a symbolic link to a folder that only a rule ending in a slash matches | Nothing, although `git status` shows the link. |
 
-Goal: `Open` and `RunAll` on this repository from 81 to 32 ms, and on 100,000 files from 17.9 to 0.9 s, with LibGit2Sharp's public API alone. The numbers come from the [review](review-2026-12-25.md) of 2026-12-25. Then stop: what it measured and rejected (ReadyToRun, native calls of our own, `FrozenSet`, a cache between runs, a second thread) is listed there with the reasons.
+    Others give an error, the first three from `Open` and the last two from every check (libgit2 1.8.6):
 
-- [x] **T11.1 A benchmark project.** `GitAssertions.Benchmarks` with BenchmarkDotNet and `[MemoryDiagnoser]`: `Open`, each check and `RunAll`, on generated repositories of 200 and 10,000 tracked files. A second job with the ColdStart strategy measures the first call of a process, which is what a test run pays.
-  - More cases: 100 nested `.gitignore` files with `!` rules (the cost of T9.22), and 8 `RunAll` calls at once.
-  - It comes first, so that every later task shows its numbers before and after. Run by hand, not in CI; it is built with the solution, not packed.
-  - An infrastructure task. Proof: the results of the first run, with the machine and the date, written into this task.
-  - The first run, on 2026-12-26 on a laptop (i5-10210U, 4 cores, 8 threads, Windows 11, .NET 11.0.1, BenchmarkDotNet 0.16.0-preview.2), in ms: the mean when warm, the median of ten processes for a first call. The reports are in `benchmarks/GitAssertions.Benchmarks/Results/2026-12-26-T11.1`. `OpenAndRunAll` is a benchmark of its own, because the goal of this phase is set in it.
+    | Feature | libgit2's text | Turned off with |
+    |---|---|---|
+    | A SHA-256 repository | `unknown object format 'sha256'` | |
+    | The reftable format | `unsupported extension name extensions.refstorage` | |
+    | A worktree with relative paths, and its main repository | `unsupported extension name extensions.relativeworktrees` | |
+    | Sparse index (`git sparse-checkout set --sparse-index <folder>`) | `unsupported mandatory extension: 'sdir'` | `git sparse-checkout reapply --no-sparse-index` |
+    | Split index (`git config core.splitIndex true`) | `unsupported mandatory extension: 'link'` | `git config core.splitIndex false`, then `git update-index --no-split-index` |
+
+  - **What changes.** The README lists all of these features. Each error names its feature, in the format of T9.16, and the last two also name the commands that turn the feature off. The library does not look for the features that give a wrong answer.
+  - **Proof.** Value tests with real Git: each error gives its message, and after the commands for a sparse and a split index the checks read the repository.
+- [ ] **T9.29 An ignored `node_modules` that is a link is not reported (Windows, after T9.23).** Today the check fails although `git status` is clean, and the command it offers fails too.
+  - **What is wrong.** In a second worktree, `node_modules` can be a junction, a Windows link to a folder somewhere else. Git takes it for a folder, so the rule `node_modules/` ignores it. libgit2 takes it for a file, and a rule that ends in a slash does not match a file, so NoUntrackedFiles reports it. `git add` then refuses the path because it is ignored, and hints at `-f`, which would stage every file behind the link.
+  - **What changes.**
+    - For an untracked entry that is a junction, the check asks libgit2 again, with a slash at the end of the path.
+    - .NET cannot tell that a link is a junction. So a link to a folder counts as one when its target is an absolute path ([prototype](review-2026-12-25-prototype.md)). A symbolic link with an absolute target is then taken for a junction too, which is rare, and the spec says so.
+    - A junction that no rule ignores is still reported, but not offered to `git add`: the message says to add it to `.gitignore`, as in T9.23.
+  - **Proof.** Snapshot tests, Windows only: a junction under the rule `link/`, under `link`, under no rule, and brought back by `!link/`; and a relative symbolic link under `link/`, which stays reported, as in `git status`.
+- [x] **T9.30 Sweep.** The checks that are too slow or too wide for a single task were run once, over all the code written so far: a Release build, `dotnet format`, JetBrains' inspections, a Codex review, a search for things that later tasks had left behind, and Stryker.NET. That tool changes the code in small ways (mutants) and looks whether a test notices.
+  - **Fixed.** A version of YamlDotNet with a known vulnerability (18.1.0). Two settings in `.editorconfig` that contradicted the code, the final newline and the indentation of a block under a `case`, so `dotnet format --verify-no-changes` passes now. `FailureEntry.Rename`, which nothing called. Three findings of the inspections in tests. Six mutants that no test noticed: five have tests now, and one was in the code of `Rename`.
+  - **Left.** Eight mutants. Two are in the general message for `git am`, which T10.7 replaces with tests of its own. The others are not worth a test, or cannot have a reliable one: `/dev/null`, which only a run outside Windows uses; the 5 s timeout of the version check, which would make a slow test; the cleanup when the process exits; and a timeout and a cancellation at the same instant, which the tests notice in some runs only.
+- [ ] **T9.32 A cherry-pick or a revert of several commits that was left half done is found.** Today every check passes, although some of the commits were never applied.
+  - **What is wrong.** `git cherry-pick A B` stops on a conflict in A. An agent resolves it and runs `git commit`, where `git cherry-pick --continue` was needed. Now A is applied, and B never is. `git status` says "Cherry-pick currently in progress.", but libgit2 reports no operation, so `RunAll` passes. The same happens with `git revert A B`, and after a `git reset --hard` in the middle (git 2.56.0 and 2.34.1).
+  - **What changes.** When libgit2 reports no operation, NoOperationInProgress looks for `sequencer/todo` in the repository's own Git folder. Git keeps its list of commits there until the last one is applied. The first word in it, `pick` or `revert`, names the operation, and the message is the one of T6.1: both commands that it offers end this state too. Spec first.
+  - **Proof.** Scripts with real Git, made like `Cherry_pick_sequence_conflict` and `Revert_sequence_conflict`, with the conflict resolved by `git add` and `git commit`. One more, finished with `--continue`, is healthy.
+- [ ] **T9.33 The advice for a submodule does not undo a colleague's update.** Today the offered command can put the old version of a submodule back, and after it every check passes.
+  - **What is wrong.** A submodule is another repository inside this one, and this one records which commit of it to use. A colleague moves the submodule `lib` to a newer commit. You run `git pull`, but not `git submodule update`, so the files in `lib` are still those of the old commit. The message says:
+
+    ```text
+    NoUnstagedChanges: 1 file has unstaged changes.
+      modified: lib
+    Fix:
+      git add -- lib
+    ```
+
+    This command records the old commit again, and the next commit undoes the colleague's update.
+  - **What changes.** When a submodule is not at the commit that is recorded, the message offers both ways out, because the check cannot know which one is meant: `git submodule update -- lib` goes to the recorded commit, and `git add -- lib` records the one that is there now. LibGit2Sharp tells this state (`SubmoduleStatus.WorkDirModified`) from a submodule with changed files inside, which stays as it is (T9.26). Spec first.
+  - **Proof.** A test with real Git: the message for a submodule that is one commit behind offers both commands, and after the first one every check passes.
+
+## Phase 12: Options and file names
+
+Linux keeps `Notes.txt` and `notes.txt` as two files. Windows, and macOS by default, can hold only one of them, and some names Windows does not allow at all. So a developer on Linux can commit a name that breaks the repository for a colleague on Windows, and nobody is told. This phase adds checks for such names, and corrects what the library says about them on Windows today.
+
+- The new checks run in `RunAll` by default, because whoever makes the mistake on Linux sees nothing wrong and would never switch a check on. An owner can switch each one off (T12.1).
+- They come before 1.0, because a new check in `RunAll` can turn a green build red. What is easy to add after 1.0 does not belong here.
+- They come before Phase 11, because T11.5 changes how `RunAll` runs its checks and has to know which ones to skip. Only T12.6 waits for a task of Phase 11.
+- The examples below were tried on Windows and Linux, but not on macOS.
+
+- [ ] **T12.1 An owner can switch a check off in `RunAll`.** A team that works only on Linux does not have to care about names that only Windows refuses.
+  - **What changes.** `RunAll` takes options. For now there is one, the checks to skip:
+
+    ```csharp
+    RunAllResult all = git.RunAll(new RunAllOptions { Skip = [GitCheck.NoNameClashes] });
+    ```
+
+    - `GitCheck` is an enum with a member for every check, so a typo does not compile. `NoNameClashes` joins it with T12.2.
+    - `RunAll()` still runs every check, and a check that is called by itself always runs.
+    - Other options can be added after 1.0 without breaking a caller (T10.6).
+    - The message names the skipped checks, healthy or not, so a skip is never silent. `Results` leaves them out, and the header counts only the checks that ran.
+    - A failure message never suggests skipping: an agent told to make the tests green would do that first. The README explains the option instead.
+    - Spec first (Public API, RunAll message, Configuration).
+  - **Proof.** Tests: one check skipped, with a healthy and with a failing result; every check skipped; and every check that `RunAll` runs has its enum member.
+- [ ] **T12.2 A check for names that differ only in letter case, NoNameClashes.** A developer on Linux learns in their own test run that a colleague on Windows cannot work with these files.
+  - **What is wrong.** On Linux both names exist, and `RunAll` is healthy. A Windows disk holds only one of them, and so does a macOS disk by default:
+
+    | Tracked | What happens on Windows |
+    |---|---|
+    | `Notes.txt` and `notes.txt` | One of the files is missing, and Git shows a change that nobody made. |
+    | A file `Docs` and a folder `docs/` | The file is missing, and Git shows it as deleted. |
+    | `src/a.txt` and `Src/b.txt`, one folder spelled in two ways | Both files are in one folder. Git says nothing, on any system. |
+
+    It takes no odd command to get there: when two branches each add one spelling, Git merges them without a conflict.
+  - **What changes.** A new check fails for all three. Spec first.
+    - The folder fails even when nobody uses Windows, because such names confuse people. It is rare: of 50 popular .NET repositories, two have such a folder, and none has two such files.
+    - The check reads only the names in the index and never the disk, so every system gives the same answer. It compares them with `OrdinalIgnoreCase`. Two spellings of a folder are one entry, without the files below it.
+    - The Fix has to work on every system. These commands did, on Windows and Linux:
+      - For two files: `git mv -- Notes.txt <new name>`, then `git restore -- <new name> notes.txt`. The second throws away unstaged edits, so the message says so.
+      - For a folder: `git mv -- Src/b.txt src/`, file by file. Moving a whole subfolder, `git mv -- Src/sub src/`, fails on Windows.
+  - **Proof.** Snapshot tests: the three cases above, two names with a letter outside ASCII (`É.txt` and `é.txt`), and a healthy repository. A Windows disk cannot hold both names, so the tests add them with `git update-index --add --cacheinfo`.
+- [ ] **T12.3 No harmful command for clashing names (Windows and macOS, after T12.2).** Today the offered command can replace the text of one file with the text of another.
+  - **What is wrong.** Your branch has `notes.txt`. On Windows you merge a branch that has `Notes.txt`, with another text. The disk now holds one file, with the text of `Notes.txt`, and the check says:
+
+    ```text
+    NoUnstagedChanges: 1 file has unstaged changes.
+      deleted: notes.txt
+    Fix:
+      git add -- notes.txt
+    ...
+    ```
+
+    The command stages the text of `Notes.txt` as the text of `notes.txt`, whose own text is then missing from the next commit. And the check still fails.
+
+    The other way round, and after a fresh clone, the command changes nothing, and the check still fails. For a file `Docs` beside a folder `docs/`, `git add -- Docs` stages the deletion of the file.
+  - **What changes.** NoUnstagedChanges leaves such a file out of every command, and points to NoNameClashes. Spec first.
+  - **Proof.** Snapshot tests, Windows only: the merge above, and `Docs` beside `docs/`.
+- [ ] **T12.4 Ignore rules apply in the right order when a folder is spelled in two ways (Windows).** Today the checks can report a file that no rule ignores, and miss one that a rule does.
+  - **What is wrong.** In git, the rules of a subfolder win over those of its parent. `DroppedIgnoreRules`, which gives libgit2 back the `!` rules it drops (T9.22), puts parents first by sorting the folders by name, and capital letters sort first. So when the index spells one folder both `src/` and `Src/`, the subfolder can come before its parent, and the parent wins:
+
+    | Order | File | Rule |
+    |---|---|---|
+    | 1 | `Src/sub/.gitignore` | `!bin/` |
+    | 2 | `src/.gitignore` | `bin/` |
+
+    NoTrackedIgnoredFiles then reports a tracked `Src/sub/bin/run.txt`, and git does not. With the two rules swapped it misses the file, and git reports it. Linux is right: there these are two folders.
+
+    NoNameClashes fails for such a repository too. But NoTrackedIgnoredFiles must still answer as git does, or its Fix stops tracking a file that no rule ignores.
+  - **What changes.**
+    - Sort by the length of the folder's path, which is a change of one line. A parent's path is always shorter than its subfolder's, and the order of folders that do not contain each other changes nothing. Tried out: both cases above, and the 40 random rule sets of T9.22, then match git.
+    - Git on Windows also reads a file named `.GitIgnore`. The class looks for `.gitignore` only, so the dropped `!` rules of such a file stay dropped. It has to compare the name ignoring case, but only where git does (`core.ignorecase`): on Linux `.GitIgnore` is an ordinary file.
+  - **Proof.** Tests for both checks that use ignore rules. They add the paths with `git update-index --add --cacheinfo`, because git on Windows keeps the spelling that the index already has:
+    - one folder spelled in two ways, with the two rules as above, and swapped;
+    - a `.GitIgnore`, on Windows and on Linux;
+    - on Linux, two folders that differ only in case, each with a `.gitignore` of its own. This one passes already, because `Distinct` keeps both folders, and that must stay so.
+- [ ] **T12.5 A check for names that Windows does not allow.** One such file, committed on Linux, and nobody on Windows gets any file of the repository.
+  - **What is wrong.** Someone on Linux commits `aux.cs`. There it works, and `RunAll` is healthy. On Windows, `git clone` stops before it writes a single file:
+
+    ```text
+    error: invalid path 'aux.cs'
+    fatal: unable to checkout working tree
+    ```
+
+    It is rare: none of the 50 repositories of T12.2 has such a name.
+  - **What changes.** A new check, which reads only the names in the index, as NoNameClashes does. It is a check of its own, because a team without Windows may want to skip only this one. Spec first, with its name and the list of what it refuses: what Git for Windows refuses, measured. So far, with git 2.56:
+    - a name that Windows reserves, with any extension: `aux.cs`, `CON`, `com1.log`, `nul.txt`, `conin$`;
+    - a character that Windows does not allow: `what?.txt`, `a:b.txt`, `a\b.txt`, and names with `*`, `<`, `|` or `"`;
+    - a dot or a space at the end.
+
+    T10.16 is about untracked files with such names, and can share the list.
+  - **Proof.** Snapshot tests, one for each kind of name, added as in T12.2.
+- [ ] **T12.6 A check for a rename that git hides (Windows and macOS, after T11.4).** You rename `Readme.md` to `README.md` on Windows, and nobody on Linux ever gets the new name.
+  - **What is wrong.** When only the letter case of a name changes, git on Windows [keeps the old name](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreignoreCase). `git status` is clean, `git add -A` records nothing, and `RunAll` is healthy. The same goes for a renamed folder.
+  - **What changes.** A new check compares the names in the index with those on disk. Its Fix is `git mv -- Readme.md README.md`, which records the rename.
+    - It waits for T11.4, whose walk lists the names on disk already.
+    - It reports what `git status` hides, so the spec says why. The README's point about such renames (T9.13) changes with it.
+    - Names that NoNameClashes reports are left out.
+  - **Proof.** Snapshot tests, Windows only: a renamed file, a renamed folder, and two clashing names, which stay healthy here.
+
+## Phase 11: Performance
+
+Goal: `Open` and `RunAll` together take 32 ms instead of 81 on this repository, and 0.9 s instead of 17.9 on 100,000 files, with LibGit2Sharp's public API alone. Then stop. The [review](review-2026-12-25.md) has the numbers, and the ideas it measured and rejected, with the reasons: ReadyToRun, native calls of our own, `FrozenSet`, a cache between runs, a second thread.
+
+T11.3 to T11.5 make the library faster. T11.7 and T11.9 are about GitAssertions.Testing, the package that runs real Git for tests.
+
+- [x] **T11.1 A benchmark project.** Every later task can show its numbers before and after, measured in the same way.
+  - **What changed.** `GitAssertions.Benchmarks`, with BenchmarkDotNet, measures `Open`, each check and `RunAll`, on generated repositories of 200 and of 10,000 tracked files. It is built with the solution, and run by hand and not in CI.
+    - Each is measured twice: warmed up, and as the first call of a process, which is what a test run pays.
+    - `OpenAndRunAll` is a benchmark of its own, because the goal of this phase is set in it.
+    - One more repository has `!` rules in 100 nested `.gitignore` files, for the cost of T9.22, and one benchmark runs `RunAll` 8 times at once.
+  - **The first run.** On a laptop (i5-10210U, 4 cores, 8 threads, Windows 11, .NET 11.0.1, BenchmarkDotNet 0.16.0-preview.2), in ms: the mean when warm, the median of ten processes for a first call. The reports are in `benchmarks/GitAssertions.Benchmarks/Results/2026-12-26-T11.1`. These are the numbers from before T9.22.
 
     | | 200 files, warm | 200, first call | 10,000 files, warm | 10,000, first call | Allocated, 200 | Allocated, 10,000 |
     |---|---|---|---|---|---|---|
@@ -566,19 +793,19 @@ Goal: `Open` and `RunAll` on this repository from 81 to 32 ms, and on 100,000 fi
     | `RunAll` | 25.1 | 43.0 | 696 | 720 | 229 KB | 10.1 MB |
     | `OpenAndRunAll` | 29.0 | 82.1 | 691 | 749 | 233 KB | 10.1 MB |
 
-  - With `!` rules in the 100 nested `.gitignore` files, on 10,000 files: `NoUntrackedFiles` 126 and `NoTrackedIgnoredFiles` 421, the same as without them, because nothing gives the dropped rules back yet. These are the figures from before T9.22.
-  - Eight `RunAll` calls at once: 115 on 200 files, where one takes 25, so on four cores they gain less than twice over running one after another. The same on 10,000 files showed no more and took 6 of a run's 20 minutes, so it is no longer in the project.
-  - The benchmarks are cut off from the user's git config (`BenchmarkConfig`), because a global ignore file (`~/.config/git/ignore`) on a slow drive more than doubled the time of `RunAll`. Without the isolation, earlier on the same day, `RunAll` took 60 on 200 files and 1,969 on 10,000, and `NoTrackedIgnoredFiles` 39 and 1,686. The rule in the file does not matter: the same file on the drive of the repositories cost nothing that showed. Reading its timestamp does: 10,000 reads took about 1,200 on the first drive and 45 on the second, so libgit2 seems to check the file once for each tracked file. A user with such a file pays this.
-  - The goal of this phase comes from times that include this cost: T11.4 counts about 0.2 ms for each tracked file, and here it is 0.04. So do not compare the goal with this table.
-- [x] **T11.2 A performance test on a repository of 100,000 tracked files, run by hand (formerly T9.11 and T10.15).** An audit on 2026-11-24 pointed out that NoTrackedIgnoredFiles asks libgit2 about each tracked file on its own (`Ignore.IsPathIgnored`), and that every status read walks the whole working tree, so a large repository, such as a monorepo, could take seconds. Nothing measures it. This test does, and is run by hand from time to time, not on every run.
-  - `PerformanceTests` in `GitAssertions.Tests`: one test, marked `Explicit = true`, which xUnit runs only when asked (`-explicit only`, or by name in the IDE), and tagged `Category=Performance`, a new constant in `TestCategories`. CI and a plain `dotnet test` skip it. It joins a collection with `DisableParallelization = true`, with the reason in its header: a time taken while other tests run measures them too. The README (Build) says how to run it.
-  - The repository: 100,000 tracked files, 100 in each of 1,000 folders three levels deep (10 × 10 × 10), each holding the same line, so git stores a single blob. A `.gitignore` in the root with the usual .NET rules (`bin/`, `obj/`, `*.user`), and one in each of the 100 folders of the second level. It is committed with real git, one `git add -A` and one `git commit`, each with a timeout of its own, because `GitCli`'s default of 15 s is too short. Nothing is ignored or changed: a healthy repository, the common case. A class fixture builds it before the test's own timeout starts, and deletes it after.
-  - The test runs each check and then `RunAll` on it, one after another, and writes each one's time to the test output. It asserts only the time: each finishes within 30 s (`TestTimeouts.DefaultMilliseconds`, the deadline every test here has, which the audit said a large repository could miss), and the test's own timeout allows all six. It asserts nothing about the results, under the AGENTS.md exception that T2.4 adds.
-  - Added on 2026-12-25: after T11.4 the limit drops from 30 to 10 s, and a ratio joins it, which also holds on a slow machine: NoTrackedIgnoredFiles may take at most 6 times as long as NoUnstagedChanges. On EF Core it takes 12 times as long today, and twice with T11.4.
-  - Three more scenarios, each with a time only: the same repository copied, so that its index is stale; 50,000 files in an ignored `node_modules`; and 10,000 untracked and 10,000 modified files, for the message.
-  - The copied repository has 10,000 files, not 100,000. On 100,000, NoUntrackedFiles alone took 98 s, because libgit2 needs about 1 ms to read and hash each file, so no check that reads the working tree could stay within 30 s. T11.8 measures that size without a limit.
-  - Proof: the times of the first run, with the machine and the date, written into this task.
-  - The first run, on 2026-12-26 on the machine of T11.1, a Release build, in ms. All four tests pass, and the run takes 2 min 39 s, most of it for generating and deleting the repositories.
+    - With the `!` rules, `NoUntrackedFiles` took 126 and `NoTrackedIgnoredFiles` 421, the same as without them, because nothing gave the dropped rules back yet.
+    - Eight `RunAll` calls at once took 115 on 200 files, where one takes 25. So on four cores they are less than twice as fast as one after another. On 10,000 files they showed the same, and took 6 of the 20 minutes of a run, so that benchmark was removed.
+  - **A global ignore file can be slow.** The benchmarks hide the user's git settings (`BenchmarkConfig`), because a global ignore file (`~/.config/git/ignore`) on a slow drive more than doubled the time of `RunAll`: 60 on 200 files and 1,969 on 10,000. `NoTrackedIgnoredFiles` alone took 39 and 1,686. The rules in the file do not matter, because the same file on the drive of the repositories cost nothing that showed. Reading its timestamp does: 10,000 reads took about 1,200 on the slow drive and 45 on the other, so libgit2 seems to check the file once for each tracked file. A user with such a file pays this.
+  - **Do not compare the goal of this phase with the table.** It comes from times that include this cost: about 0.2 ms for each tracked file, and 0.04 here.
+- [x] **T11.2 A performance test on a repository of 100,000 tracked files, run by hand.** It shows whether the checks can still be used on a very large repository.
+  - **What was wrong.** Nothing measured one. NoTrackedIgnoredFiles asks libgit2 about each tracked file on its own, and the two checks of the working tree go through all of it, so a monorepo could take seconds.
+  - **What changed.** `PerformanceTests` runs each check, and then `RunAll`, on four generated repositories. It writes each time to the test output, and fails when one takes more than 30 s, the timeout that every test here has. Results are not checked.
+    - 100,000 tracked files in 1,000 folders, with nothing to report;
+    - a copied repository, whose index is stale. It has 10,000 files, because on 100,000 `NoUntrackedFiles` alone took 98 s: libgit2 has to read every file again, at about 1 ms each. T11.8 covers that size;
+    - 50,000 files in an ignored `node_modules`;
+    - 10,000 untracked and 10,000 modified files, for the message.
+  - **How to run it.** By hand, from time to time (README, Build). CI and a plain `dotnet test` skip it. It runs alone, because a time taken while other tests run measures them too.
+  - **The first run.** On the machine of T11.1, a Release build, in ms. All four tests pass, in 2 min 39 s, most of it for making and deleting the repositories.
 
     | | 100,000 tracked | 10,000 copied, stale index | 50,000 in `node_modules` | 10,000 untracked and 10,000 modified |
     |---|---|---|---|---|
@@ -589,20 +816,40 @@ Goal: `Open` and `RunAll` on this repository from 81 to 32 ms, and on 100,000 fi
     | `NoTrackedIgnoredFiles` | 4,525 | 540 | 9 | 458 |
     | `RunAll` | 5,360 | 19,481 | 19 | 857 |
 
-  - `RunAll` on 100,000 files takes 5.4 s here, and `Open` with it took 17.9 s in the review. `GitAssertions.Tests` cuts libgit2 off from the machine's git config, and with it from the global ignore file T11.1 measured. NoTrackedIgnoredFiles takes 12 times as long as NoUnstagedChanges, as on EF Core, so the limit of 6 times can join only after T11.4.
-- [ ] **T11.3 One open, and one cheap question first.** `Open` opens the repository once instead of twice. NoConflicts asks `Index.IsFullyMerged` before it lists conflicts: 188 to 80 ms, and 39 MB to 2 KB, on 100,000 files. No behavior changes, so no verified file does. Proof: the benchmark before and after.
-- [ ] **T11.4 One walk instead of a question per file (after T9.22 and T11.1).** NoTrackedIgnoredFiles asks libgit2 about each tracked file, about 0.2 ms each: 61% of the time here, and 95% on 100,000 files. Instead, a second handle opens the repository with an index file that does not exist, so one status walk lists every file on disk as untracked or ignored, and the real index says which are tracked. That answers NoUntrackedFiles and NoTrackedIgnoredFiles, and reads no file contents, so a stale index costs half. The [prototype](review-2026-12-25-prototype.md) has the class.
-  - T9.22 already ended the false alarm this task was to end: a `!` rule such as `!*.txt` that matches a file in an ignored folder. Its class (`IgnoredFolders`) goes only if the new walk gives the same answers without it; its tests stay.
-  - The names on disk are matched to the index as git matches them, ignoring case when `core.ignorecase` is true. The prototype compares them letter for letter, so on Windows it reports a false untracked file where `git status` is clean: `README.md`, after `Readme.md` was renamed without `git mv`, and `Src/a.txt`, when the index spells the folder both `src/` and `Src/` (measured on 2026-12-26). Tests first, Windows only: both cases.
-  - Every other verified file stays as it is, and the random test of T9.22 passes. T9.14's test must show that no index file is created. Proof: the benchmark before and after.
-- [ ] **T11.5 `RunAll` on one handle and one walk (after T11.4).** The two checks of T11.4 share their walk, and all five checks share one handle. It revises T4.1, which kept them apart because sharing saved only four opens; now it saves a whole walk too. The single checks stay as they are, and so does the rule that `GitAssert` holds no handle between calls. Change the spec first (RunAll).
-  - The price T4.1 names stays: a second way to run a check. So a test holds both ways to the same answers, over the repositories the check tests build. Proof: the benchmark before and after.
-- [x] **T11.6 `GitCli` starts the real `git.exe` (Windows).** The `git` on `PATH` is a small launcher, `Git\cmd\git.exe`, which starts the real one and waits for it. `GitCli` asks `git --exec-path` once, beside its version check, finds the real `git.exe` from there, and starts that from then on. One `git status` call took 65 ms instead of 81, and the suite of 273 tests 14.5 s instead of 15.9.
-  - Linux and macOS stay as they are, and so does Windows when no `git.exe` is found there. CliWrap stays in this task; T11.7 tries to replace it.
-  - Tests: the whole suite passes; a value test on Windows shows that the program started is not the launcher; another that the fallback works. The release waits for T11.9.
-  - Result, measured on 2026-12-26 on the machine of T11.1: one `git status` call takes 58 ms instead of 81 (30 calls each, in turn), and `GitAssertions.Tests` 15.8 s instead of 18.5 (three runs each, in turn, 279 tests before and 284 after). Measure from PowerShell: Git Bash puts the folder of the real git first on `PATH`, so there is no launcher to save.
-  - The launcher also puts git's own folders on `PATH`, and the real git does that itself, in 2.32 already, but only when `MSYSTEM` is not set. With `MSYSTEM` inherited, git found neither `sh` nor the `true` that stands in for an editor, so `GitCli` removes it. It also asks for the exec path without an inherited `GIT_EXEC_PATH`, which git sets for a hook and which can name another git.
-  - The performance tests of T11.2, repeated on 2026-12-26 on the same machine, a Release build, in ms. All four pass, and the run takes 2 min 48 s. This task changes only how the tests start git, not the library, so the times are those of T11.2 give or take the noise, and generating the repositories takes few git calls, so the run is no shorter.
+    - `RunAll` on 100,000 files takes 5.4 s here. An earlier measurement, with `Open`, gave 17.9 s: it read the machine's Git settings, and with them the global ignore file of T11.1. These tests hide those settings from libgit2.
+    - NoTrackedIgnoredFiles takes 12 times as long as NoUnstagedChanges, and the same on EF Core. T11.4 brings that down, and gives this test stricter limits.
+- [ ] **T11.3 Open the repository once, and ask a cheap question first.** The checks give the same answers, sooner.
+  - **What is wrong.** `Open` opens the repository twice: once to see that it is valid, and once to see that it is not bare. NoConflicts lists the conflicts even when there are none, which is nearly always: 188 ms and 39 MB on 100,000 files.
+  - **What changes.** `Open` opens the repository once. NoConflicts first asks `Index.IsFullyMerged`, and lists the conflicts only when there are some: 80 ms and 2 KB.
+  - **Proof.** The benchmark before and after. No verified file changes.
+- [ ] **T11.4 One walk over the disk instead of a question about every file.** On a large repository `RunAll` then takes seconds less.
+  - **What is wrong.** NoTrackedIgnoredFiles asks libgit2 about the tracked files one by one: does a rule ignore this one? In the review that took about 0.2 ms a file, 61% of the time on this repository and 95% on 100,000 files. (T11.1 explains why its own numbers are lower.)
+  - **What changes.** The repository is opened a second time, with an index file that does not exist, so that nothing is tracked. One walk then sorts every file on disk into untracked and ignored, and the real index says which of them are tracked. That answers two checks at once:
+
+    | The walk says | Tracked in the real index | Not tracked |
+    |---|---|---|
+    | untracked | healthy | NoUntrackedFiles reports it |
+    | ignored | NoTrackedIgnoredFiles reports it | healthy |
+
+    The walk reads no file contents. So with a stale index only NoUnstagedChanges still reads every file, and `RunAll` takes half as long. The [prototype](review-2026-12-25-prototype.md) has the class.
+    - **Letter case.** The names on disk are matched to the index as git matches them, ignoring case when `core.ignorecase` is true. The prototype compares them letter for letter, so on Windows it reports an untracked file where `git status` is clean: `README.md`, after `Readme.md` was renamed without `git mv`, and `Src/a.txt`, when the index spells the folder both `src/` and `Src/`.
+    - **`IgnoredFolders`**, the class of T9.22 that asks about the folders above a file, is deleted only if the walk gives the same answers without it. Its tests stay.
+  - **Proof.** The benchmark before and after, and these tests:
+    - Windows only: the two cases of letter case above.
+    - Every other verified file stays as it is, and the random test of T9.22 passes.
+    - The test of T9.14 shows that no index file is created.
+    - T11.2 gets its stricter limits: on 100,000 files a check may take 10 s instead of 30, and NoTrackedIgnoredFiles at most 6 times as long as NoUnstagedChanges. The copied repository keeps its 30 s, because one check takes about 10 s there.
+- [ ] **T11.5 `RunAll` opens the repository once and walks the disk once (after T11.4).** The five checks no longer repeat each other's work.
+  - **What is wrong.** `RunAll` runs each check as if it were called alone. So it opens the repository five times, and after T11.4 it would do the same walk twice.
+  - **What changes.** Inside one `RunAll`, all checks share one open repository, and the two checks of T11.4 share their walk. T4.1 kept them apart, because sharing saved only four opens; now it saves a whole walk too. A check that is called by itself stays as it is, and `GitAssert` still keeps nothing open between calls. Spec first (RunAll).
+  - **Proof.** There are then two ways to run a check, the price that T4.1 names. So a test runs both on the repositories that the check tests build, and holds them to the same answers. And the benchmark before and after.
+- [x] **T11.6 `GitCli` starts the real `git.exe` (Windows).** Each git call in a test is about 23 ms faster.
+  - **What was wrong.** The `git` on `PATH` is usually a small launcher, `Git\cmd\git.exe`, which starts the real git and waits for it. So every call paid for two processes.
+  - **What changed.** `GitCli` asks git once where its own programs are (`git --exec-path`), and starts the `git.exe` in that folder from then on. When there is none, and on Linux and macOS, it starts the `git` on `PATH`, as before.
+    - The launcher also puts git's own folders on `PATH`. The real git does that too, but only when `MSYSTEM` is not set, a variable that Git Bash sets. With it, git found neither `sh` nor the `true` that stands in for an editor, so `GitCli` removes it.
+    - The question is asked without an inherited `GIT_EXEC_PATH`. Git sets that for a hook, and it can name another git.
+  - **Proof.** One test shows that the program started is not the launcher, and one that the fallback works. On the machine of T11.1, `git status` takes 58 ms instead of 81 (30 calls each, in turn), and `GitAssertions.Tests` 15.8 s instead of 18.5 (three runs each, in turn). Measure from PowerShell: Git Bash puts the folder of the real git first on `PATH`, so there is no launcher to save.
+  - **The performance tests of T11.2, again.** In ms, a Release build. The times are those of T11.2, give or take the noise, because only the tests start git, and the library does not.
 
     | | 100,000 tracked | 10,000 copied, stale index | 50,000 in `node_modules` | 10,000 untracked and 10,000 modified |
     |---|---|---|---|---|
@@ -613,22 +860,26 @@ Goal: `Open` and `RunAll` on this repository from 81 to 32 ms, and on 100,000 fi
     | `NoTrackedIgnoredFiles` | 4,542 | 430 | 10 | 477 |
     | `RunAll` | 5,242 | 19,839 | 19 | 1,023 |
 
-  - A run just before it, started while the CPU was busy, gave 6,013 for `NoTrackedIgnoredFiles` and 7,098 for `RunAll` on 100,000 files. So one run can be a third too slow: repeat it before reading a change into it.
-- [ ] **T11.7 Try `Process.RunAndCaptureTextAsync` in place of CliWrap (after T11.6).** .NET 11 can run a process and capture its output by itself (https://learn.microsoft.com/dotnet/api/system.diagnostics.process.runandcapturetextasync?view=net-11.0). CliWrap is the only dependency of GitAssertions.Testing, so the package would have none. In the review of 2026-12-25 one `git status` call took 49 ms this way, against 65 with CliWrap and the real `git.exe`; the gain comes from sharing the test's console instead of creating a hidden one for every call. The suite was not measured.
-  - An experiment first, with the public API of `GitCli` unchanged. Every existing test passes, on Windows and on WSL, those for the timeout, the caller's token, the environment and the encoding of the output included.
-  - Two known risks to settle. A test host without a console, such as an IDE, may flash a window at each call: run the suite from Rider and look. Cancelling ends git but not the programs git started, which CliWrap ends too: a test cancels a git command that has started a program of its own, and that program must be gone.
-  - Then keep it or drop it. Keep it if both risks are settled without much code and the suite is not slower: CliWrap goes from `Directory.Packages.props`, the spec and the package's README. Otherwise CliWrap stays. The release waits for T11.9.
-  - Proof: the suite's time and `GitCliBenchmarks` (T11.10) before and after, on one commit with nothing else running, and the decision with its reason, written into this task.
-- [ ] **T11.8 A copied repository of 100,000 tracked files, run by hand, with no time limit.** Its index is stale, so libgit2 reads every file again in each check that looks at the working tree. One such check took 98 s on 2026-12-26, too long for the limit of T11.2. So extreme a case can show problems that a smaller one hides.
-  - An explicit test in `PerformanceTests` runs the five checks and then `RunAll`, and writes each time to the test output. It asserts no time. It asserts that `RunAll` is healthy, because a copy has no changes, so a file wrongly reported as modified fails it. Its timeout of 30 minutes only ends a hang.
-  - It has a category of its own, `PerformanceExtreme`, a new constant in `TestCategories`, so the run of T11.2 stays under 3 minutes. The repository is built only when this test runs. The README (Build) says how to run it.
-  - The checks should take about 7 minutes, going by the 10,000 files of T11.2. Run it first before T11.4 and T11.5, so that they show their numbers before and after.
-  - Proof: the times of the first run, with the machine and the date, written into this task.
-- [ ] **T11.9 Release GitAssertions.Testing to the local folder feed (after the other tasks of this phase).** One release for all the changes of this phase instead of one for each task (decided on 2026-12-26). As T9.20: the release commit is tagged `testing-v<version>`, and packed with `dotnet pack src/GitAssertions.Testing -c Release -p:Version=<version> -o <folder>`.
-  - An infrastructure task. Proof: a project that builds its test histories with git restores the new version from its `nuget-local/`, and its tests pass.
-- [x] **T11.10 Benchmarks of `GitCli`, with the real git.** T11.1 measures the library only, so nothing would show that a call of `GitCli` got slower. `GitCliBenchmarks` in `GitAssertions.Benchmarks` measures `git status` on 200 files: one call, and eight at once, as tests that run in parallel make them; warmed up, and as the first call of a process, in which `GitCli` also finds git and checks its version.
-  - An infrastructure task. Proof: the results of the first run, and that they show a known regression.
-  - The first run, on 2026-12-26 on the machine of T11.1, with git 2.56.0.windows.4, in ms, the median; it takes 2 minutes. The report is in `benchmarks/GitAssertions.Benchmarks/Results/2026-12-26-T11.10`. "Launcher" is the same run with `GitCli` as it was before T11.6, the regression it has to show.
+    A run just before this one, while the CPU was busy, gave 7,098 for `RunAll` on 100,000 files. So one run can be a third too slow: repeat it before you read a change into it.
+- [ ] **T11.7 An experiment: run git without the CliWrap package.** GitAssertions.Testing would then bring no other package along, and each git call would be faster.
+  - **What is wrong.** Nothing is broken. But CliWrap is the package's only dependency, and .NET 11 can [run a program and capture its output](https://learn.microsoft.com/dotnet/api/system.diagnostics.process.runandcapturetextasync?view=net-11.0) by itself. One `git status` call took 49 ms that way and 65 with CliWrap, both with the real `git.exe`: .NET shares the test's console, and CliWrap creates a hidden one for every call. The whole suite was not measured.
+  - **What changes.** `GitCli` uses `Process.RunAndCaptureTextAsync`, and its public API stays as it is. Two risks have to be settled:
+    - **A flashing window.** A test host without a console, such as an IDE, may show one at each call. Run the suite from Rider and look.
+    - **Programs left running.** Cancelling ends git, but not the programs that git started, which CliWrap ends too. A test cancels a git command that has started a program of its own, and that program must be gone.
+  - **Keep it or drop it.** Keep it if both risks are settled without much code and the suite is not slower. CliWrap is then removed from `Directory.Packages.props`, the spec and the package's README. Otherwise it stays.
+  - **Proof.** Every existing test passes on Windows and on WSL, also those for the timeout, the caller's token, the environment and the encoding of the output. The time of the suite and of `GitCliBenchmarks` (T11.10), before and after, on one commit with nothing else running, is written into this task, with the decision and its reason.
+- [ ] **T11.8 A test of the worst case, a copied repository of 100,000 files.** So extreme a case can show a problem that a smaller one hides.
+  - **What is wrong.** The index of a copied repository is stale, so libgit2 reads every file again in each check that looks at the working tree. On 100,000 files one such check took 98 s, too long for the limit of T11.2, so that test copies only 10,000. Nothing covers the large copy.
+  - **What changes.** One more test in `PerformanceTests`, run by hand and without a time limit. It runs the five checks and then `RunAll`, and writes each time to the test output.
+    - It asserts that `RunAll` is healthy: a copy has no changes, so a file wrongly reported as modified fails the test. It asserts no time. Its timeout of 30 minutes only ends a hang.
+    - It has a category of its own, `PerformanceExtreme`, a new constant in `TestCategories`, so the run of T11.2 stays under 3 minutes. The repository is built only when this test runs. The README (Build) says how to run it.
+  - **Proof.** The times of the first run, with the machine, written into this task. That run comes before T11.4 and T11.5, so that they can show their numbers before and after. The checks should take about 7 minutes, going by the 10,000 files of T11.2.
+- [ ] **T11.9 Release GitAssertions.Testing to the local folder feed (after the other tasks of this phase).** The projects that use the package get the faster git calls of this phase.
+  - **What changes.** One release for the whole phase, instead of one for each task. As in T9.20, the release commit is tagged `testing-v<version>`, and packed with `dotnet pack src/GitAssertions.Testing -c Release -p:Version=<version> -o <folder>`.
+  - **Proof.** A project that builds its test histories with git restores the new version from its `nuget-local/`, and its tests pass.
+- [x] **T11.10 Benchmarks of `GitCli`, with the real git.** They show when a change makes the git calls of a test slower. T11.1 measures the library only.
+  - **What changed.** `GitCliBenchmarks` measures `git status` on 200 files: one call, and eight at once, as tests that run in parallel make them. Each is measured warmed up, and as the first call of a process, in which `GitCli` also finds git and checks its version.
+  - **Proof.** The benchmark shows a difference that is known to be there: "Launcher" is `GitCli` as it was before T11.6. The first run, on the machine of T11.1, with git 2.56.0.windows.4, in ms, the median; it takes 2 minutes. The report is in `benchmarks/GitAssertions.Benchmarks/Results/2026-12-26-T11.10`.
 
     | | Launcher | Now | Allocated, now |
     |---|---|---|---|
@@ -637,26 +888,119 @@ Goal: `Open` and `RunAll` on this repository from 81 to 32 ms, and on 100,000 fi
     | One call, first of a process | 202 | 260 | 186 KB |
     | Eight at once, first of a process | 362 | 381 | 1.4 MB |
 
-  - The first call got slower with T11.6, by about 60 ms, because it asks git one more question. Each later call saves 23 ms, so a process gains from its fourth call on.
+    The first call got about 60 ms slower with T11.6, because it asks git one more question. Each later call saves 23 ms, so a process gains from its fourth call on.
 
+## Phase 10: Nice-to-have
 
-## Phase 10: Nice-to-have (after Phases 9, 12 and 11, when needed)
+Picked up after Phases 9, 12 and 11, when needed. The spec (Checks) already has the Fix and the test scenarios of T10.2 to T10.5.
 
-- [ ] **T10.1 NoUnstagedChanges `typechange` kind.** A tracked file replaced by another type, such as a symlink, which `git status` prints as `typechange`. libgit2 reports it as `TypeChangeInWorkdir`, which the check does not map today, so the check passes. Report it with a `typechange` kind and the same Fix lines as `modified`. The test skips when `File.CreateSymbolicLink` is refused, as it is on Windows without Developer Mode.
-- [ ] **T10.2 NoMixedStaging check:** a narrower check than NoUnstagedChanges, its own method, not in the default `RunAll`, so a file staged and then changed again does not print in two blocks. Its scenarios (staged then edited or deleted) are already NoUnstagedChanges tests.
-- [ ] **T10.3 NotDetachedHead check**, including unborn HEAD.
-- [ ] **T10.4 OnExpectedBranch check.**
-- [ ] **T10.5 NoStaleIndexLock check**, with a real-Git test of a stale `index.lock`.
-- [ ] **T10.6 More options (after T12.1):** allow-lists and the expected branch (with T10.4), as new properties of `RunAllOptions`. Includes the spec's deferred scenario: allow-listed path passes. Switching a check off is T12.1.
-- [ ] **T10.7 `git am` in NoOperationInProgress.** libgit2 reports `ApplyMailbox` for a `git am` stopped halfway, and `ApplyMailboxOrRebase` when it cannot tell `git am` from the old rebase backend; T3.5 prints both with the generic message. Name `git am` for `ApplyMailbox`, with `git am --continue` and `git am --abort` said as T9.9 says an abort. `ApplyMailboxOrRebase` keeps the generic message, because the library cannot tell which operation it is. Tests with real Git.
-- [ ] **T10.8 Review real repos** for new scenarios and add them as new tasks.
-- [ ] **T10.10 Index version 4 and the untracked cache against real Git.** A script scenario, as in T5.3: `git config feature.manyFiles true` before the first `git add`, which turns on index version 4 (compressed paths) and the untracked cache, as large repositories and Scalar do. Commit a file, edit it, add an untracked one: RunAll must fail NoUnstagedChanges and NoUntrackedFiles exactly as on a plain index. Measured on 2026-11-19: libgit2 reads such an index (`feature.manyFiles` with `index.skipHash`); the script pins that against real Git.
-- [ ] **T10.11 Branch protection (formerly T8.3)** on main, requiring CI: the three jobs `build-and-test (windows-latest)`, `build-and-test (ubuntu-latest)`, and `build-and-test (macos-latest)` (T8.1). A required check is matched by job name, so renaming a job or a platform leaves the old name required and blocks every pull request.
-- [ ] **T10.12 `Open` names `repoPath` for a path it cannot read (formerly T8.8).** For a path such as one with a NUL character, `Path.GetFullPath` throws an `ArgumentException` whose parameter name is `path`, not `repoPath`. Catch it and throw an `ArgumentException` for `repoPath` whose message says the path is not valid. Test first, a value test: `Open("a\0b")` throws with `ParamName` `repoPath`.
-- [ ] **T10.13 A native library that fails to load gives a clear error (formerly T8.11).** On an unsupported platform, or after a trimmed publish that left out the native binary, the first libgit2 call fails with `TypeInitializationException` or `DllNotFoundException`. Neither is a LibGit2Sharp exception, so `GitAssert`'s wrapper lets it through, and its message names the internal type `LibGit2Sharp.Core.NativeMethods`. Re-throw both as the `InvalidOperationException` every failed read gives, with a message that names the platform (`RuntimeInformation.RuntimeIdentifier`) and says the native libgit2 library could not be loaded. Write it in the spec (Public API) first. Test first, a value test: the wrapper, given a call that throws each of the two, throws that message.
-- [ ] **T10.16 Reserved Windows names are not offered to `git add`.** `git add -- nul` fails every time, because Windows reserves the name, and agents create such files by accident (`> nul` in Git Bash). NoUntrackedFiles leaves `nul`, `con`, `prn`, `aux`, `com1` to `com9` and `lpt1` to `lpt9` out of the command and says why. The review of 2026-12-25 first proposed it as T9.27.
-- [ ] **T10.17 Fix commands that work in any folder.** A path in a command is relative to the repository's root, so a command pasted in a subfolder fails, and nothing says why. Write it as `:/src/a.cs`, which git reads from the root of the working tree (https://git-scm.com/docs/gitglossary). Measure it first in Git Bash, cmd and PowerShell, and for `git check-ignore`, which takes paths and not pathspecs. It changes most verified files. The review of 2026-12-25 first proposed it as T9.28.
-- [ ] **T10.18 GitAssertions.Testing cuts a program's libgit2 off from the user's git config.** `GitCli` does this for the git it starts. A test that starts another program which reads repositories through libgit2, such as the tool under test or a benchmark, has to find out by itself how. The package gives the environment variables to start that program with, for a folder the caller names, which is empty or does not exist. The API goes into the spec (GitAssertions.Testing) first.
-  - It needs no LibGit2Sharp, which the package must not depend on: libgit2 finds the user's files through environment variables, and finds none in a folder that does not exist. T11.1 does it for the benchmarks (`BenchmarkConfig`), which then use the package's version. On Windows the variables are `HOME`, `USERPROFILE`, `HOMEDRIVE` with `HOMEPATH`, `XDG_CONFIG_HOME`, `APPDATA`, and `LOCALAPPDATA`; on Linux `HOME` and `XDG_CONFIG_HOME` (measured on 2026-12-26).
-  - Its README names the limits. Git's system-wide config is still read. A program that uses those variables for something else, as NuGet does to find its packages, finds that folder there too. And it does not help libgit2 inside the test's own process: on Linux and macOS a variable that .NET sets does not reach native code. There `GlobalSettings.SetConfigSearchPaths` of LibGit2Sharp does it, as in `LibGit2Isolation`.
-  - Test first: a program started with the variables reads a repository while a global ignore file matches one of its tracked files, and NoTrackedIgnoredFiles passes. Without them it fails.
+- [ ] **T10.1 A file that was replaced by a link is reported.** Today `git status` shows a change, and `RunAll` is healthy.
+  - **What is wrong.** A tracked file is replaced by a symbolic link of the same name. `git status` calls that a `typechange` (` T readme.txt` in the short form). libgit2 reports it as `TypeChangeInWorkdir`, which NoUnstagedChanges does not look at, so the check passes.
+  - **What changes.** The check lists the file with a kind of its own, `typechange`, and the same Fix lines as `modified`. Spec first.
+  - **Proof.** A snapshot test. It is skipped where `File.CreateSymbolicLink` is refused, as on Windows without Developer Mode.
+- [ ] **T10.2 A check for a file that was staged and then changed again, NoMixedStaging.** `git commit` takes the older, staged version of such a file, which is easy to miss.
+  - **What changes.** A check for someone who keeps other unstaged edits on purpose and so cannot use NoUnstagedChanges, which reports these files too. It is not part of the default `RunAll`, or such a file would be printed twice.
+  - **Proof.** Snapshot tests from the spec. NoUnstagedChanges already has two of these scenarios: staged and then edited, and staged and then deleted.
+- [ ] **T10.3 A check that a branch is checked out, NotDetachedHead.** Work committed without a branch is easily lost.
+  - **What is wrong.** After `git checkout <commit>` no branch is checked out, which Git calls a detached `HEAD`. A commit made there belongs to no branch: `git switch main` leaves it behind with only a warning, and `RunAll` is healthy the whole time.
+  - **What changes.** A new check fails in that state.
+  - **Proof.** Snapshot tests from the spec. A new repository without a commit passes, because it has a branch already (an unborn `HEAD`).
+- [ ] **T10.4 A check that the work is on the expected branch, OnExpectedBranch (with T10.6).** An agent told to work on `feature/login` can commit to `main`, and nothing tells you.
+  - **What changes.** A new check compares the current branch with the one that the options of T10.6 name.
+  - **Proof.** Snapshot tests from the spec.
+- [ ] **T10.5 A check for a lock file that a crashed git left behind, NoStaleIndexLock.** Such a file stops every `git add` and `git commit`, and today `RunAll` is healthy.
+  - **What is wrong.** Git creates `.git/index.lock` while it writes the index, and deletes it afterwards. When git is killed in between, the file stays, and the next command fails:
+
+    ```text
+    fatal: Unable to create '<path>/.git/index.lock': File exists.
+    ```
+
+  - **What changes.** A new check fails while the file is there.
+  - **Proof.** The tests from the spec, one of them with real Git and a lock file that was left behind.
+- [ ] **T10.6 More options for the checks (after T12.1).** An owner can then allow a path that would fail a check, such as a file that is untracked on purpose.
+  - **What changes.** Two new properties of `RunAllOptions`: the allowed paths, and the expected branch (with T10.4).
+  - **Proof.** The scenario that the spec marks *(later)*: an allowed path passes.
+- [ ] **T10.7 A `git am` that stopped halfway is named (after T9.9).** The message then says what to run, as it does for a merge.
+  - **What is wrong.** `git am` applies patches that came by email. When one does not fit, it stops, and the message is of little help:
+
+    ```text
+    NoOperationInProgress: a Git operation (ApplyMailbox) is in progress.
+    Fix: run "git status" to see how to finish or abort it.
+    ```
+
+  - **What changes.** `ApplyMailbox` is named `git am`, with `git am --continue` as the command and the abort in words, as in T9.9. `ApplyMailboxOrRebase` keeps the message above: libgit2 reports it when it cannot tell `git am` from an old kind of rebase, so the library cannot either. Spec first.
+  - **Proof.** Tests with real Git.
+- [ ] **T10.8 Look at real repositories for cases that no test covers.** Each case found becomes a task of its own.
+- [ ] **T10.10 A test with git's settings for large repositories.** The checks read such a repository correctly today, and no test makes sure that it stays so.
+  - **What is wrong.** `git config feature.manyFiles true` makes git write the index in another format (version 4, with shortened paths and no checksum, `index.skipHash`) and remember which folders have no untracked files (the untracked cache). Large repositories and Scalar, git's tool for them, use it.
+  - **What changes.** A script scenario, as in T5.3. It sets `feature.manyFiles` before the first `git add`, commits a file, edits it, and adds an untracked one.
+  - **Proof.** Its verified file: `RunAll` fails NoUnstagedChanges and NoUntrackedFiles, exactly as with a plain index.
+- [ ] **T10.11 Nothing gets into `main` while CI is red.** This is a setting on GitHub, branch protection, and not code.
+  - **What changes.** `main` requires the three jobs of T8.1: `build-and-test (windows-latest)`, `build-and-test (ubuntu-latest)` and `build-and-test (macos-latest)`. GitHub knows a required job only by its name. So after a job or a platform is renamed, the old name is still required, and every pull request is blocked until the setting changes too.
+  - **Proof.** A pull request with a failing job cannot be merged.
+- [ ] **T10.12 The error for an impossible path names the right parameter.** Today it names one that `Open` does not have.
+  - **What is wrong.** `GitAssert.Open("a\0b")` throws `Null character in path. (Parameter 'path')`. That text comes from `Path.GetFullPath`; the parameter of `Open` is `repoPath`.
+  - **What changes.** `Open` catches this `ArgumentException` and throws one for `repoPath`, whose message says that the path is not valid.
+  - **Proof.** A value test: `Open("a\0b")` throws with `ParamName` `repoPath`.
+- [ ] **T10.13 A missing native library gives a clear error.** Today the message names an internal class that means nothing to the user.
+  - **What is wrong.** libgit2 is a native library, with one file for each platform. On a platform without one, or in a trimmed publish that left the file out, the first check fails with a `TypeInitializationException` or a `DllNotFoundException`. Its text names `LibGit2Sharp.Core.NativeMethods`. `GitAssert` lets both through, because neither is an exception of LibGit2Sharp.
+  - **What changes.** Both are thrown again as the `InvalidOperationException` that every failed read gives. The message names the platform (`RuntimeInformation.RuntimeIdentifier`) and says that the native libgit2 library could not be loaded. Spec first (Public API).
+  - **Proof.** A value test: a call that throws each of the two gives that message.
+- [ ] **T10.16 A file named `nul` is not offered to `git add` (Windows).** The command offered today fails every time.
+  - **What is wrong.** Windows reserves the name `nul`. Agents create such a file by accident, because `echo x > nul` in Git Bash makes a real one. The Fix then fails:
+
+    ```text
+    git add -- nul
+    fatal: unable to stat 'nul': No such file or directory
+    ```
+
+  - **What changes.** NoUntrackedFiles leaves `nul`, `con`, `prn`, `aux`, `com1` to `com9` and `lpt1` to `lpt9` out of the command, and says why. Spec first.
+  - **Proof.** A snapshot test, Windows only: `nul` next to a plain file.
+- [ ] **T10.17 The offered commands work in every folder.** Today they work only in the root of the repository.
+  - **What is wrong.** The paths in a command start at the root of the repository. Pasted in the subfolder `src`, the command fails, and nothing says why:
+
+    ```text
+    git add -- src/a.cs
+    fatal: pathspec 'src/a.cs' did not match any files
+    ```
+
+  - **What changes.** The path is written as `:/src/a.cs`, which git reads from the root in every folder ([pathspec](https://git-scm.com/docs/gitglossary)). Spec first. Tried with git 2.56:
+    - It works in `git add` from Git Bash, cmd and PowerShell, and in `git rm --cached`, `git restore` and `git check-ignore`.
+    - `git mv` does not take it (`fatal: bad source`), so the `git mv` commands of T12.2 and T12.6 still work only in the root.
+  - **Proof.** A test with real Git runs an offered command in a subfolder. Most verified files change: read each diff.
+- [ ] **T10.18 GitAssertions.Testing can hide your Git settings from the program you test.** The test then gives the same result on every machine.
+  - **What is wrong.** Your own settings, such as a global ignore file, change what Git and libgit2 answer. `GitCli` hides them from the git it starts. But a test that starts another program which reads repositories through libgit2, such as the tool under test or a benchmark, has to find out by itself how to do that.
+  - **What changes.** The package gives the environment variables to start that program with. They point to a folder that the caller names, which is empty or does not exist, so libgit2 finds no settings there. The API goes into the spec first (GitAssertions.Testing).
+    - The variables are, on Windows, `HOME`, `USERPROFILE`, `HOMEDRIVE` with `HOMEPATH`, `XDG_CONFIG_HOME`, `APPDATA` and `LOCALAPPDATA`, and on Linux `HOME` and `XDG_CONFIG_HOME` (measured).
+    - This needs no LibGit2Sharp, which the package must not depend on.
+    - The benchmarks do it already (`BenchmarkConfig`, T11.1), and then use the package's version.
+    - The package's README names the limits:
+      - Git's system-wide settings are still read.
+      - A program that uses these variables for something else, as NuGet does to find its packages, finds that folder there too.
+      - It does not help libgit2 inside the test's own process: on Linux and macOS a variable that .NET sets does not reach native code. There `GlobalSettings.SetConfigSearchPaths` of LibGit2Sharp does it, as in `LibGit2Isolation`.
+  - **Proof.** A test: a global ignore file matches a tracked file of a repository. A program started with the variables reads it, and NoTrackedIgnoredFiles passes. Without them it fails.
+- [ ] **T10.19 A file such as `report (1).txt` gets a command.** Today the message calls this name unsafe in a shell, and leaves it to be handled by hand.
+  - **What is wrong.** Only letters, digits, spaces and a few signs count as safe. That leaves out ordinary names that are safe in double quotes: `report (1).txt`, which a browser gives to a second download, a folder named `C#`, and names in Hindi or Thai, which need marks above or below their letters.
+  - **What changes.** `(`, `)`, `#` and such marks (Unicode calls them combining marks) count as safe. Spec first (Shell-safe paths). With these names in double quotes, `git add` worked from bash, PowerShell 7, Windows PowerShell 5.1 and cmd. A name with `'` or `&` stays out, although it worked too: an agent often puts the whole command in single quotes, as in `bash -c '...'`, and a `'` in the name would end them.
+  - **Proof.** Rows in the tests of the message, for names that are safe now and for names that stay unsafe.
+- [ ] **T10.20 A check for changes that were stashed and forgotten, NoLeftoverStash (off by default, after T12.1).** An agent can put your edits aside with `git stash` and never bring them back, and nothing tells you.
+  - **What is wrong.** `git stash` takes changes out of the files and keeps them on a list of its own. Say an agent stashes an edit of `Order.cs` to switch branches, commits something else, and stops there. The edit is now in no file and in no commit. `git status` says `nothing to commit, working tree clean`, and `RunAll` is healthy. Only `git stash list` shows it:
+
+    ```text
+    stash@{0}: WIP on main: 9fbcd5d Add order
+    ```
+
+  - **What changes.** A new check fails while the repository has a stash, and lists each one as `git stash list` does. Spec first.
+    - `RunAll()` leaves it out. Many people keep a stash for weeks on purpose, and the check cannot tell such a stash from a forgotten one. Whoever wants the check calls it by itself, or adds it with a new property of `RunAllOptions`, which NoMixedStaging (T10.2) can use too:
+
+      ```csharp
+      RunAllResult all = git.RunAll(new RunAllOptions { Include = [GitCheck.NoLeftoverStash] });
+      ```
+
+    - The Fix offers a command to look at a stash, `git stash show -p "stash@{0}"`, and one to bring it back, `git stash pop "stash@{0}"`. PowerShell needs the quotes.
+    - Looking comes first, because the changes may be back already. When `git stash pop` stops on a conflict, git keeps the stash, and a second `pop` would bring in the same changes again.
+    - Deleting a stash is said in words and never offered as a command, as in T9.9. `git stash drop` makes the check pass at once, so an agent would paste it, and the work would be gone.
+    - The README names two limits:
+      - On CI the check always passes, because a clone has no stashes. It helps only on the machine where the stash was made.
+      - All worktrees of a repository share one list of stashes, so a stash made in one of them fails the check in every other one.
+  - **Proof.** Snapshot tests: no stash, one, and two; `RunAll()` with a stash is healthy, and with the option it fails. A test with real Git: a `git stash pop` that stopped on a conflict, which was then resolved and staged, still fails the check.

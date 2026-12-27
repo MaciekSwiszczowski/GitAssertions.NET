@@ -1,4 +1,5 @@
-# Reverting the second change of readme.txt after a third one changed the same line; git stops and leaves the revert open.
+# Reverting the second change of readme.txt after a third one changed the same line; git stops and leaves the revert
+# open.
 git init
 echo base readme.txt
 git add readme.txt

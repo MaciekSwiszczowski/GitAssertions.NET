@@ -27,8 +27,9 @@ internal sealed class FixStep
     public bool TakesPaths { get; }
 
     /// <summary>
-    /// True when the step is right for <paramref name="entry"/>: its paths go into <see cref="Command"/>. Every entry,
-    /// unless the step was made with a filter: a command that is wrong for one kind of entry leaves those out.
+    /// True when the step is right for <paramref name="entry"/>, so its path goes into <see cref="Command"/>. That is
+    /// every entry, unless the step was made with a filter: a command that is wrong for one kind of entry leaves those
+    /// out.
     /// </summary>
     public bool AppliesTo(FailureEntry entry)
     {
@@ -66,9 +67,13 @@ internal sealed class FixStep
     }
 
     /// <summary>
-    /// A sentence with no command line, for a fix no single command does, such as
-    /// <c>Or ignore them: add the paths to .gitignore.</c>, and for a fix that cannot be undone, such as deleting
-    /// untracked files, which the message says in words and never gives as a command (spec, Common format).
+    /// A sentence with no command line, for two kinds of fix:
+    /// <list type="bullet">
+    /// <item>one that no single command does, such as
+    /// <c>Or ignore them: add the paths to .gitignore.</c>;</item>
+    /// <item>one that cannot be undone, such as deleting untracked files. Never give it as a command: an agent told to
+    /// make the tests pass may run whichever line gets there fastest.</item>
+    /// </list>
     /// </summary>
     /// <param name="text">The whole sentence.</param>
     /// <param name="appliesTo">

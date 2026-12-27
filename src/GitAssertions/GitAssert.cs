@@ -5,15 +5,21 @@ using LibGit2Sharp;
 namespace GitAssertions;
 
 /// <summary>
-/// A read-only view of one Git repository, opened with <see cref="Open"/>.
+/// Runs the Git checks on one repository. <see cref="Open"/> takes its folder, then each check looks for one kind of
+/// problem, such as <see cref="NoUntrackedFiles"/>, and <see cref="RunAll"/> runs them all. The repository is only
+/// read, never changed.
 /// </summary>
 /// <remarks>
-/// An instance holds only the repository's path, never an open handle: every read opens the repository, reads it,
-/// and closes it again before returning. So there is nothing to dispose, an instance may be stored and shared between
-/// tests that run in parallel, and the repository folder can be deleted as soon as a read has returned.
+/// An instance holds only the repository's path, never an open handle: every call opens the repository, reads it, and
+/// closes it again before it returns. So:
+/// <list type="bullet">
+/// <item>there is nothing to dispose;</item>
+/// <item>an instance may be stored, and shared between tests that run in parallel;</item>
+/// <item>the repository's folder can be deleted as soon as a call has returned.</item>
+/// </list>
 /// <para>
 /// When reading the repository fails, for example because its folder was deleted after <see cref="Open"/>, the error
-/// is an <see cref="InvalidOperationException"/> that carries the message of the underlying Git library and nothing
+/// is an <see cref="InvalidOperationException"/>. It carries the message of the underlying Git library and nothing
 /// else, so no type of that library reaches the caller.
 /// </para>
 /// </remarks>
@@ -27,13 +33,13 @@ public sealed class GitAssert
     }
 
     /// <summary>
-    /// Checks that <paramref name="repoPath"/> is the root folder of a Git repository and keeps its full path. A
+    /// Takes the root folder of a Git repository, the one that contains <c>.git</c>, and keeps its full path. A
     /// relative path is resolved against the current directory once, here, so a later change of the current directory
     /// cannot point a check at a different folder.
     /// </summary>
     /// <exception cref="ArgumentException">
-    /// <paramref name="repoPath"/> is null or blank, is not the root folder of a Git repository, or is a bare
-    /// repository, which has no working tree for the checks to read.
+    /// <paramref name="repoPath"/> is null or blank, holds no Git repository, or holds a bare one, which has no working
+    /// tree for the checks to read. The folders above it are not searched, so a subfolder of a repository throws too.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The repository cannot be read, for example because its configuration is broken.
@@ -65,9 +71,9 @@ public sealed class GitAssert
     }
 
     /// <summary>
-    /// Checks that the working tree holds no file Git neither tracks nor ignores, such as a file an agent created and
-    /// never added. Each file is listed by its full path, also inside a new folder. Ignored files and empty folders
-    /// pass, as they do in <c>git status</c>.
+    /// Checks that the working tree holds no file that Git neither tracks nor ignores, such as a file an agent created
+    /// and never added. Each file is listed on its own, also inside a new folder, where <c>git status</c> names only
+    /// the folder. Ignored files and empty folders pass, as they do in <c>git status</c>.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The repository cannot be read, for example because its folder was deleted after <see cref="Open"/>.
@@ -78,10 +84,15 @@ public sealed class GitAssert
     }
 
     /// <summary>
-    /// Checks that no tracked file differs from the index: every edit and every delete is staged. A file moved without
-    /// <c>git mv</c> reads as its old path deleted, and its new path is left to <see cref="NoUntrackedFiles"/>, as in
-    /// <c>git status</c>. Line endings and the executable bit follow the <c>core.autocrlf</c> and <c>core.filemode</c>
-    /// settings, as in <c>git status</c>.
+    /// Checks that no tracked file differs from the index: every edit and every delete is staged.
+    /// <list type="bullet">
+    /// <item>A file moved without <c>git mv</c> is listed as its old path, deleted. Its new path is untracked, and left
+    /// to <see cref="NoUntrackedFiles"/>, as in <c>git status</c>.</item>
+    /// <item>Line endings and the executable bit follow the <c>core.autocrlf</c> and <c>core.filemode</c> settings, as
+    /// in <c>git status</c>.</item>
+    /// <item>Known gap: a file replaced by a symbolic link of the same name passes, although <c>git status</c> lists
+    /// it.</item>
+    /// </list>
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The repository cannot be read, for example because its folder was deleted after <see cref="Open"/>.
@@ -92,10 +103,10 @@ public sealed class GitAssert
     }
 
     /// <summary>
-    /// Checks that no file has an unresolved conflict: a merge, pull, rebase, cherry-pick, revert, or stash pop that
-    /// stopped on a conflict leaves the file's conflicting versions in the index until it is resolved and staged with
-    /// <c>git add</c>, and until then Git refuses to commit. A file staged with conflict markers still in it passes,
-    /// because Git no longer counts it as conflicted.
+    /// Checks that no file has an unresolved conflict. A merge, pull, rebase, cherry-pick, revert, or stash pop that
+    /// stops on a conflict leaves the file's conflicting versions in the index, and Git refuses to commit until the
+    /// file is resolved and staged with <c>git add</c>. A file staged with conflict markers still in it passes, because
+    /// Git no longer counts it as conflicted.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The repository cannot be read, for example because its folder was deleted after <see cref="Open"/>.
@@ -106,13 +117,17 @@ public sealed class GitAssert
     }
 
     /// <summary>
-    /// Checks that no merge, rebase, cherry-pick, or revert is left stopped halfway: such an operation stops, usually
-    /// on a conflict, and stays in progress until <c>git &lt;operation&gt; --continue</c> finishes it or <c>--abort</c>
-    /// gives it up. A merge stopped before its commit, or a rebase stopped at an <c>edit</c> step, has no conflict and
-    /// fails too. The failure names the operation and the two commands; it lists no file, because the operation
-    /// belongs to the repository, not to a path. A bisect left open fails too, and <c>git bisect reset</c> ends it.
-    /// Any other operation libgit2 reports, such as <c>git am</c>, fails with a generic message that names it as
-    /// libgit2 does and points to <c>git status</c>.
+    /// Checks that no merge, rebase, cherry-pick, revert, or bisect is left open. The failure lists no file, because
+    /// the operation belongs to the repository, not to a path.
+    /// <list type="bullet">
+    /// <item>A merge, rebase, cherry-pick, or revert stops halfway, usually on a conflict. It stays in progress until
+    /// <c>git &lt;operation&gt; --continue</c> finishes it or <c>--abort</c> gives it up, and the failure names both
+    /// commands. A merge stopped before its commit, or a rebase stopped at an <c>edit</c> step, has no conflict and
+    /// fails too.</item>
+    /// <item>A bisect stays open until <c>git bisect reset</c> ends it.</item>
+    /// <item>Any other operation, such as <c>git am</c>, fails with a general message. It gives the name that libgit2,
+    /// the library that reads the repository, has for the operation, and points to <c>git status</c>.</item>
+    /// </list>
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The repository cannot be read, for example because its folder was deleted after <see cref="Open"/>.
@@ -123,12 +138,16 @@ public sealed class GitAssert
     }
 
     /// <summary>
-    /// Checks that no file Git tracks matches an ignore rule. A rule hides only files Git does not track, so a file
-    /// committed before its rule was added, or forced in with <c>git add -f</c>, stays tracked and keeps showing up in
-    /// every diff. The rules are those <c>git ls-files -i -c --exclude-standard</c> reads: the repository's
-    /// <c>.gitignore</c> files, <c>.git/info/exclude</c>, and the file <c>core.excludesFile</c> names. A file that a
-    /// <c>!</c> rule brings back passes. A folder that is itself ignored, with every tracked file in it ignored, such as
-    /// <c>bin/</c>, is listed as one entry with its file count; any other file is listed on its own.
+    /// Checks that no file Git tracks matches an ignore rule. A rule hides only files Git does not track. So a file
+    /// committed before its rule was added, or forced in with <c>git add -f</c>, stays tracked, and every change to it
+    /// still shows up in a diff.
+    /// <list type="bullet">
+    /// <item>The rules are those <c>git ls-files -i -c --exclude-standard</c> reads: the repository's
+    /// <c>.gitignore</c> files, <c>.git/info/exclude</c>, and the file <c>core.excludesFile</c> names.</item>
+    /// <item>A file that a <c>!</c> rule brings back passes.</item>
+    /// <item>An ignored folder, such as <c>bin/</c>, is listed as one entry with its file count. Any other file is
+    /// listed on its own.</item>
+    /// </list>
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The repository cannot be read, for example because its folder was deleted after <see cref="Open"/>.
@@ -139,14 +158,15 @@ public sealed class GitAssert
     }
 
     /// <summary>
-    /// Runs every check, one after another and in a fixed order, each exactly as if it were called on its own, and
-    /// reports all of them at once: a failing check does not stop the checks after it, so one run names every broken
-    /// rule.
+    /// Runs every check and reports every failure at once. The checks run one after another, in a fixed order, each
+    /// exactly as if it were called on its own. A failing check does not stop the checks after it, so one run names
+    /// every broken rule.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// A check cannot read the repository, for example because its folder was deleted after <see cref="Open"/>. The
-    /// exception is that check's own, and the checks after it do not run: a repository one check cannot read usually
-    /// fails the others too, so going on would only repeat the error, after each had spent its own time failing.
+    /// exception is that check's own, and the checks after it do not run. A repository that one check cannot read
+    /// usually fails the others too, so going on would only repeat the error, after each had spent its own time
+    /// failing.
     /// </exception>
     public RunAllResult RunAll()
     {
@@ -164,8 +184,14 @@ public sealed class GitAssert
 
     /// <summary>
     /// Opens the repository, runs <paramref name="read"/> on it, and closes it before returning. Every check reads
-    /// through here, so no handle outlives a call. The repository is closed once <paramref name="read"/> returns, so
-    /// it must return finished data (a list, a count), never a lazy query over the repository.
+    /// through here, so no handle outlives a call.
+    /// <list type="bullet">
+    /// <item><paramref name="read"/> must return finished data, such as a list or a count, never a lazy query over the
+    /// repository: the repository is closed by the time the caller looks at the result.</item>
+    /// <item>Do not keep the repository open in a field instead. Parallel tests may share one instance, and when one of
+    /// them closed the repository while another was reading, the whole test process crashed: libgit2 is native code, so
+    /// that is an access violation and not an exception.</item>
+    /// </list>
     /// </summary>
     internal T Read<T>(Func<Repository, T> read)
     {

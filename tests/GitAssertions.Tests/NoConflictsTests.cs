@@ -3,17 +3,18 @@ using GitAssertions.Tests.Infrastructure;
 namespace GitAssertions.Tests;
 
 /// <summary>
-/// Pins <see cref="GitAssert.NoConflicts"/> against real repositories (docs/specification.md, Checks, NoConflicts): a
-/// file left with an unresolved conflict fails the check, whatever shape the conflict takes (both sides edited it, one
-/// side deleted it, both sides added it, or it is binary and holds no conflict markers); once it is resolved and
-/// staged, the check passes. The conflicts come from merging a feature branch into main, because Git records a
-/// conflict only when an operation stops on one; the check reads the result and does not care which operation it was.
-/// Every test is a snapshot test with no other assertion: a reviewed <c>.verified.txt</c> file beside this class holds
-/// the whole result, rule, health, files, and message. A failing scenario ends in
-/// <see cref="CheckResultSnapshot.Verify(CheckResult, string)"/> and has a file of its own; every healthy one ends in
-/// <see cref="CheckResultSnapshot.VerifyHealthy(string, CheckResult, string)"/> and shares
-/// NoConflicts.IsHealthy.verified.txt.
+/// Pins <see cref="GitAssert.NoConflicts"/> against real repositories. A file with an unresolved conflict fails the
+/// check, whatever shape the conflict takes: both sides edited the file, one side deleted it, both sides added it, or
+/// it is binary and holds no conflict markers. Once the file is resolved and staged, the check passes.
 /// </summary>
+/// <remarks>
+/// The conflicts come from merging a feature branch into main, because Git records a conflict only when an operation
+/// stops on one. The check reads the result and does not care which operation it was.
+/// <para>
+/// Every test ends in a snapshot (<see cref="CheckResultSnapshot"/>) and asserts nothing else. The healthy scenarios
+/// share NoConflicts.IsHealthy.verified.txt.
+/// </para>
+/// </remarks>
 public sealed class NoConflictsTests
 {
     private const string Feature = "feature";
@@ -130,7 +131,7 @@ public sealed class NoConflictsTests
     // Trigger: A merge stops on a conflict in readme.txt, and an agent stages the file with git add as the merge left
     //          it, conflict markers and all.
     // Behavior: The check reads only what Git records, and git add has marked the conflict resolved, so the check
-    //           passes; it does not search files for markers (docs/specification.md, Checks, and the README).
+    //           passes. It never searches files for markers, so markers left in a staged file are not found.
     // Assertion: The shared healthy snapshot: a healthy result with no files.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task NoConflicts_ConflictStagedWithMarkersLeft_IsHealthy()
@@ -162,8 +163,8 @@ public sealed class NoConflictsTests
     public async Task NoConflicts_DeletedOnMainEditedOnBranch_FailsAsConflicted()
     {
         // Arrange
-        // Measured on 2026-11-20 with Git for Windows 2.56.0: git ls-files -u lists stages 1 and 3 only, and git add
-        // resolves the file whether it was kept or deleted.
+        // Measured with Git for Windows 2.56.0: git ls-files -u lists stages 1 and 3 only, and git add resolves the
+        // file whether it was kept or deleted.
         using var repo = TempRepo.Create();
         MergeDivergedBranches(
             repo,
@@ -187,8 +188,8 @@ public sealed class NoConflictsTests
         // Arrange
         // A conflicted file holds up to three versions in the index: stage 1 the common ancestor, stage 2 ours,
         // stage 3 theirs: https://git-scm.com/docs/git-merge#_how_conflicts_are_presented
-        // Measured on 2026-11-20 with Git for Windows 2.56.0: for this conflict git ls-files -u lists stages 2 and 3
-        // only, because the file has no ancestor.
+        // Measured with Git for Windows 2.56.0: for this conflict git ls-files -u lists stages 2 and 3 only, because
+        // the file has no ancestor.
         using var repo = TempRepo.Create();
         MergeDivergedBranches(
             repo,
@@ -213,8 +214,8 @@ public sealed class NoConflictsTests
         // Arrange
         // The NUL character makes Git treat the content as binary, as it guesses from the start of the content:
         // https://git-scm.com/docs/gitattributes#_marking_files_as_binary
-        // Measured on 2026-11-20 with Git for Windows 2.56.0: git merge prints "Cannot merge binary files", git status
-        // shows UU, and the file holds no conflict markers.
+        // Measured with Git for Windows 2.56.0: git merge prints "Cannot merge binary files", git status shows UU, and
+        // the file holds no conflict markers.
         using var repo = TempRepo.Create();
         repo.AddFile("data.bin", "\0base").Stage("data.bin").Commit("Add data.bin");
         MergeDivergedBranches(

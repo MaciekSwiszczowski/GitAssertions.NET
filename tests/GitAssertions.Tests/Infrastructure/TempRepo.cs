@@ -25,10 +25,13 @@ internal sealed class TempRepo : IDisposable
     public const string AuthorEmail = "tests@gitassertions.invalid";
 
     /// <summary>
-    /// The signature of every commit the git CLI makes in the tests: <see cref="AuthorName"/>, dated noon on the day this
-    /// class stamps its own commits from, a minute apart from midnight on, so a commit git makes comes after the
-    /// commits of any scenario built with fewer than 720 libgit2 commits, and is the same on every machine.
+    /// The signature of every commit the git CLI makes in the tests: <see cref="AuthorName"/>, at noon on 2020-01-01.
+    /// The date is fixed, so the commit is the same on every machine.
     /// </summary>
+    /// <remarks>
+    /// <see cref="Commit(string)"/> dates its own commits from midnight of that day, one minute apart. So a commit git
+    /// makes comes after them, as long as a scenario has fewer than 720 of them.
+    /// </remarks>
     public static readonly GitSignature GitCliSignature =
         new(AuthorName, AuthorEmail, new DateTimeOffset(2020, 1, 1, 12, 0, 0, TimeSpan.Zero));
 

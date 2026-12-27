@@ -1,8 +1,8 @@
 name: CodeQL
 
-# CodeQL code scanning (docs/specification.md, Security > Supply chain). The repository is public, so code scanning is
-# free. Findings go to the repository's Security tab as alerts: they do not fail the run. The analyzer build in ci.yml
-# is the gate; CodeQL looks for what it does not, data flow from input to a dangerous call across methods.
+# CodeQL code scanning, which is free because the repository is public. Findings go to the repository's Security tab as
+# alerts: they do not fail the run. The analyzer build in ci.yml is the gate. CodeQL looks for what that build does not:
+# data flow from input to a dangerous call, across methods.
 on:
   push:
     branches: [main]
@@ -42,8 +42,9 @@ jobs:
           - language: actions
             build-mode: none
     steps:
-      # Every action is pinned to a commit SHA, with its release in the comment (spec, Security > Supply chain).
-      # Dependabot moves the SHA and the comment together.
+      # Every action is pinned to a commit SHA, with its release in the comment: whoever owns a tag can move it to other
+      # code, and a SHA always names the same code. WorkflowPinTests fails on an action that is not pinned. Dependabot
+      # moves the SHA and the comment together.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

@@ -25,8 +25,8 @@ internal static class BenchmarkRepositories
     public const int MaxIterations = 20;
 
     /// <summary>
-    /// The example of docs/specification.md, Ignore rules. libgit2 throws the second one away, because it does not see
-    /// that it negates the first, so this is the repository that pays for giving dropped rules back.
+    /// Two rules, of which libgit2 throws the second one away, because it does not see that it negates the first. The
+    /// checks give such a rule back, and a repository with these two shows what that costs.
     /// </summary>
     private const string RulesLibGit2Drops = $"[Bb]in/{LineBreak.Lf}!/tools/bin/{LineBreak.Lf}";
 

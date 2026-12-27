@@ -120,10 +120,10 @@ csharp_style_prefer_switch_expression = true:suggestion
 csharp_style_conditional_delegate_call = true:suggestion
 
 # Modifier preferences
-# IDE0320, make a lambda that captures nothing static (AGENTS.md). The build does not run it: checked at warning,
-# with the explicit severity below, on SDK 11.0.100 - a capture-free lambda without static still builds clean.
-# Rider's inspection reports it, and that plus review is what enforces the rule today. Both lines stay: they are
-# correct, and the build starts enforcing the rule the day the SDK runs IDE0320 at build time.
+# IDE0320, make a lambda that captures nothing static, so a later edit cannot make it capture by accident.
+# The build does not run it: checked at warning, with the explicit severity below, on SDK 11.0.100, and a capture-free
+# lambda without static still builds clean. Only Rider's inspection and review enforce the rule today. Both lines stay:
+# they are correct, and the build starts enforcing the rule the day the SDK runs IDE0320 at build time.
 csharp_prefer_static_anonymous_function = true:warning
 dotnet_diagnostic.IDE0320.severity = warning
 csharp_prefer_static_local_function = true:warning
@@ -396,12 +396,14 @@ dotnet_naming_style.s_camelcase.word_separator =
 dotnet_naming_style.s_camelcase.capitalization = camel_case
 
 # Disposal in the library. Every check opens a LibGit2Sharp Repository, and a leaked one keeps files under .git
-# locked on Windows (spec, Implementation notes). IDisposableAnalyzers is the main guard (IDISP001 and friends,
-# errors under the *_Analyzers configurations in Directory.Build.props). The .NET analyzers' own disposal rules are
-# off in the Recommended mode, so they are switched on here as a second, independent check: CA2000 (dispose a local
-# before it goes out of scope), CA2213 (a disposable field is disposed) and CA1816 (Dispose calls
-# GC.SuppressFinalize). They run only under the *_Analyzers configurations, where TreatWarningsAsErrors makes a hit
-# an error. The test tier runs no .NET analyzers (Directory.Build.props), so this section is for the library.
+# locked on Windows. IDisposableAnalyzers is the main guard (IDISP001 and friends, errors under the *_Analyzers
+# configurations in Directory.Build.props). The .NET analyzers' own disposal rules are off in the Recommended mode, so
+# they are switched on here as a second, independent check:
+# - CA2000: dispose a local before it goes out of scope;
+# - CA2213: a disposable field is disposed;
+# - CA1816: Dispose calls GC.SuppressFinalize.
+# They run only under the *_Analyzers configurations, where TreatWarningsAsErrors makes a hit an error. The test tier
+# runs no .NET analyzers (Directory.Build.props), so this section is for the library.
 [src/**.cs]
 dotnet_diagnostic.CA2000.severity = warning
 dotnet_diagnostic.CA2213.severity = warning

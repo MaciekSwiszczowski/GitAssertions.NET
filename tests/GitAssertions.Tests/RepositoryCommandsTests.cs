@@ -7,14 +7,18 @@ using Meziantou.Framework;
 namespace GitAssertions.Tests;
 
 /// <summary>
-/// Pins that the library never runs anything a repository asks for (docs/specification.md, Security, Untrusted
-/// repositories and libgit2). A <see cref="TempRepo"/> is armed with six traps (<see cref="CommandTraps"/>: two hooks,
-/// a clean/smudge driver, a process driver, and an fsmonitor hook), each of which creates a marker file when it runs.
-/// The control tests prove that real git sets every trap off, because a trap built wrong never fires and the safety
-/// test would pass for nothing. The safety test then opens the same kind of repository with the library and runs every
-/// check, and finds no marker. These are value tests, not snapshots: the safety test runs the checks only to drive the
-/// library through a scenario, and asserts nothing about their results, which the check tests pin.
+/// Pins that the library never runs a command a repository asks for. The safety test arms a <see cref="TempRepo"/> with
+/// the six traps of <see cref="CommandTraps"/>, runs every check on it, and finds that no trap went off.
 /// </summary>
+/// <remarks>
+/// The traps are two hooks, a clean and a smudge filter, a process filter, and an fsmonitor hook. Each creates a marker
+/// file when it runs. A trap built wrong never runs, and the safety test would pass for nothing, so the control tests
+/// prove that real git sets off every one.
+/// <para>
+/// These are value tests, not snapshots: the safety test runs the checks only to drive the library through a scenario,
+/// and asserts nothing about their results, which the check tests pin.
+/// </para>
+/// </remarks>
 public sealed class RepositoryCommandsTests
 {
     private const string FolderWithApostrophe = "o'brien";

@@ -1,17 +1,24 @@
 namespace GitAssertions.Tests;
 
 /// <summary>
-/// Pins the result type every check returns, and the rules its message builder applies to every check alike
-/// (docs/specification.md, Failure messages, Common format): the rule line, the 20-entry limit, ordinal sorting,
-/// quoting a path in a command, a read-only <see cref="CheckResult.Files"/>, and the healthy result. No repository is
-/// read here: every input is written by hand, under a made-up rule name. What only some checks print, such as kinds of
-/// change, renames, commands without paths, sentence-only fix lines, or a failure with no entries, is tested with the
-/// checks that print it, against the spec's example messages.
+/// Pins <see cref="CheckResult"/>, the type every check returns, and the parts of its message that are the same for
+/// every check: the rule line, the limit of 20 entries, ordinal sorting, quoting a path in a command, and the healthy
+/// result. It also pins that nobody can change <see cref="CheckResult.Files"/>.
 /// </summary>
+/// <remarks>
+/// No repository is read here: every input is written by hand, under a made-up rule name. What only some checks print
+/// is tested with the checks that print it:
+/// <list type="bullet">
+/// <item>kinds of change, such as <c>modified:</c>;</item>
+/// <item>a command that takes no paths, and a fix line that is a sentence;</item>
+/// <item>a failure with no entries.</item>
+/// </list>
+/// Unsafe file names and very long messages are in <see cref="FailureMessageSafetyTests"/>.
+/// </remarks>
 public sealed class CheckResultTests
 {
     /// <summary>
-    /// The most entries one message lists (spec, Common format, Limit). Past it, the rest are counted in one line.
+    /// The most entries one message lists. The ones past it are counted in one line.
     /// </summary>
     private const int ListedEntryLimit = 20;
 

@@ -32,9 +32,9 @@ public sealed class PerformanceRepositories : INotifyTestLifecycleAsync, IDispos
     public string Healthy => FolderOf("healthy");
 
     /// <summary>
-    /// A copy of a healthy repository of 10,000 tracked files. The files are the same but their timestamps are not those
-    /// in the index, so the index is stale: libgit2 has to read a file to know that it did not change. Not a copy of
-    /// <see cref="Healthy"/>: reading 100,000 files took one check 98 s (docs/tasks.md, T11.2).
+    /// A copy of a healthy repository of 10,000 tracked files. The files are the same, but their timestamps are not
+    /// those in the index, so the index is stale: libgit2 has to read a file to know that it did not change. It is not
+    /// a copy of <see cref="Healthy"/>, because reading those 100,000 files took one check 98 s.
     /// </summary>
     public string Copied => FolderOf("copied");
 

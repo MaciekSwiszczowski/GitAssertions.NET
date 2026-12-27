@@ -6,14 +6,19 @@ using GitAssertions.Tests.Infrastructure;
 namespace GitAssertions.Architecture.Tests;
 
 /// <summary>
-/// Runs the library's own checks on this repository, the one these tests are built from, so an agent that leaves it
-/// in a state a check reports fails the suite here first. Each check is added here as it lands (docs/tasks.md,
-/// Phase 3). This project does not cut libgit2 off from the machine's git config, as GitAssertions.Tests does: libgit2
-/// settings are process-wide, and a real repository must be read as <c>git status</c> reads it, with the same
-/// core.autocrlf, or a CRLF file saved unchanged would read as modified. A user's own test project sees the same
-/// config. The same goes for a developer's global ignore file: a file only that file ignores is ignored here too, and
-/// CI, which has no such file, reports it.
+/// Runs the library's own checks on this repository, the one these tests are built from, so an agent that leaves it in
+/// a state a check reports fails the suite here first.
 /// </summary>
+/// <remarks>
+/// This project does not cut libgit2 off from the machine's git config, as GitAssertions.Tests does, and it is a
+/// project of its own because libgit2 settings are process-wide. A real repository must be read as <c>git status</c>
+/// reads it, with the same core.autocrlf, or a CRLF file saved unchanged would read as modified. A user's own test
+/// project sees the same config.
+/// <para>
+/// The same goes for a developer's global ignore file: a file only that file ignores is ignored here too, and CI, which
+/// has no such file, reports it.
+/// </para>
+/// </remarks>
 public sealed class ThisRepositoryTests
 {
     /// <summary>
