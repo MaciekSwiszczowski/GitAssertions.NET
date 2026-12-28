@@ -17,6 +17,10 @@ Phases 0 to 8 are done. What is left, in this order: [Phase 9](#phase-9-before-1
 A task is read by someone who has not read the code: the owner, who picks the next one, an agent that gets it cold, and whoever finds its ID in a commit message.
 
 - It opens with one plain sentence: what gets better for whoever uses the library, or what the tests will be able to catch.
+- It answers three questions, in a sentence or two each, with an example where that says more than words:
+  - What is this thing, and where does a user of the library, or a developer of it, meet it?
+  - Who does what: the library, the test, git, or the person or agent who reads the message?
+  - What does a word mean that is only used here? The table [Words used below](#words-used-below) can explain it for every task.
 - **What is wrong** shows what happens today, with an example. **What changes** is the solution. **Proof** is the test or the check that shows it works.
 - The reason for a choice stays, because without it someone makes the choice again. Its history goes: no dates, no former IDs, no word on who decided it. `git log` has all that. A measurement names the version of the tool, not the day.
 - One task is one small change, with a commit of its own (INVEST: Independent, Negotiable, Valuable, Estimable, Small, Testable). The generic behavior comes first. Each corner case, such as one more operation named in a message, is a later task.
@@ -34,19 +38,41 @@ A task is read by someone who has not read the code: the owner, who picks the ne
 
 ## Words used below
 
+A user calls the library in a unit test of their own repository. When a check finds a problem, the test fails and shows a message like this one:
+
+```text
+NoUntrackedFiles: 1 untracked file found.
+  src/a.cs
+Fix:
+  git add -- :/src/a.cs
+Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
+Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
+```
+
+Neither the library nor the test runs the command. The person or the agent who reads the message may paste it into a terminal. The `:/` came with T9.39, so the examples in tasks done before it have none.
+
 | Word | What it means |
 |---|---|
+| Check | One question about the repository, such as NoUntrackedFiles. A test calls one check, or all of them with `RunAll`. |
+| Healthy, passes, fails | A check that finds nothing wrong passes, and its result is healthy. A check that fails throws nothing: it returns a `CheckResult` with `IsHealthy` set to false, and the test asserts on that. |
+| Message | The text of a result, `CheckResult.Message`. The one above is an example. |
+| Entry | A line of the message that names one file or folder, such as `src/a.cs` above. |
+| Agent | An AI program that edits a repository for a person. The library is there to catch what it leaves unfinished. |
 | Index | Git's list of the files it tracks, kept in `.git/index`. `git add` puts a file's content there, and the next commit is made from it. |
 | Stale index | The index also remembers the size and time of each file. After a repository is copied, or opened from WSL, these no longer match the disk, so every file has to be read again to see whether it changed. |
 | Walk | Going through every folder of the repository on disk, as `git status` does. |
 | Worktree | A second working folder of the same repository, made with `git worktree add`. |
 | libgit2 | The C library that reads the repository for us, through LibGit2Sharp. It is not Git, and sometimes gives another answer. |
 | Real Git | The `git` program. Only the tests run it. |
-| The Fix | The command that the message of a failing check offers. |
+| The Fix, an offered command | The command that the message of a failing check offers, such as `git add -- :/src/a.cs` above. |
+| `!` rule | A line in `.gitignore` that starts with `!` and takes something back from an earlier rule: after `*.log`, the rule `!keep.log` makes Git see that one file again. |
+| The spec | [specification.md](specification.md), which says what the library does and how each message reads. |
 | Spec first | The new message goes into the spec, as a template and an example, before the code changes. |
-| Snapshot test | A test that compares the whole result with a `.verified.txt` file. |
+| Snapshot test | A test that compares the whole result with a `.verified.txt` file, the verified file. A person writes or reviews that file. |
 | Script scenario | A snapshot test without code: one file with git commands that build a repository, and one with the expected result. |
 | Value test | A test that checks single values with Shouldly. |
+| Explicit test | A slow test, marked `Explicit` in xUnit. It runs only when someone asks for it, with `--explicit only`. CI and a plain `dotnet test` leave it out. |
+| Mutant | A small change that the tool Stryker.NET makes in the code, to see whether a test notices it. |
 
 ## Definition of done
 
@@ -489,7 +515,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
       src/Debug/ (1 file)
     Fix (the files stay on disk), then commit:
-      git rm -r --cached -- src/Debug/
+      git rm -r --cached -- :/src/Debug/
     ```
 
     The files stay on disk only for the person who runs this. Once it is committed, the next `git pull` deletes them for everyone else. And often the rule is wrong, not the file: 8 of 12 popular .NET repositories with a clean `git status` fail this check, and on Serilog the command would stop tracking a source file ([review](review-2026-12-25.md)).
@@ -499,7 +525,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
       src/Debug/ (1 file)
     See which rule matches:
-      git check-ignore -v --no-index -- src/Debug
+      git check-ignore -v --no-index -- :/src/Debug
     If it belongs in the repository, keep it: add !/src/Debug/ to .gitignore, below that rule.
     Or stop tracking it with git rm --cached, then commit. The next pull deletes it from everyone else's disk, so an agent may need a person to confirm it.
     ```
@@ -533,7 +559,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
 
   - Once LibGit2Sharp ships a libgit2 with the fix, this code is deleted, and its tests stay.
 - [ ] **T9.23 A repository inside the repository is not offered to `git add`.** The command offered today commits a link that nobody else can use, and then every check passes.
-  - **What is wrong.** An agent can work in a worktree inside the repository, such as `.claude/worktrees/task1/`. When no rule ignores it, the Fix is `git add -- .claude/worktrees/task1/`. Git then stores a link to that repository and none of its files, `RunAll` is healthy, and whoever clones the repository gets an empty folder.
+  - **What is wrong.** An agent can work in a worktree inside the repository, such as `.claude/worktrees/task1/`. When no rule ignores it, the Fix is `git add -- :/.claude/worktrees/task1/`. Git then stores a link to that repository and none of its files, `RunAll` is healthy, and whoever clones the repository gets an empty folder.
   - **What changes.** NoUntrackedFiles leaves such a folder out of the command, and a line of its own, with its whole path, says to add it to `.gitignore`. Git can tell exactly that it is a repository, so nothing is guessed. Spec first.
   - **Proof.** Snapshot tests: a nested repository alone, one next to a plain file, and a worktree, whose `.git` is a file and not a folder.
 - [ ] **T9.24 Conflict markers left in a file are found.** Today a file with `<<<<<<<` in it can be committed, and every check passes.
@@ -590,11 +616,11 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     NoUnstagedChanges: 1 file has unstaged changes.
       modified: lib
     Fix:
-      git add -- lib
+      git add -- :/lib
     ```
 
     This command records the old commit again, and the next commit undoes the colleague's update.
-  - **What changes.** When a submodule is not at the commit that is recorded, the message offers both ways out, because the check cannot know which one is meant: `git submodule update -- lib` goes to the recorded commit, and `git add -- lib` records the one that is there now. LibGit2Sharp tells this state (`SubmoduleStatus.WorkDirModified`) from a submodule with changed files inside, which stays as it is (T9.26). Spec first.
+  - **What changes.** When a submodule is not at the commit that is recorded, the message offers both ways out, because the check cannot know which one is meant: `git submodule update -- :/lib` goes to the recorded commit, and `git add -- :/lib` records the one that is there now. Both work in every folder. LibGit2Sharp tells this state (`SubmoduleStatus.WorkDirModified`) from a submodule with changed files inside, which stays as it is (T9.26). Spec first.
   - **Proof.** A test with real Git: the message for a submodule that is one commit behind offers both commands, and after the first one every check passes.
 - [x] **T9.34 Sweep.** The same checks as in T9.30, over the code written since, but without a Codex review: a Release build, `dotnet format`, JetBrains' inspections, a search for things that later tasks had left behind, and Stryker.NET 5.2.0.
   - **Fixed.**
@@ -692,7 +718,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
   - **Why before 1.0.** 0.3.0 has neither the repaired `!` rules (T9.22), nor the single walk over the disk (T11.4, T11.5), nor the options of `RunAll` (T12.1, T9.35). No other project has run them.
   - **What goes in first,** in this order. The release can be made after any step, and the rest then goes into 0.5.0:
     1. T9.9 with T9.25: a command that throws work away, and one that hangs an agent.
-    2. T9.39, then T9.21. T9.39 changes most verified files, so it comes before the other messages.
+    2. T9.21. T9.39 is done: it changed most verified files, so it came before the other messages.
     3. T9.38, T12.2, then T12.6. They make `RunAll` fail where it passed, so a false alarm has to show up now.
     4. T9.40, on the commit that is released.
     5. T9.24, T9.32 and T9.23. T9.40 cannot reach them, only daily work can.
@@ -906,7 +932,7 @@ Linux keeps `Notes.txt` and `notes.txt` as two files. Windows, and macOS by defa
 - The examples below were tried on Windows and Linux, but not on macOS.
 
 - [x] **T12.1 An owner can switch a check off in `RunAll`.** A team that works only on Linux does not have to care about names that only Windows refuses.
-  - **What changed.** `RunAll` takes options. For now there is one, the checks to skip:
+  - **What changed.** `RunAll` takes options. The first one is the checks to skip, and T9.35 added a second:
 
     ```csharp
     RunAllResult all = git.RunAll(new RunAllOptions { Skip = [GitCheck.NoNameClashes] });
@@ -944,13 +970,13 @@ Linux keeps `Notes.txt` and `notes.txt` as two files. Windows, and macOS by defa
     NoUnstagedChanges: 1 file has unstaged changes.
       deleted: notes.txt
     Fix:
-      git add -- notes.txt
+      git add -- :/notes.txt
     ...
     ```
 
     The command stages the text of `Notes.txt` as the text of `notes.txt`, whose own text is then missing from the next commit. And the check still fails.
 
-    The other way round, and after a fresh clone, the command changes nothing, and the check still fails. For a file `Docs` beside a folder `docs/`, `git add -- Docs` stages the deletion of the file.
+    The other way round, and after a fresh clone, the command changes nothing, and the check still fails. For a file `Docs` beside a folder `docs/`, `git add -- :/Docs` stages the deletion of the file.
   - **What changes.** NoUnstagedChanges leaves such a file out of every command, and points to NoNameClashes. Spec first.
   - **Proof.** Snapshot tests, Windows only: the merge above, and `Docs` beside `docs/`.
 - [ ] **T12.5 A check for names that Windows does not allow.** One such file, committed on Linux, and nobody on Windows gets any file of the repository.
@@ -982,8 +1008,11 @@ Linux keeps `Notes.txt` and `notes.txt` as two files. Windows, and macOS by defa
   - **What is wrong.** Windows reserves the name `nul`. Agents create such a file by accident, because `echo x > nul` in Git Bash makes a real one. The Fix then fails:
 
     ```text
-    git add -- nul
-    fatal: unable to stat 'nul': No such file or directory
+    git add -- :/nul
+    error: short read while indexing nul
+    error: nul: failed to insert into database
+    error: unable to index file 'nul'
+    fatal: adding files failed
     ```
 
   - **What changes.** NoUntrackedFiles leaves `nul`, `con`, `prn`, `aux`, `com1` to `com9` and `lpt1` to `lpt9` out of the command, and says why. Spec first.

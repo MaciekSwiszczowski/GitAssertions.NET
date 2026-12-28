@@ -158,6 +158,23 @@ their own tests, and `Scripts` the script scenarios.
 - No folder named `Helpers`, `Common`, or `Utils`: it says nothing about what belongs in it. No folder named
   `Repository` either: its namespace would hide LibGit2Sharp's `Repository` class.
 
+## The comment on a type gives a newcomer the context
+
+Someone who opens one file has not seen the rest of the repository. So the comment on every type, in `src`, `tests` and
+`benchmarks`, answers these questions, unless the name of the type already does:
+
+- What is this thing, and where does a user of the library, or a developer of it, meet it?
+- Who does what: the library, the test, git, or the person or agent who reads the message?
+- What does a word mean that is only used here, such as "entry" or "fix command"?
+
+Keep it short. A sentence or two for a question is enough, with a small example where it says more than words
+(`CommandPath` has one). The comment stands alone: it names no task, and points to a document only when the reader
+needs it.
+
+**Why:** whoever writes a comment knows the context and leaves it out. The one on `CommandPath` once spoke of pasting a
+command into a shell, and never said that the command is text in the message of a failed test, which neither the
+library nor the test runs. A reader who knew only that the library runs in unit tests could not follow it.
+
 ## Check tests are snapshot tests
 
 Every test that runs a check ends in a `CheckResultSnapshot` call and asserts nothing else: the whole `CheckResult`
