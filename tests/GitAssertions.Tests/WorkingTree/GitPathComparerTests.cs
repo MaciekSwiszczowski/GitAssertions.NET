@@ -30,4 +30,21 @@ public sealed class GitPathComparerTests
         // Assert
         result.ShouldBe(areOneFile);
     }
+
+    // Trigger: A repository whose config does not say whether letter case counts, as git init writes it on Linux.
+    // Behavior: Git then tells names apart by their case.
+    // Assertion: README.md and Readme.md are two files.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public void Equals_IgnoreCaseNotSet_TellsNamesApartByCase()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.Repo.Config.Unset("core.ignorecase");
+
+        // Act
+        var result = GitPathComparer.For(repo.Repo).Equals("README.md", "Readme.md");
+
+        // Assert
+        result.ShouldBeFalse();
+    }
 }

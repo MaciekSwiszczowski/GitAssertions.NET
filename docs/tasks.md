@@ -468,10 +468,15 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     - **`git commit -a` with the checks in a pre-commit hook.** They report a change as `modified` although it goes into the commit, because git keeps the new index in another file until the hook has run. After `git add` and a plain `git commit` they do not.
     - T9.26 adds one more: the Git features that libgit2 reads wrongly, or not at all.
   - **Proof.** Each command in the section is run once, and does what the section says.
-- [ ] **T9.14 A test shows that the checks write nothing.** The README promises that the library never changes a repository, and no test would notice a file whose content changed.
-  - **What is wrong.** `ReadOnlyTests` compares only the names of the files under `.git`. The promise holds today, with libgit2 1.8.6. But [libgit2 2.0](https://github.com/libgit2/libgit2/releases/tag/v2.0.0) updates the index while it reads the status, as `git status` does. So a new version of LibGit2Sharp could break the promise without a word.
-  - **What changes.** The test in `ReadOnlyTests` compares the content too. On a repository with an untracked file, an unstaged edit, a staged change and an ignored file, it hashes every file under `.git` (path and content) before and after `Open`, each check and `RunAll`. The two sets must be equal. It says nothing about the results of the checks, the exception that AGENTS.md makes for such a test.
-  - **Proof.** The test passes today, so see it fail once: change a file under `.git` between the two.
+- [ ] **T9.14 A test shows that the checks write nothing.** The README promises that the library never changes a repository, but a check could rewrite a file under `.git` and every test would still pass.
+  - **What is wrong.** `ReadOnlyTests` compares only the names of the files under `.git` before and after `RunAll`. If a check rewrote `.git/index`, the name would stay the same, and so would the test's answer.
+    - **How it could happen.** The index remembers the timestamp and size of each file. When a file has a new timestamp but the same content, `git status` rewrites the index to remember the new timestamp. libgit2 1.8.6, which we use today, does not do that unless asked, so the promise holds. [libgit2 2.0](https://github.com/libgit2/libgit2/releases/tag/v2.0.0) does it by default. `NoUnstagedChanges` reads the status, so a LibGit2Sharp built on libgit2 2.0 could break the promise, and no test would fail.
+    - **Which version is which.** libgit2 is the C library inside the `LibGit2Sharp.NativeBinaries` package, and the package has version numbers of its own: package 2.0.324 holds libgit2 1.8.6, not 2.0.
+  - **What changes.** Only the test in `ReadOnlyTests`, not the library. It compares the content of the files too:
+    - The repository has an untracked file, an unstaged edit, a staged change and an ignored file.
+    - The test hashes every file under `.git` (path and content) before and after `Open`, each check and `RunAll`. The two sets of hashes must be equal.
+    - It asserts nothing about the results of the checks, the exception that AGENTS.md makes for such a test.
+  - **Proof.** The test passes today, so see it fail once: change the content of a file under `.git` between the two sets of hashes.
 - [ ] **T9.15 A test for a repository whose path has a space and a letter such as `ł`.** Such paths are common, for example `C:\Users\Michał Test\repo`, and no test covers one.
   - **What is wrong.** It works today. But libgit2 converts every path to UTF-8, and no test would notice if that stopped working.
   - **What changes.** `TempRepo` can create its repository in a folder with a given name.
@@ -680,6 +685,14 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     - The library still writes no log. The test decides where the numbers go.
     - Spec first (Public API), and the README.
   - **Proof.** Value tests: the count with an untracked file next to the tracked ones, with a conflicted file, with no commits, and with every check skipped; and a duration above zero. The snapshots leave both properties out, because the healthy ones are shared by repositories of different sizes and a time is never the same twice. No verified file changes.
+- [x] **T9.37 Sweep.** The same checks as in T9.30, over the code written since T9.34, without a Codex review: a Release build, `dotnet format`, JetBrains' inspections, a search for things that later tasks had left behind, and Stryker.NET 5.2.0.
+  - **Fixed.**
+    - An unused `using` in `NoTrackedIgnoredFilesCheck`.
+    - Three sentences that stopped holding when `MustBeIgnored` arrived: the spec counted at most five check messages in a `RunAll` message and said that every check has a `GitCheck` member, and the README said the same.
+    - No test put a rule that libgit2 throws away into the `.gitignore` of a subfolder, so a rule given back in the wrong folder went unnoticed. A new script does.
+    - No test showed that names differ by case when `core.ignorecase` is not set.
+  - **Stryker.** 98.4% on the library and 98.7% on `GitAssertions.Testing`, before the new tests and comments. It ran on a copy of the repository without the explicit tests, which its test runner waits for and never gets a result from.
+  - **Mutants.** Each one that survived is now silenced by a `// Stryker disable` comment that says why, except two that a test catches: a new test for `core.ignorecase`, and a new script that stops `git am` on a conflict, which no test did before.
 
 ## Phase 12: Options and file names
 

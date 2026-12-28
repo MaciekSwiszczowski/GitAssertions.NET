@@ -66,7 +66,7 @@ public class RepositoryTests
 
 A failing check does not stop `RunAll`. A check that throws does: `RunAll` throws that check's exception, and the checks after it do not run, because a repository one check cannot read usually fails the others too. Each check gives the answer it gives when you call it by itself, but `RunAll` is faster than the five calls: it opens the repository once, and does the work the checks have in common once.
 
-To leave checks out of `RunAll`, list them in its options. `GitCheck` has a member for every check:
+To leave checks out of `RunAll`, list them in its options. `GitCheck` has a member for every check in the table:
 
 ```csharp
 RunAllResult all = git.RunAll(new RunAllOptions { Skip = [GitCheck.NoUnstagedChanges] });

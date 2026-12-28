@@ -1,0 +1,13 @@
+# A patch from a mail does not fit, because readme.txt has changed since it was made, so git am stops. libgit2 names the
+# operation ApplyMailbox. The patch is kept under .git, where it is no untracked file.
+git init
+echo base readme.txt
+git add readme.txt
+git commit -m "Add readme"
+echo patched readme.txt
+git commit -am "Patch"
+git format-patch -1 -o .git/patches
+git reset --hard HEAD~1
+echo local readme.txt
+git commit -am "Change readme"
+git am .git/patches/0001-Patch.patch

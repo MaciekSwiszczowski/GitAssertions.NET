@@ -415,6 +415,7 @@ public static partial class GitCli
                 $"\"{executable}\" was not found on PATH. Install git {MinimumVersion} or later: {InstallUrl}",
                 exception);
         }
+        // Stryker disable once Block: a test would have to wait for the whole timeout.
         catch (OperationCanceledException exception)
         {
             // Stryker disable once all: a test would have to wait for the whole timeout.

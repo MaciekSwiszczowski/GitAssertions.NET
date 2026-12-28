@@ -274,6 +274,7 @@ public sealed class GitAssert
             using var repository = new Repository(fullPath);
             return repository.Info.IsBare;
         }
+        // Stryker disable once Block: without the return, the method still ends in null.
         catch (RepositoryNotFoundException)
         {
             return null;

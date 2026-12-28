@@ -19,11 +19,11 @@ namespace GitAssertions.Tests.Checks;
 /// <item><c>Rebase_exec_fails</c>: a rebase that stopped without a conflict, because libgit2 has no interactive
 /// rebase.</item>
 /// <item><c>Bisect_in_progress</c>: a bisect, whose message is its own and names <c>git bisect reset</c>.</item>
+/// <item><c>Am_conflict</c>: a <c>git am</c> stopped on a conflict, which gets the generic message.</item>
 /// <item><c>Merge_conflict_aborted</c>: a merge aborted with <c>git merge --abort</c>, which passes.</item>
 /// </list>
 /// <para>
-/// Known gap, not covered: <c>git am</c>, which gets the generic message. libgit2 cannot set it up. Do not write Git's
-/// state files by hand to fake an operation: the test would then pin a guess of what Git writes.
+/// Do not write Git's state files by hand to fake an operation: the test would then pin a guess of what Git writes.
 /// </para>
 /// <para>
 /// Every test ends in a snapshot (<see cref="CheckResultSnapshot"/>) and asserts nothing else. The healthy scenarios

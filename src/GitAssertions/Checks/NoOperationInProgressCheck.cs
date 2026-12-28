@@ -53,7 +53,6 @@ internal static class NoOperationInProgressCheck
         {
             // An operation with no command of its own yet (git am): libgit2's name for it, and a pointer to git
             // status, which says how to finish or abort that one.
-            // Stryker disable once String: no test stops git am halfway, and nothing else gets here.
             return CheckResult.Failing(
                 Rule,
                 $"a Git operation ({operation}) is in progress.",

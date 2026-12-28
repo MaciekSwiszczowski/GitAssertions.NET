@@ -3,8 +3,6 @@ using System.Globalization;
 using GitAssertions.Messages;
 using GitAssertions.WorkingTree;
 
-using LibGit2Sharp;
-
 namespace GitAssertions.Checks;
 
 /// <summary>

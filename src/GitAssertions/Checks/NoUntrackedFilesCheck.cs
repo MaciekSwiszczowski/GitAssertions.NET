@@ -62,6 +62,7 @@ internal static class NoUntrackedFilesCheck
 
         // After "git init sub", where the index holds sub/a.txt, the walk stops at "sub/", but Git goes on looking into
         // it for untracked files. libgit2 does so too when it has the real index.
+        // Stryker disable once Conditional: the slower way finds the same files.
         return untracked.Any(HoldsTrackedFile)
             ? FindUntrackedWithIndex(contents.Repository, contents.TrackedPaths)
             : untracked;

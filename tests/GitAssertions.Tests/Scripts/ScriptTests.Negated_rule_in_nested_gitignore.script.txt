@@ -1,0 +1,9 @@
+# The same pair of rules as in a root .gitignore, in the .gitignore of a subfolder, where they reach only below it.
+# libgit2 throws the "!" rule away there too, and somebody adds a file to the folder it brings back. To git the file is
+# untracked.
+git init
+echo \[*/ web/.gitignore
+append !/app/\[id\]/ web/.gitignore
+git add web/.gitignore
+git commit -m "Ignore folders that start with a bracket but one"
+echo page web/app/[id]/page.txt

@@ -20,6 +20,7 @@ internal sealed class RepositoryContents(Repository repository, string repoPath)
     public IReadOnlyList<IndexEntry> IndexEntries => field ??= [.. repository.Index];
 
     /// <summary>The path of each of the <see cref="IndexEntries"/>.</summary>
+    // Stryker disable once Assignment: without the cache the paths are only read again.
     public IReadOnlyList<string> TrackedPaths => field ??= [.. IndexEntries.Select(static entry => entry.Path)];
 
     /// <summary>Every file on disk that no rule hides, as <see cref="WorkingTreeWalk.FindVisible"/> lists it.</summary>
