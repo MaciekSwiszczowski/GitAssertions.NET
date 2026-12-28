@@ -468,15 +468,15 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     - **`git commit -a` with the checks in a pre-commit hook.** They report a change as `modified` although it goes into the commit, because git keeps the new index in another file until the hook has run. After `git add` and a plain `git commit` they do not.
     - T9.26 adds one more: the Git features that libgit2 reads wrongly, or not at all.
   - **Proof.** Each command in the section is run once, and does what the section says.
-- [ ] **T9.14 A test shows that the checks write nothing.** The README promises that the library never changes a repository, but a check could rewrite a file under `.git` and every test would still pass.
-  - **What is wrong.** `ReadOnlyTests` compares only the names of the files under `.git` before and after `RunAll`. If a check rewrote `.git/index`, the name would stay the same, and so would the test's answer.
+- [x] **T9.14 A test shows that the checks write nothing.** The README promises that the library never changes a repository, but a check could rewrite a file under `.git` and every test would still pass.
+  - **What was wrong.** `ReadOnlyTests` compared only the names of the files under `.git` before and after `RunAll`. If a check rewrote `.git/index`, the name would stay the same, and so would the test's answer.
     - **How it could happen.** The index remembers the timestamp and size of each file. When a file has a new timestamp but the same content, `git status` rewrites the index to remember the new timestamp. libgit2 1.8.6, which we use today, does not do that unless asked, so the promise holds. [libgit2 2.0](https://github.com/libgit2/libgit2/releases/tag/v2.0.0) does it by default. `NoUnstagedChanges` reads the status, so a LibGit2Sharp built on libgit2 2.0 could break the promise, and no test would fail.
     - **Which version is which.** libgit2 is the C library inside the `LibGit2Sharp.NativeBinaries` package, and the package has version numbers of its own: package 2.0.324 holds libgit2 1.8.6, not 2.0.
-  - **What changes.** Only the test in `ReadOnlyTests`, not the library. It compares the content of the files too:
-    - The repository has an untracked file, an unstaged edit, a staged change and an ignored file.
-    - The test hashes every file under `.git` (path and content) before and after `Open`, each check and `RunAll`. The two sets of hashes must be equal.
+  - **What changed.** Only the tests in `ReadOnlyTests`, not the library. They compare the content of the files too:
+    - The repository has an untracked file, an unstaged edit, a staged change, an ignored file, and a committed file with a new timestamp and the same content. Without the last one, nothing would make libgit2 2.0 rewrite the index, and the test could pass for nothing.
+    - The test hashes every file under `.git` (path and content) before the first `Open`, and again after each check, `RunAll`, and `RunAll` with `MustBeIgnored` have run. The two sets of hashes must be equal.
     - It asserts nothing about the results of the checks, the exception that AGENTS.md makes for such a test.
-  - **Proof.** The test passes today, so see it fail once: change the content of a file under `.git` between the two sets of hashes.
+  - **Proof.** A second test lets real git refresh the index of the same repository between the two sets of hashes, with `git update-index -q --refresh`. The hash of the index changes, and no other.
 - [ ] **T9.15 A test for a repository whose path has a space and a letter such as `ł`.** Such paths are common, for example `C:\Users\Michał Test\repo`, and no test covers one.
   - **What is wrong.** It works today. But libgit2 converts every path to UTF-8, and no test would notice if that stopped working.
   - **What changes.** `TempRepo` can create its repository in a folder with a given name.
