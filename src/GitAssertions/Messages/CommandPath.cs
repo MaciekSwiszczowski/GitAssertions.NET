@@ -19,7 +19,7 @@ namespace GitAssertions.Messages;
 internal static class CommandPath
 {
     /// <summary>The longest path that can be shell-safe.</summary>
-    private const int LongestPath = 200;
+    public const int LongestPath = 200;
 
     /// <summary>
     /// Written in front of a path. Git then reads the path from the root of the repository, in whichever folder the

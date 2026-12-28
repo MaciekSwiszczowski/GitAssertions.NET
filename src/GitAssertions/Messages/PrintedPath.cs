@@ -12,9 +12,10 @@ internal static class PrintedPath
 {
     /// <summary>
     /// The longest path that is printed whole. A longer path is shortened to <see cref="ShortenedHeadLength"/>
-    /// characters, three dots, and <see cref="ShortenedTailLength"/> characters.
+    /// characters, three dots, and <see cref="ShortenedTailLength"/> characters. It is the longest path a command
+    /// takes, so a path in a command is always whole in the list above it too.
     /// </summary>
-    private const int LongestWholePath = 200;
+    private const int LongestWholePath = CommandPath.LongestPath;
 
     private const int ShortenedHeadLength = 100;
 

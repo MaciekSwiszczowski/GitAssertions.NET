@@ -735,14 +735,18 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
   - **Left whole.** `NoTrackedIgnoredFilesCheck` finds files and groups them by ignored folder. Both need the same `IgnoredFolders`, so two classes would only pass it around.
   - **The rule for new code.** The self-review in `AGENTS.md` asks of every class that a task added code to whether its responsibility grew.
   - **Proof.** All tests pass, and no test and no verified file changed.
-- [ ] **T9.45 `GitCli` has one responsibility (after T9.44).** Whoever changes how git is found, or the environment it runs in, finds it in one class.
-  - **What is wrong.** `GitCli` has 470 lines and three subjects: running a command, finding git and checking its version, and the environment that cuts git off from the machine's config.
-  - **What changes.** The last two get classes of their own, internal to `GitAssertions.Testing`: `GitProgram` and `GitEnvironment`. `GitCliTests` is split the same way. The public API stays as it is.
+- [x] **T9.45 `GitCli` has one responsibility.** Whoever changes how git is found, or the environment it runs in, finds it in one class.
+  - **What was wrong.** `GitCli` had 470 lines and three subjects: running a command, finding git and checking its version, and the environment that cuts git off from the machine's config.
+  - **What changed.** The last two have classes of their own, internal to `GitAssertions.Testing`: `GitProgram` and `GitEnvironment`. `GitCliTests` is split the same way. The code was moved, not rewritten, and the public API is the same.
   - **Proof.** The same tests pass, only in three classes.
-- [ ] **T9.46 The test helpers have one responsibility each (after T9.44).** Whoever adds an instruction to the script scenarios, or changes how a snapshot reads, has less to read first.
-  - **What is wrong.** `GitScript` plays a script, splits its lines into words, and converts line breaks. `CheckResultSnapshot` calls Verify and prints the results as text.
-  - **What changes.** Splitting a line, converting line breaks and printing a result get classes of their own. `GitAssertions.Architecture.Tests` compiles the snapshot helper too, so its project file links the new file.
-  - **Proof.** All tests pass, and no verified file changes.
+- [x] **T9.46 The test helpers have one responsibility each.** Whoever adds an instruction to the script scenarios, or changes how a snapshot reads, has less to read first.
+  - **What was wrong.** `GitScript` played a script, split its lines into words, and converted line breaks. `CheckResultSnapshot` called Verify and printed the results as text.
+  - **What changed.** Three classes were split off: `ScriptLine` splits a line, `LineBreakConverter` converts line breaks, and `SnapshotText` prints a result. `GitAssertions.Architecture.Tests` compiles the snapshot helper too, so its project file links `SnapshotText`.
+  - **Proof.** All tests pass, and no verified file changed.
+- [x] **T9.47 The longest path of a message is one number in the code.** A path of up to 200 characters is printed whole and may go into a fix command. A longer one is shortened, and no command takes it.
+  - **What was wrong.** The number was there twice, in `PrintedPath` and in `CommandPath`. Had someone lowered only the first to 150, a path of 180 characters would have been cut in the list of files and whole in the command below it.
+  - **What changed.** `PrintedPath` takes the number from `CommandPath`. No message changes.
+  - **Proof.** The tests pin both sides at 200 characters as before: `CommandPathTests` and `FailureMessageSafetyTests`.
 
 ## Phase 11: Performance
 
