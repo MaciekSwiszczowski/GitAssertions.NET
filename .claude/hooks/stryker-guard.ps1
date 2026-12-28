@@ -29,7 +29,8 @@ $start = '(?:^|[;&|(){}`]|=(?![ \t]*["''])|\b(?:do|then|else)\s|(?:-\w*c|-Comman
 $end = '(?=$|[\s;&|(){}"''`])'
 $strykerCall = "(?im)${start}dotnet(?:\.exe[`"']?)?(?:-|[ \t]+(?:tool[ \t]+run[ \t]+)?(?:dotnet-)?)stryker(?:\.exe)?[`"']?$end" +
     '(?<arguments>[^;&|\r\n]*)'
-$heavyCall = "(?im)${start}dotnet(?:\.exe)?[`"']?[ \t]+(?:test|build|run|publish|pack|msbuild|vstest|jb[ \t]+inspectcode)$end"
+$heavyCall = "(?im)${start}(?:dotnet(?:\.exe)?[`"']?[ \t]+(?:test|build|run|publish|pack|msbuild|vstest|jb[ \t]+inspectcode)|" +
+    "jb(?:\.exe)?[`"']?[ \t]+inspectcode)$end"
 
 # The command lines of the running programs that matter here.
 function Get-CommandLine {
