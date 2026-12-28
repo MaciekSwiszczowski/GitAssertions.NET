@@ -96,6 +96,9 @@ A second package, `GitAssertions.Testing`, made from `src/GitAssertions.Testing/
   - `Failures`: the entries of `Results` where `IsHealthy` is false.
   - `IsHealthy`: true only when every check is healthy.
   - `Message`: as defined under [RunAll message](#runall-message); two broken rules produce two message blocks.
+  - `TrackedFileCount`: an `int`, the number of paths in the index. A conflicted file has up to three entries there and counts once. Untracked files are not in the number, and a skipped check does not change it. It is not the number of files checked, because each check looks at a different set.
+  - `Duration`: a `TimeSpan`, the time of the whole call, with opening and closing the repository.
+- With the last two a test can log every run, healthy ones too, and show that the checks looked at the repository and what they cost. The library writes no log itself. `Message` holds neither number: it is the text of a failure, and a time in it would make every run differ. A `CheckResult` has neither: in `RunAll` the checks share work, so the first one that needs it would seem slow.
 - A failing check does not stop `RunAll`: the checks after it still run. A check that throws does: `RunAll` throws the same exception, and the checks after it do not run. Stopping is deliberate: a repository that one check cannot read usually fails the others too, so going on would only repeat the error, and each check could first spend its own time failing, which on a large or broken working tree is slow.
 - `git.RunAll(RunAllOptions options)` does the same, but leaves out the checks that `Skip` lists:
 
@@ -106,7 +109,7 @@ A second package, `GitAssertions.Testing`, made from `src/GitAssertions.Testing/
   - `GitCheck` is an enum with a member for every check that has a method, named like the method, so a typo does not compile.
   - A skipped check does not run, and work that only skipped checks need is not done. `Results` and `Failures` leave it out, and `Message` names it, healthy or not, so a skip is never silent.
   - The order of the checks stays the fixed one, whatever the order in `Skip`, and a check listed twice is skipped once.
-  - When every check is skipped, none failed: the result is healthy, `Results` is empty, and `Message` says that no check ran. The repository is still opened, so one that cannot be opened throws.
+  - When every check is skipped, none failed: the result is healthy, `Results` is empty, and `Message` says that no check ran. The repository is still opened, and its index read for `TrackedFileCount`, so one that cannot be read throws.
   - `Skip` belongs to `RunAll`. A check that is called by itself always runs.
 - `MustBeIgnored`, the other option, lists paths that Git must go on ignoring. When it lists any, `RunAll` runs one more check, [MustBeIgnored](#mustbeignored), before all others:
 

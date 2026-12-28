@@ -9,11 +9,18 @@ namespace GitAssertions;
 /// </summary>
 public sealed class RunAllResult
 {
-    private RunAllResult(IReadOnlyList<CheckResult> results, IReadOnlyList<CheckResult> failures, string message)
+    private RunAllResult(
+        IReadOnlyList<CheckResult> results,
+        IReadOnlyList<CheckResult> failures,
+        string message,
+        int trackedFileCount,
+        TimeSpan duration)
     {
         Results = results;
         Failures = failures;
         Message = message;
+        TrackedFileCount = trackedFileCount;
+        Duration = duration;
     }
 
     /// <summary>
@@ -43,10 +50,27 @@ public sealed class RunAllResult
     public string Message { get; }
 
     /// <summary>
-    /// Builds the result from the result of each check that ran, in the order they ran, and the checks that were
-    /// skipped, in the order they would have run.
+    /// How many files Git tracks: the number of paths in the index. A file with an unresolved conflict counts once.
+    /// Untracked files are not in the number, and a skipped check does not change it. Log it with
+    /// <see cref="Duration"/> to show that a healthy run looked at the repository.
     /// </summary>
-    internal static RunAllResult Create(IReadOnlyList<CheckResult> results, IReadOnlyList<GitCheck> skipped)
+    public int TrackedFileCount { get; }
+
+    /// <summary>
+    /// How long the whole call took, with opening and closing the repository. It differs from run to run, so
+    /// <see cref="Message"/> leaves it out.
+    /// </summary>
+    public TimeSpan Duration { get; }
+
+    /// <summary>
+    /// Builds the result from the result of each check that ran, in the order they ran, the checks that were skipped,
+    /// in the order they would have run, and the two numbers about the run.
+    /// </summary>
+    internal static RunAllResult Create(
+        IReadOnlyList<CheckResult> results,
+        IReadOnlyList<GitCheck> skipped,
+        int trackedFileCount,
+        TimeSpan duration)
     {
         // Both lists are copies, so a later change of the caller's list does not reach the result. They are typed as
         // the read-only interface, so the collection expression builds a list that cannot be cast back and edited, as
@@ -59,7 +83,7 @@ public sealed class RunAllResult
             + (skipped.Count == 0 ? "" : $"{LineBreak.Lf}Skipped: {string.Join(", ", skipped)}.")
             + string.Concat(failures.Select(static failure => LineBreak.Lf + LineBreak.Lf + failure.Message));
 
-        return new RunAllResult([.. results], failures, message);
+        return new RunAllResult([.. results], failures, message, trackedFileCount, duration);
     }
 
     private static string Header(int failed, int ran)

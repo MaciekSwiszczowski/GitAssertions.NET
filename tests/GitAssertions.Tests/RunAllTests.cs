@@ -18,8 +18,9 @@ namespace GitAssertions.Tests;
 /// <para>
 /// The tests of what RunAll reports end in a snapshot (<see cref="CheckResultSnapshot"/>) and assert nothing else. The
 /// healthy ones that skip no check share RunAll.IsHealthy.verified.txt. The others are value tests, because a snapshot
-/// cannot show what they pin: an exception, a result that cannot be changed after it is made, and that every check has
-/// its own member of <see cref="GitCheck"/>.
+/// cannot show what they pin: an exception, a result that cannot be changed after it is made, that every check has its
+/// own member of <see cref="GitCheck"/>, and the number of tracked files and the duration, which the snapshots leave
+/// out.
 /// </para>
 /// </remarks>
 public sealed class RunAllTests
@@ -189,6 +190,97 @@ public sealed class RunAllTests
         result.Results.Select(static ran => ran.Rule).ShouldBe([check.ToString()]);
     }
 
+    // Trigger: An agent commits src/Program.cs beside readme.txt, then creates tmp/notes.txt and never adds it.
+    // Behavior: The result says how many files Git tracks, and the untracked file is not one of them.
+    // Assertion: The number of tracked files is 2.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public void RunAll_UntrackedFileBesideTrackedOnes_CountsOnlyTheTrackedOnes()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.AddFile("src/Program.cs").Stage("src/Program.cs").Commit("Add Program.cs");
+        repo.AddFile("tmp/notes.txt");
+
+        // Act
+        var result = GitAssert.Open(repo.Root).RunAll();
+
+        // Assert
+        result.TrackedFileCount.ShouldBe(2);
+    }
+
+    // Trigger: A feature branch and main both change readme.txt, and merging the feature branch stops on the conflict.
+    //          Nobody resolves it. The repository also tracks src/Program.cs, which has no conflict.
+    // Behavior: Git keeps three versions of the conflicted file in the index, and it still counts as one file.
+    // Assertion: The number of tracked files is 2.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public void RunAll_ConflictedFile_CountsItOnce()
+    {
+        // Arrange
+        const string feature = "feature";
+        using var repo = TempRepo.Create();
+        repo.AddFile("src/Program.cs").Stage("src/Program.cs").Commit("Add Program.cs");
+        repo.Diverge(
+            feature,
+            onFeature: static branch => branch.AddFile(TempRepo.InitialFile, $"feature{Lf}").Stage(TempRepo.InitialFile),
+            onMain: static branch => branch.AddFile(TempRepo.InitialFile, $"main{Lf}").Stage(TempRepo.InitialFile));
+        repo.Merge(feature);
+
+        // Act
+        var result = GitAssert.Open(repo.Root).RunAll();
+
+        // Assert
+        result.TrackedFileCount.ShouldBe(2);
+    }
+
+    // Trigger: An agent works in a repository created with git init, before anything was added or committed.
+    // Behavior: There is no index file yet, so Git tracks nothing, and RunAll says so instead of failing.
+    // Assertion: The number of tracked files is 0.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public void RunAll_RepositoryWithNoCommits_CountsNoTrackedFile()
+    {
+        // Arrange
+        using var repo = TempRepo.CreateUnborn();
+
+        // Act
+        var result = GitAssert.Open(repo.Root).RunAll();
+
+        // Assert
+        result.TrackedFileCount.ShouldBe(0);
+    }
+
+    // Trigger: A test author skips every check, in a repository with one committed file.
+    // Behavior: The number is about the repository, not about the checks, so it is there although no check ran.
+    // Assertion: The number of tracked files is 1.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public void RunAll_EveryCheckSkipped_StillCountsTheTrackedFiles()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        var options = new RunAllOptions { Skip = Enum.GetValues<GitCheck>() };
+
+        // Act
+        var result = GitAssert.Open(repo.Root).RunAll(options);
+
+        // Assert
+        result.TrackedFileCount.ShouldBe(1);
+    }
+
+    // Trigger: A test author logs how long the checks took on their repository.
+    // Behavior: The result carries the time of the call.
+    // Assertion: The duration is above zero.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public void RunAll_AnyRepository_MeasuresItsDuration()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+
+        // Act
+        var result = GitAssert.Open(repo.Root).RunAll();
+
+        // Assert
+        result.Duration.ShouldBeGreaterThan(TimeSpan.Zero);
+    }
+
     // Trigger: A test author passes null where the options belong, for example from a helper that found none.
     // Behavior: RunAll refuses the call and names the parameter, before it runs a check.
     // Assertion: An ArgumentNullException whose parameter name is "options".
@@ -263,7 +355,7 @@ public sealed class RunAllTests
         var failing = CheckResult.Failing(
             "FailingRule", "1 path found.", [FailureEntry.Path("a.txt")],
             [FixStep.WithPaths("Fix:", "git add")], ["a.txt"]);
-        var result = RunAllResult.Create([healthy, failing], skipped: []);
+        var result = RunAllResult.Create([healthy, failing], skipped: [], trackedFileCount: 0, TimeSpan.Zero);
         var results = (IList<CheckResult>)result.Results;
         var failures = (IList<CheckResult>)result.Failures;
 

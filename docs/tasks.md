@@ -2,14 +2,15 @@
 
 What is left to build, and what was built and why. What the library does is in [specification.md](specification.md).
 
-Phases 0 to 8 are done. What is left, in this order: [Phase 9](#phase-9-before-10), [Phase 12](#phase-12-options-and-file-names), [Phase 11](#phase-11-performance), and then [Phase 10](#phase-10-nice-to-have), whose tasks are picked up when they are needed.
+Phases 0 to 8 are done. What is left, in this order: [Phase 9](#phase-9-before-10), [Phase 11](#phase-11-performance), [Phase 12](#phase-12-options-and-file-names), and after 1.0 [Phase 13](#phase-13-nice-to-have), whose tasks are picked up when they are needed. The next release, 0.4, takes some tasks of Phase 12 early: T9.41 has the list. There is no Phase 10.
 
 | Release | Closes | Contents |
 |---|---|---|
 | 0.1 | Phase 4 | The five checks and RunAll, with every test run in parallel. |
 | 0.2 | Phase 6 | Integration tests with real Git, and accurate messages. |
 | 0.3 | Phase 8 | Security (Phase 7), and a test package for private testing, kept in a local folder feed. |
-| 1.0 | Phases 9, 12 and 11 | The first release on nuget.org, while the library matures. |
+| 0.4 | T9.41 | A second test package: the faster checks, the options of `RunAll`, and the first new checks. |
+| 1.0 | Phases 9, 11 and 12 | The first release on nuget.org, while the library matures. |
 
 ## How a task is written
 
@@ -21,12 +22,12 @@ A task is read by someone who has not read the code: the owner, who picks the ne
 - One task is one small change, with a commit of its own (INVEST: Independent, Negotiable, Valuable, Estimable, Small, Testable). The generic behavior comes first. Each corner case, such as one more operation named in a message, is a later task.
 - A feature goes red, green, refactor: failing tests from the spec first, then the simplest code that passes, then cleanup.
 - A done task is ticked and stays, because commits name it. It says what was wrong, what changed and why, in the same plain words. It keeps its measurements and the gaps that were accepted, and names the later task that changed its result.
-- An ID is never used twice, because commits name it. A task that moves to another phase gets the next free number there, unless a commit names the one it has. These are used up and have no task below: T2.5, T3.3, T3.7, T7.3 to T7.6, T7.8, T7.9, T7.13, T8.3 to T8.14, T9.1 to T9.7, T9.10, T9.11, T9.27, T9.28, T9.31, T10.14, T10.15, T11.7.
+- An ID is never used twice, because commits name it. A task that moves to another phase gets the next free number there, unless a commit names the one it has. These are used up and have no task below: T2.5, T3.3, T3.7, T7.3 to T7.6, T7.8, T7.9, T7.13, T8.3 to T8.14, T9.1 to T9.7, T9.10 to T9.12, T9.15, T9.17, T9.27 to T9.29, T9.31, T10.1 to T10.20, T11.7, T12.4.
 
 ## Where a security finding goes
 
 - It can happen to a user and is needed before 1.0: Phase 9.
-- It can happen, but is not urgent: Phase 10.
+- It can happen, but is not urgent: Phase 13.
 - It is critical, which means that it harms a user of the library, such as lost work or a leaked secret: the current phase or Phase 9, as the owner decides.
 - It needs a hostile repository, one whose commits or `.git` folder were written to attack the library: out of scope. The library trusts the repository it checks as much as building it does (spec, Security).
 - It needs a file name made up to attack the library: no new defense is added. File names can come from outside the commits, so a command takes only shell-safe names, and a path prints escaped and shortened. A gap in that is fixed.
@@ -92,7 +93,7 @@ The five checks of version 1, one task each. Every scenario is a snapshot test. 
 - [x] **T3.1 NoUntrackedFiles.** A test fails when a file was created and neither added to Git nor ignored, such as `tmp/notes.txt` that an agent forgot. Files in a new folder are listed one by one, as `git status --untracked-files=all` does, so the message names the files and not just the folder. Ignored files and empty folders pass. Proof: `NoUntrackedFilesTests`.
 - [x] **T3.2 NoUnstagedChanges.** A test fails when a tracked file was edited or deleted, and the change was not staged. That includes a file that was staged and then changed again: a commit would leave the last change out. Line endings and the executable bit count only when `git status` counts them, so with `core.autocrlf=true` a CRLF file that was saved unchanged passes. Proof: `NoUnstagedChangesTests`.
 - [x] **T3.4 NoConflicts.** A test fails while a merge conflict is not resolved. The check asks Git's index and does not search the files for `<<<<<<<`, so it finds every kind of conflict: both sides edited a file, both added it, one side deleted it, and a binary file, which gets no markers. A file that was staged with the markers still in it passes, because Git counts it as resolved (T9.24). Proof: `NoConflictsTests`.
-- [x] **T3.5 NoOperationInProgress.** A test fails when a merge, a rebase, a cherry-pick or a revert stopped halfway, and nobody finished or aborted it. The message names the operation and its commands. Any other operation gets a general message with libgit2's name for it. T6.1 and T6.2 gave more of them a message of their own, and `git am` is T10.7. Proof: `NoOperationInProgressTests`.
+- [x] **T3.5 NoOperationInProgress.** A test fails when a merge, a rebase, a cherry-pick or a revert stopped halfway, and nobody finished or aborted it. The message names the operation and its commands. Any other operation gets a general message with libgit2's name for it. T6.1 and T6.2 gave more of them a message of their own, and `git am` is T13.6. Proof: `NoOperationInProgressTests`.
 - [x] **T3.6 NoTrackedIgnoredFiles.** A test fails when Git tracks a file that an ignore rule matches. An ignore rule does not make Git forget a file: one that was committed before the rule was written, or added with `git add -f`, stays tracked, and shows up in every diff.
   - A build folder is one entry, such as `bin/ (12 files)`. That is only so when the folder itself is ignored and every tracked file in it is reported. Otherwise the offered command would also untrack files that should stay.
   - A file that a `!` rule brings back passes.
@@ -400,7 +401,7 @@ The smallest step to a package that a project can try: packed, tagged, and kept 
 
 ## Phase 9: Before 1.0
 
-The most urgent tasks. T9.9 comes first. It is critical as defined above, because an agent that pastes the offered command can lose work. Publishing to nuget.org becomes a task here once what starts it is decided. The measurements behind T9.21 to T9.29 are in the [review](review-2026-12-25.md).
+The most urgent tasks. T9.9 comes first. It is critical as defined above, because an agent that pastes the offered command can lose work. Publishing to nuget.org becomes a task here once what starts it is decided. The measurements behind T9.21 to T9.26, T13.16 and T13.17 are in the [review](review-2026-12-25.md).
 
 - [x] **T9.8 The message says to ignore a file that holds a password or a key.** An agent that is about to paste the offered command reads, one line below it, which files do not belong in it.
   - **What was wrong.** For an untracked `.env` next to `tmp/notes.txt`, NoUntrackedFiles offers `git add -- .env tmp/notes.txt`. Nothing in the message said that a file with passwords in it should not be added.
@@ -432,31 +433,6 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
 
     `--continue` stays a command. So does `git bisect reset`, which loses nothing.
   - **Proof.** The verified file of every operation in progress changes, the scripts' too. Read each diff before accepting it.
-- [ ] **T9.12 A test for an ignored file that was forced into the index and not committed yet (after T9.21).** The library already catches this in the agent's own test run, before a person commits the secret. The test makes sure that it stays so.
-  - **What is wrong.** `git add -f .env` stages `.env` although a rule ignores it, and NoTrackedIgnoredFiles then fails at once. Two tests cover a forced file, `NoTrackedIgnoredFiles_FileForceAddedPastIgnoreRule_FailsAndListsIt` and the `Force_added_file` script. Both commit the file, so neither would notice if the check began to wait for the commit.
-  - **What changes.** A new script scenario, `ScriptTests.Force_added_file_left_staged.script.txt`:
-
-    ```text
-    # An ignored file is forced into the index and left staged: the check fails before anyone commits it.
-    git init
-    echo .env .gitignore
-    git add .gitignore
-    git commit -m "Ignore .env"
-    echo secret .env
-    git add -f .env
-    ```
-
-  - **Proof.** Its verified file, written by hand first. Git's block:
-
-    ```text
-    git status --porcelain --untracked-files=all:
-      A  .env
-    git ls-files -i -c --exclude-standard:
-      .env
-    ---
-    ```
-
-    Below it, `RunAll` fails NoTrackedIgnoredFiles alone, lists `.env`, and offers `git rm -r --cached -- .env`. That command is right here: tried by hand, it took `.env` out of the index and left it on disk.
 - [ ] **T9.13 The README explains the surprises of running the checks in your own tests.** Each of them looks like a bug in the library until you know the reason.
   - **What changes.** A new section for users, with a short point for each:
     - **Not beside other tests.** Other tests write files while they run (snapshots, coverage, logs, test databases), so NoUntrackedFiles beside them fails now and then. Put the Git checks into an xUnit collection with `DisableParallelization = true`, which runs after the parallel tests. This repository needs none: its tests write only `.received.txt` files, which are ignored.
@@ -477,10 +453,6 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     - The test hashes every file under `.git` (path and content) before the first `Open`, and again after each check, `RunAll`, and `RunAll` with `MustBeIgnored` have run. The two sets of hashes must be equal.
     - It asserts nothing about the results of the checks, the exception that AGENTS.md makes for such a test.
   - **Proof.** A second test lets real git refresh the index of the same repository between the two sets of hashes, with `git update-index -q --refresh`. The hash of the index changes, and no other.
-- [ ] **T9.15 A test for a repository whose path has a space and a letter such as `ł`.** Such paths are common, for example `C:\Users\Michał Test\repo`, and no test covers one.
-  - **What is wrong.** It works today. But libgit2 converts every path to UTF-8, and no test would notice if that stopped working.
-  - **What changes.** `TempRepo` can create its repository in a folder with a given name.
-  - **Proof.** A test: a repository in a folder named `Michał Test` opens, and `RunAll` on it is healthy (`VerifyHealthy`).
 - [ ] **T9.16 An error says where it happened and what to do next.** Today the user gets one line from libgit2 and has to work out the rest.
   - **What is wrong.** When libgit2 cannot read something, the check throws with libgit2's text alone, such as `path too long: '<path>'`. It names neither the check nor a way out.
   - **What changes.** The message names the repository's path and the check, then the next step where one is known, and ends with libgit2's text. Spec first (Public API). The known cases:
@@ -498,10 +470,6 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     - A deleted folder: the message names the path and the check.
     - A long path, and a file held open with `FileShare.None`: the message names the next step. Both run on Windows only. The changed file must keep its size, because libgit2 reports a file of another size as modified without opening it.
     - A file written while it is read depends on timing, so only the step from libgit2's text to our message is tested.
-- [ ] **T9.17 A test shows that a check closes the repository when it is done.** A repository left open cannot be deleted or moved on Windows, and no test would notice.
-  - **What is wrong.** Git stores the contents of files either as loose objects, each in a small file of its own, or many together in a packfile (`.git/objects/pack`). Every cloned repository has packfiles. libgit2 keeps a packfile open once it has read from it, and Windows does not delete an open file. It never keeps a loose object open, and a new `TempRepo` has only loose ones. So a check that forgets to close the repository passes every test today.
-  - **What changes.** Research first: how Git fills packfiles, and when libgit2 opens and closes them. Then a `TempRepo` helper that packs the repository's objects.
-  - **Proof.** A test on a packed repository: right after a check, with nothing disposed, its folder can be deleted. The test must turn red when a `Repository` is kept in a field. libgit2 shares an open packfile across the whole process, so the test closes the `TempRepo`'s own `Repo` before it deletes the folder.
 - [x] **T9.18 The test folders on a Dev Drive, measured.** With the temporary folders on a Dev Drive, the tests run in about half the time: 11.7 s instead of 21.7 (273 tests, on one commit).
   - **What was wrong.** The CPU was the limit. On a laptop (i5-10210U, 4 cores, 8 threads) with nothing else running, `GitAssertions.Tests` took 27.3 s for the 359 tests it had, with about 7.4 of them running at any moment. The script tests took 65% of the time of all tests, and a git call that takes 80 ms by itself took 400 to 600 there. Every test writes a new repository under `%TEMP%`, and Defender scans each file as it is written.
   - **What changed.** Only the machine: `%TEMP%` is on a [Dev Drive](https://learn.microsoft.com/windows/dev-drive/) now, a Windows volume on which Defender scans a file after it is opened, and not while. It still scans every file. An exclusion in Defender would scan none of them, so it was not used.
@@ -538,7 +506,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
 
     - `git check-ignore` answers with the file, the line and the rule: `.gitignore:1:[Dd]ebug/`. It gets the folder without its last slash: with the slash, git named a blank line of a `.gitignore` that has CRLF line endings.
     - A file that is staged and not committed yet keeps today's command, which harms nobody.
-  - **Proof.** Snapshot tests: a committed file, a committed folder, a staged file, and a committed and a staged one together. One more test follows the advice for `src/Debug/` and is healthy after it, which T9.22 made possible: libgit2 alone drops this `!` rule.
+  - **Proof.** Snapshot tests: a committed file, a committed folder, and a committed and a staged one together. The staged file by itself is a script, `Force_added_file_left_staged`: `git add -f .env` past a rule, and no commit. Both tests of a forced file commit it today, so neither would notice if the check began to wait for the commit, and the secret would be in the history by then. One more test follows the advice for `src/Debug/` and is healthy after it, which T9.22 made possible: libgit2 alone drops this `!` rule.
 - [x] **T9.22 Give dropped `!` rules back.** A tracked file in a folder that a `!` rule brings back is no longer reported by mistake, and a new file there is no longer missed.
   - **What was wrong.** These two rules ignore every `bin` folder but `tools/bin`:
 
@@ -595,7 +563,10 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
 
     The other operations that take `--continue` get the same. The command works from Git Bash, cmd and PowerShell.
   - **Proof.** A test with real Git runs the command as printed and gets a merge commit. The verified files that change are those of T9.9, which is why the two are done together.
-- [ ] **T9.26 Git features that libgit2 reads wrongly, or not at all, are named (after T9.16).** Today a user of such a feature gets a wrong answer or an unclear error, and nothing says why.
+- [x] **T9.30 Sweep.** The checks that are too slow or too wide for a single task were run once, over all the code written so far: a Release build, `dotnet format`, JetBrains' inspections, a Codex review, a search for things that later tasks had left behind, and Stryker.NET. That tool changes the code in small ways (mutants) and looks whether a test notices.
+  - **Fixed.** A version of YamlDotNet with a known vulnerability (18.1.0). Two settings in `.editorconfig` that contradicted the code, the final newline and the indentation of a block under a `case`, so `dotnet format --verify-no-changes` passes now. `FailureEntry.Rename`, which nothing called. Three findings of the inspections in tests. Six mutants that no test noticed: five have tests now, and one was in the code of `Rename`.
+  - **Left.** Eight mutants. Two are in the general message for `git am`, which T13.6 replaces with tests of its own. The others are not worth a test, or cannot have a reliable one: `/dev/null`, which only a run outside Windows uses; the 5 s timeout of the version check, which would make a slow test; the cleanup when the process exits; and a timeout and a cancellation at the same instant, which the tests notice in some runs only.
+- [ ] **T9.26 The README names the Git features that libgit2 reads wrongly, or not at all (with T9.13).** Today a user of such a feature gets a wrong answer or an unclear error, and nothing says why.
   - **What is wrong.** Some features give a wrong answer:
 
     | Feature | What the checks say today |
@@ -605,28 +576,9 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     | A filter such as Git LFS (tried with a plain filter), or a `working-tree-encoding` such as UTF-16; on Windows also a pattern in `.gitattributes` in another letter case than the file | A file that was saved without a change is `modified`, until `git add` or the next `git status`. |
     | Linux: a symbolic link to a folder that only a rule ending in a slash matches | Nothing, although `git status` shows the link. |
 
-    Others give an error, the first three from `Open` and the last two from every check (libgit2 1.8.6):
-
-    | Feature | libgit2's text | Turned off with |
-    |---|---|---|
-    | A SHA-256 repository | `unknown object format 'sha256'` | |
-    | The reftable format | `unsupported extension name extensions.refstorage` | |
-    | A worktree with relative paths, and its main repository | `unsupported extension name extensions.relativeworktrees` | |
-    | Sparse index (`git sparse-checkout set --sparse-index <folder>`) | `unsupported mandatory extension: 'sdir'` | `git sparse-checkout reapply --no-sparse-index` |
-    | Split index (`git config core.splitIndex true`) | `unsupported mandatory extension: 'link'` | `git config core.splitIndex false`, then `git update-index --no-split-index` |
-
-  - **What changes.** The README lists all of these features. Each error names its feature, in the format of T9.16, and the last two also name the commands that turn the feature off. The library does not look for the features that give a wrong answer.
-  - **Proof.** Value tests with real Git: each error gives its message, and after the commands for a sparse and a split index the checks read the repository.
-- [ ] **T9.29 An ignored `node_modules` that is a link is not reported (Windows, after T9.23).** Today the check fails although `git status` is clean, and the command it offers fails too.
-  - **What is wrong.** In a second worktree, `node_modules` can be a junction, a Windows link to a folder somewhere else. Git takes it for a folder, so the rule `node_modules/` ignores it. libgit2 takes it for a file, and a rule that ends in a slash does not match a file, so NoUntrackedFiles reports it. `git add` then refuses the path because it is ignored, and hints at `-f`, which would stage every file behind the link.
-  - **What changes.**
-    - For an untracked entry that is a junction, the check asks libgit2 again, with a slash at the end of the path.
-    - .NET cannot tell that a link is a junction. So a link to a folder counts as one when its target is an absolute path ([prototype](review-2026-12-25-prototype.md)). A symbolic link with an absolute target is then taken for a junction too, which is rare, and the spec says so.
-    - A junction that no rule ignores is still reported, but not offered to `git add`: the message says to add it to `.gitignore`, as in T9.23.
-  - **Proof.** Snapshot tests, Windows only: a junction under the rule `link/`, under `link`, under no rule, and brought back by `!link/`; and a relative symbolic link under `link/`, which stays reported, as in `git status`.
-- [x] **T9.30 Sweep.** The checks that are too slow or too wide for a single task were run once, over all the code written so far: a Release build, `dotnet format`, JetBrains' inspections, a Codex review, a search for things that later tasks had left behind, and Stryker.NET. That tool changes the code in small ways (mutants) and looks whether a test notices.
-  - **Fixed.** A version of YamlDotNet with a known vulnerability (18.1.0). Two settings in `.editorconfig` that contradicted the code, the final newline and the indentation of a block under a `case`, so `dotnet format --verify-no-changes` passes now. `FailureEntry.Rename`, which nothing called. Three findings of the inspections in tests. Six mutants that no test noticed: five have tests now, and one was in the code of `Rename`.
-  - **Left.** Eight mutants. Two are in the general message for `git am`, which T10.7 replaces with tests of its own. The others are not worth a test, or cannot have a reliable one: `/dev/null`, which only a run outside Windows uses; the 5 s timeout of the version check, which would make a slow test; the cleanup when the process exits; and a timeout and a cancellation at the same instant, which the tests notice in some runs only.
+    Others give an error. T13.16 lists them.
+  - **What changes.** The README lists all of these features, and the commands that turn a feature off where there are any. The library does not look for the features that give a wrong answer.
+  - **Proof.** Each command in the list is run once, and the checks read the repository after it.
 - [ ] **T9.32 A cherry-pick or a revert of several commits that was left half done is found.** Today every check passes, although some of the commits were never applied.
   - **What is wrong.** `git cherry-pick A B` stops on a conflict in A. An agent resolves it and runs `git commit`, where `git cherry-pick --continue` was needed. Now A is applied, and B never is. `git status` says "Cherry-pick currently in progress.", but libgit2 reports no operation, so `RunAll` passes. The same happens with `git revert A B`, and after a `git reset --hard` in the middle (git 2.56.0 and 2.34.1).
   - **What changes.** When libgit2 reports no operation, NoOperationInProgress looks for `sequencer/todo` in the repository's own Git folder. Git keeps its list of commits there until the last one is applied. The first word in it, `pick` or `revert`, names the operation, and the message is the one of T6.1: both commands that it offers end this state too. Spec first.
@@ -669,9 +621,9 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     - Its message comes first and says not to add the files, because the one of NoUntrackedFiles below it still offers `git add`.
   - **Left as it is.** The library only reads, so it cannot stop the edit. An agent can also take the path out of the option. That is a second edit, in a test, and no message suggests it.
   - **Proof.** Snapshot tests of the rule in place, removed, and undone by a `!` rule, with the folder on disk, not on disk, and committed.
-- [ ] **T9.36 The result of `RunAll` says how many files Git tracks and how long the run took.** A test can then log every run, healthy ones too, and show that the checks really looked at the repository.
+- [x] **T9.36 The result of `RunAll` says how many files Git tracks and how long the run took.** A test can then log every run, healthy ones too, and show that the checks really looked at the repository.
   - **What is wrong.** A healthy result says only "All Git checks passed.". An agent fixes what a check finds before a person looks, so its owner sees only healthy runs, and cannot tell from them how large the repository was or what the checks cost. A test can time the call itself, but the number of files is known only inside the library.
-  - **What changes.** `RunAllResult` gets two properties:
+  - **What changed.** `RunAllResult` has two more properties:
 
     ```csharp
     RunAllResult all = git.RunAll();
@@ -681,7 +633,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     - `TrackedFileCount` is an `int`, the number of paths in the index. A conflicted file has up to three entries there and counts once. It is not called "files checked", because each check looks at a different set: untracked files are not in the number, and a skipped check does not change it.
     - `Duration` is a `TimeSpan`, the time of the whole call, with opening and closing the repository.
     - `Message` stays as it is. It is the text of a failure, and a time in it would make every run differ.
-    - A `CheckResult` gets neither. In `RunAll` the checks share work, so the first one that needs it would seem slow.
+    - A `CheckResult` has neither. In `RunAll` the checks share work, so the first one that needs it would seem slow.
     - The library still writes no log. The test decides where the numbers go.
     - Spec first (Public API), and the README.
   - **Proof.** Value tests: the count with an untracked file next to the tracked ones, with a conflicted file, with no commits, and with every check skipped; and a duration above zero. The snapshots leave both properties out, because the healthy ones are shared by repositories of different sizes and a time is never the same twice. No verified file changes.
@@ -693,107 +645,60 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     - No test showed that names differ by case when `core.ignorecase` is not set.
   - **Stryker.** 98.4% on the library and 98.7% on `GitAssertions.Testing`, before the new tests and comments. It ran on a copy of the repository without the explicit tests, which its test runner waits for and never gets a result from.
   - **Mutants.** Each one that survived is now silenced by a `// Stryker disable` comment that says why, except two that a test catches: a new test for `core.ignorecase`, and a new script that stops `git am` on a conflict, which no test did before.
-
-## Phase 12: Options and file names
-
-Linux keeps `Notes.txt` and `notes.txt` as two files. Windows, and macOS by default, can hold only one of them, and some names Windows does not allow at all. So a developer on Linux can commit a name that breaks the repository for a colleague on Windows, and nobody is told. This phase adds checks for such names, and corrects what the library says about them on Windows today.
-
-- The new checks run in `RunAll` by default, because whoever makes the mistake on Linux sees nothing wrong and would never switch a check on. An owner can switch each one off (T12.1).
-- They come before 1.0, because a new check in `RunAll` can turn a green build red. What is easy to add after 1.0 does not belong here.
-- They come before the rest of Phase 11, because T11.5 changes how `RunAll` runs its checks and has to know which ones to skip.
-- The examples below were tried on Windows and Linux, but not on macOS.
-
-- [x] **T12.1 An owner can switch a check off in `RunAll`.** A team that works only on Linux does not have to care about names that only Windows refuses.
-  - **What changed.** `RunAll` takes options. For now there is one, the checks to skip:
-
-    ```csharp
-    RunAllResult all = git.RunAll(new RunAllOptions { Skip = [GitCheck.NoNameClashes] });
-    ```
-
-    - `GitCheck` is an enum with a member for every check, so a typo does not compile. `NoNameClashes` joins it with T12.2.
-    - `RunAll()` still runs every check, and a check that is called by itself always runs.
-    - Other options can be added after 1.0 without breaking a caller (T10.6).
-    - The message names the skipped checks, healthy or not, so a skip is never silent. `Results` leaves them out, and the header counts only the checks that ran.
-    - When every check is skipped, the result is healthy, because nothing failed, and the message says "No Git checks ran.".
-    - A failure message never suggests skipping: an agent told to make the tests green would do that first. The README explains the option instead.
-    - Spec first (Public API, RunAll message, Configuration).
-  - **Proof.** Tests: one check skipped, with a healthy and with a failing result; every check skipped; and every check that `RunAll` runs has its enum member.
-- [ ] **T12.2 A check for names that differ only in letter case, NoNameClashes.** A developer on Linux learns in their own test run that a colleague on Windows cannot work with these files.
-  - **What is wrong.** On Linux both names exist, and `RunAll` is healthy. A Windows disk holds only one of them, and so does a macOS disk by default:
-
-    | Tracked | What happens on Windows |
-    |---|---|
-    | `Notes.txt` and `notes.txt` | One of the files is missing, and Git shows a change that nobody made. |
-    | A file `Docs` and a folder `docs/` | The file is missing, and Git shows it as deleted. |
-    | `src/a.txt` and `Src/b.txt`, one folder spelled in two ways | Both files are in one folder. Git says nothing, on any system. |
-
-    It takes no odd command to get there: when two branches each add one spelling, Git merges them without a conflict.
-  - **What changes.** A new check fails for all three. Spec first.
-    - The folder fails even when nobody uses Windows, because such names confuse people. It is rare: of 50 popular .NET repositories, two have such a folder, and none has two such files.
-    - The check reads only the names in the index and never the disk, so every system gives the same answer. It compares them with `OrdinalIgnoreCase`. Two spellings of a folder are one entry, without the files below it.
-    - The Fix has to work on every system. These commands did, on Windows and Linux:
-      - For two files: `git mv -- Notes.txt <new name>`, then `git restore -- <new name> notes.txt`. The second throws away unstaged edits, so the message says so.
-      - For a folder: `git mv -- Src/b.txt src/`, file by file. Moving a whole subfolder, `git mv -- Src/sub src/`, fails on Windows.
-  - **Proof.** Snapshot tests: the three cases above, two names with a letter outside ASCII (`É.txt` and `é.txt`), and a healthy repository. A Windows disk cannot hold both names, so the tests add them with `git update-index --add --cacheinfo`.
-- [ ] **T12.3 No harmful command for clashing names (Windows and macOS, after T12.2).** Today the offered command can replace the text of one file with the text of another.
-  - **What is wrong.** Your branch has `notes.txt`. On Windows you merge a branch that has `Notes.txt`, with another text. The disk now holds one file, with the text of `Notes.txt`, and the check says:
+- [ ] **T9.38 A file that was replaced by a link is reported.** Today `git status` shows a change, and `RunAll` is healthy.
+  - **What is wrong.** A tracked file is replaced by a symbolic link of the same name. `git status` calls that a `typechange` (` T readme.txt` in the short form). libgit2 reports it as `TypeChangeInWorkdir`, which NoUnstagedChanges does not look at, so the check passes.
+  - **What changes.** The check lists the file with a kind of its own, `typechange`, and the same Fix lines as `modified`. Spec first.
+  - **Proof.** A snapshot test. It is skipped where `File.CreateSymbolicLink` is refused, as on Windows without Developer Mode.
+- [ ] **T9.39 The offered commands work in every folder.** Today they work only in the root of the repository.
+  - **What is wrong.** The paths in a command start at the root of the repository. Pasted in the subfolder `src`, the command fails, and nothing says why:
 
     ```text
-    NoUnstagedChanges: 1 file has unstaged changes.
-      deleted: notes.txt
-    Fix:
-      git add -- notes.txt
-    ...
+    git add -- src/a.cs
+    fatal: pathspec 'src/a.cs' did not match any files
     ```
 
-    The command stages the text of `Notes.txt` as the text of `notes.txt`, whose own text is then missing from the next commit. And the check still fails.
+  - **What changes.** The path is written as `:/src/a.cs`, which git reads from the root in every folder ([pathspec](https://git-scm.com/docs/gitglossary)). Spec first. Tried with git 2.56:
+    - It works in `git add` from Git Bash, cmd and PowerShell, and in `git rm --cached`, `git restore` and `git check-ignore`.
+    - `git mv` does not take it (`fatal: bad source`), so the `git mv` commands of T12.2 and T12.6 still work only in the root.
+  - **Proof.** A test with real Git runs an offered command in a subfolder. Most verified files change: read each diff.
+- [ ] **T9.40 The checks give git's answer on real repositories.** A test runs them on about 20 public repositories and lets git judge, which finds the cases that nobody thought of.
+  - **What is wrong.** Our tests build small repositories, each around a case that someone knew. The [review](review-2026-12-25.md) ran the checks on 12 popular repositories by hand, and that is how T9.21 and T9.22 were found. Since then T9.22, T11.4 and T11.5 changed how the checks read the ignore rules and the disk, and nothing has repeated that run.
+  - **What it needs first.** T9.21, T9.38, T9.39, T12.2 and T12.6, because each changes what a check says about an ordinary clone. T9.23, T9.24 and T9.32 can wait: a clone has no worktree inside it and no merge that stopped, so this test cannot reach them.
+  - **What changes.** An explicit test, `RealRepositoriesTests`, with one row for each repository and a category of its own, `RealRepositories`. It runs by hand and never on CI, because it downloads a lot. The README (Build) says how to run it.
+    - **The list** names each repository by its URL and a full commit SHA, so a second run reads the same files, and says why it is there. BenchmarkDotNet, EF Core, Polly and Serilog are in it, because the review found something in each. The others are chosen until the list has all of these: `!` rules in nested `.gitignore` files, tracked files that a rule matches, `.gitattributes` with line endings, submodules, symbolic links, names outside ASCII, a folder spelled in two ways, more than 50,000 files, and a few repositories that are not .NET.
+    - **The download** is one commit without its history, `git fetch --depth 1 <url> <sha>`. It stays in a folder under the temp folder, so a second run needs no network. Each row starts with `git reset --hard` and `git clean -ffdx` there. Nothing in a repository is built or run.
+    - **The settings** are the same on every machine, because the tests hide the user's own. On Windows the clone gets `core.autocrlf=true`, which most people there have, and `core.longpaths=true`.
+    - **Each row compares three states** with git, each check by itself and in `RunAll`:
+      1. the fresh clone;
+      2. after about 50 random changes from a fixed seed: files edited, deleted, renamed, replaced by a link, and added, some of them in ignored folders and in folders that a `!` rule brings back;
+      3. after every command that the messages offer was run as printed, from a subfolder. The check that offered it must then pass.
+    - **Git's answer** comes from these commands:
 
-    The other way round, and after a fresh clone, the command changes nothing, and the check still fails. For a file `Docs` beside a folder `docs/`, `git add -- Docs` stages the deletion of the file.
-  - **What changes.** NoUnstagedChanges leaves such a file out of every command, and points to NoNameClashes. Spec first.
-  - **Proof.** Snapshot tests, Windows only: the merge above, and `Docs` beside `docs/`.
-- [ ] **T12.4 Ignore rules apply in the right order when a folder is spelled in two ways (Windows).** Today the checks can report a file that no rule ignores, and miss one that a rule does.
-  - **What is wrong.** In git, the rules of a subfolder win over those of its parent. `DroppedIgnoreRules`, which gives libgit2 back the `!` rules it drops (T9.22), puts parents first by sorting the folders by name, and capital letters sort first. So when the index spells one folder both `src/` and `Src/`, the subfolder can come before its parent, and the parent wins:
+      | Check | Git |
+      |---|---|
+      | NoUntrackedFiles | `git ls-files -z -o --exclude-standard` |
+      | NoTrackedIgnoredFiles | `git ls-files -z -i -c --exclude-standard` |
+      | NoUnstagedChanges | the second column of `git status --porcelain -z`, without `??` |
+      | NoConflicts, NoOperationInProgress | healthy, because nothing was merged |
 
-    | Order | File | Rule |
-    |---|---|---|
-    | 1 | `Src/sub/.gitignore` | `!bin/` |
-    | 2 | `src/.gitignore` | `bin/` |
-
-    NoTrackedIgnoredFiles then reports a tracked `Src/sub/bin/run.txt`, and git does not. With the two rules swapped it misses the file, and git reports it. Linux is right: there these are two folders.
-
-    NoNameClashes fails for such a repository too. But NoTrackedIgnoredFiles must still answer as git does, or its Fix stops tracking a file that no rule ignores.
-  - **What changes.**
-    - Sort by the length of the folder's path, which is a change of one line. A parent's path is always shorter than its subfolder's, and the order of folders that do not contain each other changes nothing. Tried out: both cases above, and the 40 random rule sets of T9.22, then match git.
-    - Git on Windows also reads a file named `.GitIgnore`. The class looks for `.gitignore` only, so the dropped `!` rules of such a file stay dropped. It has to compare the name ignoring case, but only where git does (`core.ignorecase`): on Linux `.GitIgnore` is an ordinary file.
-  - **Proof.** Tests for both checks that use ignore rules. They add the paths with `git update-index --add --cacheinfo`, because git on Windows keeps the spelling that the index already has:
-    - one folder spelled in two ways, with the two rules as above, and swapped;
-    - a `.GitIgnore`, on Windows and on Linux;
-    - on Linux, two folders that differ only in case, each with a `.gitignore` of its own. This one passes already, because `Distinct` keeps both folders, and that must stay so.
-- [ ] **T12.5 A check for names that Windows does not allow.** One such file, committed on Linux, and nobody on Windows gets any file of the repository.
-  - **What is wrong.** Someone on Linux commits `aux.cs`. There it works, and `RunAll` is healthy. On Windows, `git clone` stops before it writes a single file:
-
-    ```text
-    error: invalid path 'aux.cs'
-    fatal: unable to checkout working tree
-    ```
-
-    It is rare: none of the 50 repositories of T12.2 has such a name.
-  - **What changes.** A new check, which reads only the names in the index, as NoNameClashes does. It is a check of its own, because a team without Windows may want to skip only this one. Spec first, with its name and the list of what it refuses: what Git for Windows refuses, measured. So far, with git 2.56:
-    - a name that Windows reserves, with any extension: `aux.cs`, `CON`, `com1.log`, `nul.txt`, `conin$`;
-    - a character that Windows does not allow: `what?.txt`, `a:b.txt`, `a\b.txt`, and names with `*`, `<`, `|` or `"`;
-    - a dot or a space at the end.
-
-    It also refuses a name that is not valid UTF-8, such as `café.txt` with the `é` in Latin-1, from an old archive. Git for Windows takes that one, but writes it to disk under another name. So right after a clone, git shows the file as deleted, and an untracked `café.txt` beside it.
-
-    T10.16 is about untracked files with such names, and can share the list.
-  - **Proof.** Snapshot tests, one for each kind of name, added as in T12.2.
-- [ ] **T12.6 A check for a rename that git hides (Windows and macOS).** You rename `Readme.md` to `README.md` on Windows, and nobody on Linux ever gets the new name.
-  - **What is wrong.** When only the letter case of a name changes, git on Windows [keeps the old name](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreignoreCase). `git status` is clean, `git add -A` records nothing, and `RunAll` is healthy. The same goes for a renamed folder.
-  - **What changes.** A new check compares the names in the index with those on disk. Its Fix is `git mv -- Readme.md README.md`, which records the rename.
-    - The walk of T11.4 lists the names on disk already.
-    - It reports what `git status` hides, so the spec says why. The README's point about such renames (T9.13) changes with it.
-    - Names that NoNameClashes reports are left out.
-  - **Proof.** Snapshot tests, Windows only: a renamed file, a renamed folder, and two clashing names, which stay healthy here.
+    - **Git has no answer** for NoNameClashes and for the check of T12.6. On a fresh clone the second one must be healthy. Whatever NoNameClashes finds is looked at once by a person, and then stands in the list as expected.
+    - **A failing check is no failure of the test.** Many popular repositories track files that a rule matches. Only a different answer than git's is one. The features of T9.26 are known to differ, so the list names them for the repositories that use them, and any other difference fails.
+    - The output has a line for each repository, with the number of files and the time of `RunAll` (T9.36), so a repository that is far too slow shows too.
+  - **What a difference becomes.** A small scenario that shows it, as a script or a C# test, so CI guards it from then on. The fix is a task of its own, unless it is a line or two.
+  - **Proof.** The test passes on Windows and on WSL, and this task then has the number of repositories, the differences found, and what became of each. And the test can fail: with the repair of T9.22 switched off, BenchmarkDotNet must turn red.
+- [ ] **T9.41 Release 0.4.0 to the local folder feed.** The projects that test the library get everything since 0.3.0, and new checks meet real work long before 1.0.
+  - **Why before 1.0.** 0.3.0 has neither the repaired `!` rules (T9.22), nor the single walk over the disk (T11.4, T11.5), nor the options of `RunAll` (T12.1, T9.35). No other project has run them.
+  - **What goes in first,** in this order. The release can be made after any step, and the rest then goes into 0.5.0:
+    1. T9.9 with T9.25: a command that throws work away, and one that hangs an agent.
+    2. T9.39, then T9.21. T9.39 changes most verified files, so it comes before the other messages.
+    3. T9.38, T12.2, then T12.6. They make `RunAll` fail where it passed, so a false alarm has to show up now.
+    4. T9.40, on the commit that is released.
+    5. T9.24, T9.32 and T9.23. T9.40 cannot reach them, only daily work can.
+  - **What changes.** As in T8.17: the release commit is tagged `v0.4.0` and packed with `dotnet pack src/GitAssertions -c Release -p:Version=0.4.0 -o <folder>`. GitAssertions.Testing is released with it (T11.9).
+  - **Proof.** A project that tests the library restores 0.4.0 from its `nuget-local/`, on a developer's machine and on CI, and its tests pass or fail for a reason that is true.
+- [ ] **T9.42 The real repositories once more, just before 1.0 (after every other task before 1.0).** T9.40 then covers the code that is published.
+  - **What changes.** The test of T9.40 runs twice: on the same commits as before, which shows what our changes did, and then on the newest commit of each repository, which brings files that the library has never seen. The new SHAs stay in the list.
+  - **Proof.** Both runs pass on Windows and on WSL, and every difference found has its scenario, as in T9.40.
 
 ## Phase 11: Performance
 
@@ -928,8 +833,8 @@ T11.3 to T11.5 make the library faster. T11.9 is about GitAssertions.Testing, th
     - It asserts that `RunAll` is healthy: a copy has no changes, so a file wrongly reported as modified fails the test. It asserts no time. Its timeout of 30 minutes only ends a hang.
     - It has a category of its own, `PerformanceExtreme`, a new constant in `TestCategories`, so the run of T11.2 stays under 3 minutes. The repository is built only when this test runs. The README (Build) says how to run it.
   - **Proof.** The times of the first run, with the machine, written into this task. They show T11.5 before and after, so the test runs twice, one run after the other on the same machine: on the current code, and on the last commit before T11.5 (`7831e71`), with the new test copied into a worktree of that commit outside the repository. The checks should take about 3 and a half minutes in each run: NoUnstagedChanges reads the files once by itself and once in `RunAll`.
-- [ ] **T11.9 Release GitAssertions.Testing to the local folder feed (after the other tasks of this phase).** The projects that use the package get the faster git calls of this phase.
-  - **What changes.** One release for the whole phase, instead of one for each task. As in T9.20, the release commit is tagged `testing-v<version>`, and packed with `dotnet pack src/GitAssertions.Testing -c Release -p:Version=<version> -o <folder>`.
+- [ ] **T11.9 Release GitAssertions.Testing to the local folder feed (with T9.41).** The projects that use the package get the faster git calls of this phase.
+  - **What changes.** One release for the whole phase, instead of one for each task. It does not wait for T11.8, which adds a test of the library and changes nothing in this package. As in T9.20, the release commit is tagged `testing-v<version>`, and packed with `dotnet pack src/GitAssertions.Testing -c Release -p:Version=<version> -o <folder>`.
   - **Proof.** A project that builds its test histories with git restores the new version from its `nuget-local/`, and its tests pass.
 - [x] **T11.10 Benchmarks of `GitCli`, with the real git.** They show when a change makes the git calls of a test slower. T11.1 measures the library only.
   - **What changed.** `GitCliBenchmarks` measures `git status` on 200 files: one call, and eight at once, as tests that run in parallel make them. Each is measured warmed up, and as the first call of a process, in which `GitCli` also finds git and checks its version.
@@ -944,63 +849,88 @@ T11.3 to T11.5 make the library faster. T11.9 is about GitAssertions.Testing, th
 
     The first call got about 60 ms slower with T11.6, because it asks git one more question. Each later call saves 23 ms, so a process gains from its fourth call on.
 
-## Phase 10: Nice-to-have
+## Phase 12: Options and file names
 
-Picked up after Phases 9, 12 and 11, when needed. The spec (Checks) already has the Fix and the test scenarios of T10.2 to T10.5.
+Linux keeps `Notes.txt` and `notes.txt` as two files. Windows, and macOS by default, can hold only one of them, and some names Windows does not allow at all. So a developer on Linux can commit a name that breaks the repository for a colleague on Windows, and nobody is told. This phase adds checks for such names, and corrects what the library says about them on Windows today.
 
-- [ ] **T10.1 A file that was replaced by a link is reported.** Today `git status` shows a change, and `RunAll` is healthy.
-  - **What is wrong.** A tracked file is replaced by a symbolic link of the same name. `git status` calls that a `typechange` (` T readme.txt` in the short form). libgit2 reports it as `TypeChangeInWorkdir`, which NoUnstagedChanges does not look at, so the check passes.
-  - **What changes.** The check lists the file with a kind of its own, `typechange`, and the same Fix lines as `modified`. Spec first.
-  - **Proof.** A snapshot test. It is skipped where `File.CreateSymbolicLink` is refused, as on Windows without Developer Mode.
-- [ ] **T10.2 A check for a file that was staged and then changed again, NoMixedStaging.** `git commit` takes the older, staged version of such a file, which is easy to miss.
-  - **What changes.** A check for someone who keeps other unstaged edits on purpose and so cannot use NoUnstagedChanges, which reports these files too. It is not part of the default `RunAll`, or such a file would be printed twice.
-  - **Proof.** Snapshot tests from the spec. NoUnstagedChanges already has two of these scenarios: staged and then edited, and staged and then deleted.
-- [ ] **T10.3 A check that a branch is checked out, NotDetachedHead.** Work committed without a branch is easily lost.
-  - **What is wrong.** After `git checkout <commit>` no branch is checked out, which Git calls a detached `HEAD`. A commit made there belongs to no branch: `git switch main` leaves it behind with only a warning, and `RunAll` is healthy the whole time.
-  - **What changes.** A new check fails in that state.
-  - **Proof.** Snapshot tests from the spec. A new repository without a commit passes, because it has a branch already (an unborn `HEAD`).
-- [ ] **T10.4 A check that the work is on the expected branch, OnExpectedBranch (with T10.6).** An agent told to work on `feature/login` can commit to `main`, and nothing tells you.
-  - **What changes.** A new check compares the current branch with the one that the options of T10.6 name.
-  - **Proof.** Snapshot tests from the spec.
-- [ ] **T10.5 A check for a lock file that a crashed git left behind, NoStaleIndexLock.** Such a file stops every `git add` and `git commit`, and today `RunAll` is healthy.
-  - **What is wrong.** Git creates `.git/index.lock` while it writes the index, and deletes it afterwards. When git is killed in between, the file stays, and the next command fails:
+- The new checks run in `RunAll` by default, because whoever makes the mistake on Linux sees nothing wrong and would never switch a check on. An owner can switch each one off (T12.1).
+- They come before 1.0, because a new check in `RunAll` can turn a green build red. What is easy to add after 1.0 does not belong here.
+- The examples below were tried on Windows and Linux, but not on macOS.
 
-    ```text
-    fatal: Unable to create '<path>/.git/index.lock': File exists.
+- [x] **T12.1 An owner can switch a check off in `RunAll`.** A team that works only on Linux does not have to care about names that only Windows refuses.
+  - **What changed.** `RunAll` takes options. For now there is one, the checks to skip:
+
+    ```csharp
+    RunAllResult all = git.RunAll(new RunAllOptions { Skip = [GitCheck.NoNameClashes] });
     ```
 
-  - **What changes.** A new check fails while the file is there.
-  - **Proof.** The tests from the spec, one of them with real Git and a lock file that was left behind.
-- [ ] **T10.6 More options for the checks (after T12.1).** An owner can then allow a path that would fail a check, such as a file that is untracked on purpose.
-  - **What changes.** Two new properties of `RunAllOptions`: the allowed paths, and the expected branch (with T10.4).
-  - **Proof.** The scenario that the spec marks *(later)*: an allowed path passes.
-- [ ] **T10.7 A `git am` that stopped halfway is named (after T9.9).** The message then says what to run, as it does for a merge.
-  - **What is wrong.** `git am` applies patches that came by email. When one does not fit, it stops, and the message is of little help:
+    - `GitCheck` is an enum with a member for every check, so a typo does not compile. `NoNameClashes` joins it with T12.2.
+    - `RunAll()` still runs every check, and a check that is called by itself always runs.
+    - Other options can be added after 1.0 without breaking a caller (T13.5).
+    - The message names the skipped checks, healthy or not, so a skip is never silent. `Results` leaves them out, and the header counts only the checks that ran.
+    - When every check is skipped, the result is healthy, because nothing failed, and the message says "No Git checks ran.".
+    - A failure message never suggests skipping: an agent told to make the tests green would do that first. The README explains the option instead.
+    - Spec first (Public API, RunAll message, Configuration).
+  - **Proof.** Tests: one check skipped, with a healthy and with a failing result; every check skipped; and every check that `RunAll` runs has its enum member.
+- [ ] **T12.2 A check for names that differ only in letter case, NoNameClashes.** A developer on Linux learns in their own test run that a colleague on Windows cannot work with these files.
+  - **What is wrong.** On Linux both names exist, and `RunAll` is healthy. A Windows disk holds only one of them, and so does a macOS disk by default:
+
+    | Tracked | What happens on Windows |
+    |---|---|
+    | `Notes.txt` and `notes.txt` | One of the files is missing, and Git shows a change that nobody made. |
+    | A file `Docs` and a folder `docs/` | The file is missing, and Git shows it as deleted. |
+    | `src/a.txt` and `Src/b.txt`, one folder spelled in two ways | Both files are in one folder. Git says nothing, on any system. |
+
+    It takes no odd command to get there: when two branches each add one spelling, Git merges them without a conflict.
+  - **What changes.** A new check fails for all three. Spec first.
+    - The folder fails even when nobody uses Windows, because such names confuse people. It is rare: of 50 popular .NET repositories, two have such a folder, and none has two such files.
+    - The check reads only the names in the index and never the disk, so every system gives the same answer. It compares them with `OrdinalIgnoreCase`. Two spellings of a folder are one entry, without the files below it.
+    - The Fix has to work on every system. These commands did, on Windows and Linux:
+      - For two files: `git mv -- Notes.txt <new name>`, then `git restore -- <new name> notes.txt`. The second throws away unstaged edits, so the message says so.
+      - For a folder: `git mv -- Src/b.txt src/`, file by file. Moving a whole subfolder, `git mv -- Src/sub src/`, fails on Windows.
+  - **Proof.** Snapshot tests: the three cases above, two names with a letter outside ASCII (`É.txt` and `é.txt`), and a healthy repository. A Windows disk cannot hold both names, so the tests add them with `git update-index --add --cacheinfo`.
+- [ ] **T12.3 No harmful command for clashing names (Windows and macOS, after T12.2).** Today the offered command can replace the text of one file with the text of another.
+  - **What is wrong.** Your branch has `notes.txt`. On Windows you merge a branch that has `Notes.txt`, with another text. The disk now holds one file, with the text of `Notes.txt`, and the check says:
 
     ```text
-    NoOperationInProgress: a Git operation (ApplyMailbox) is in progress.
-    Fix: run "git status" to see how to finish or abort it.
+    NoUnstagedChanges: 1 file has unstaged changes.
+      deleted: notes.txt
+    Fix:
+      git add -- notes.txt
+    ...
     ```
 
-  - **What changes.** `ApplyMailbox` is named `git am`, with `git am --continue` as the command and the abort in words, as in T9.9. `ApplyMailboxOrRebase` keeps the message above: libgit2 reports it when it cannot tell `git am` from an old kind of rebase, so the library cannot either. Spec first.
-  - **Proof.** Tests with real Git.
-- [ ] **T10.8 Look at real repositories for cases that no test covers.** Each case found becomes a task of its own.
-- [ ] **T10.10 A test with git's settings for large repositories.** The checks read such a repository correctly today, and no test makes sure that it stays so.
-  - **What is wrong.** `git config feature.manyFiles true` makes git write the index in another format (version 4, with shortened paths and no checksum, `index.skipHash`) and remember which folders have no untracked files (the untracked cache). Large repositories and Scalar, git's tool for them, use it.
-  - **What changes.** A script scenario, as in T5.3. It sets `feature.manyFiles` before the first `git add`, commits a file, edits it, and adds an untracked one.
-  - **Proof.** Its verified file: `RunAll` fails NoUnstagedChanges and NoUntrackedFiles, exactly as with a plain index.
-- [ ] **T10.11 Nothing gets into `main` while CI is red.** This is a setting on GitHub, branch protection, and not code.
-  - **What changes.** `main` requires the three jobs of T8.1: `build-and-test (windows-latest)`, `build-and-test (ubuntu-latest)` and `build-and-test (macos-latest)`. GitHub knows a required job only by its name. So after a job or a platform is renamed, the old name is still required, and every pull request is blocked until the setting changes too.
-  - **Proof.** A pull request with a failing job cannot be merged.
-- [ ] **T10.12 The error for an impossible path names the right parameter.** Today it names one that `Open` does not have.
-  - **What is wrong.** `GitAssert.Open("a\0b")` throws `Null character in path. (Parameter 'path')`. That text comes from `Path.GetFullPath`; the parameter of `Open` is `repoPath`.
-  - **What changes.** `Open` catches this `ArgumentException` and throws one for `repoPath`, whose message says that the path is not valid.
-  - **Proof.** A value test: `Open("a\0b")` throws with `ParamName` `repoPath`.
-- [ ] **T10.13 A missing native library gives a clear error.** Today the message names an internal class that means nothing to the user.
-  - **What is wrong.** libgit2 is a native library, with one file for each platform. On a platform without one, or in a trimmed publish that left the file out, the first check fails with a `TypeInitializationException` or a `DllNotFoundException`. Its text names `LibGit2Sharp.Core.NativeMethods`. `GitAssert` lets both through, because neither is an exception of LibGit2Sharp.
-  - **What changes.** Both are thrown again as the `InvalidOperationException` that every failed read gives. The message names the platform (`RuntimeInformation.RuntimeIdentifier`) and says that the native libgit2 library could not be loaded. Spec first (Public API).
-  - **Proof.** A value test: a call that throws each of the two gives that message.
-- [ ] **T10.16 A file named `nul` is not offered to `git add` (Windows).** The command offered today fails every time.
+    The command stages the text of `Notes.txt` as the text of `notes.txt`, whose own text is then missing from the next commit. And the check still fails.
+
+    The other way round, and after a fresh clone, the command changes nothing, and the check still fails. For a file `Docs` beside a folder `docs/`, `git add -- Docs` stages the deletion of the file.
+  - **What changes.** NoUnstagedChanges leaves such a file out of every command, and points to NoNameClashes. Spec first.
+  - **Proof.** Snapshot tests, Windows only: the merge above, and `Docs` beside `docs/`.
+- [ ] **T12.5 A check for names that Windows does not allow.** One such file, committed on Linux, and nobody on Windows gets any file of the repository.
+  - **What is wrong.** Someone on Linux commits `aux.cs`. There it works, and `RunAll` is healthy. On Windows, `git clone` stops before it writes a single file:
+
+    ```text
+    error: invalid path 'aux.cs'
+    fatal: unable to checkout working tree
+    ```
+
+    It is rare: none of the 50 repositories of T12.2 has such a name.
+  - **What changes.** A new check, which reads only the names in the index, as NoNameClashes does. It is a check of its own, because a team without Windows may want to skip only this one. Spec first, with its name and the list of what it refuses: what Git for Windows refuses, measured. So far, with git 2.56:
+    - a name that Windows reserves, with any extension: `aux.cs`, `CON`, `com1.log`, `nul.txt`, `conin$`;
+    - a character that Windows does not allow: `what?.txt`, `a:b.txt`, `a\b.txt`, and names with `*`, `<`, `|` or `"`;
+    - a dot or a space at the end.
+
+    It also refuses a name that is not valid UTF-8, such as `café.txt` with the `é` in Latin-1, from an old archive. Git for Windows takes that one, but writes it to disk under another name. So right after a clone, git shows the file as deleted, and an untracked `café.txt` beside it.
+
+    T12.7 is about untracked files with such names, and shares the list.
+  - **Proof.** Snapshot tests, one for each kind of name, added as in T12.2.
+- [ ] **T12.6 A check for a rename that git hides (Windows and macOS).** You rename `Readme.md` to `README.md` on Windows, and nobody on Linux ever gets the new name.
+  - **What is wrong.** When only the letter case of a name changes, git on Windows [keeps the old name](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreignoreCase). `git status` is clean, `git add -A` records nothing, and `RunAll` is healthy. The same goes for a renamed folder.
+  - **What changes.** A new check compares the names in the index with those on disk. Its Fix is `git mv -- Readme.md README.md`, which records the rename.
+    - The walk of T11.4 lists the names on disk already.
+    - It reports what `git status` hides, so the spec says why. The README's point about such renames (T9.13) changes with it.
+    - Names that NoNameClashes reports are left out.
+  - **Proof.** Snapshot tests, Windows only: a renamed file, a renamed folder, and two clashing names, which stay healthy here.
+- [ ] **T12.7 A file named `nul` is not offered to `git add` (Windows, with T12.5).** The command offered today fails every time.
   - **What is wrong.** Windows reserves the name `nul`. Agents create such a file by accident, because `echo x > nul` in Git Bash makes a real one. The Fix then fails:
 
     ```text
@@ -1010,19 +940,61 @@ Picked up after Phases 9, 12 and 11, when needed. The spec (Checks) already has 
 
   - **What changes.** NoUntrackedFiles leaves `nul`, `con`, `prn`, `aux`, `com1` to `com9` and `lpt1` to `lpt9` out of the command, and says why. Spec first.
   - **Proof.** A snapshot test, Windows only: `nul` next to a plain file.
-- [ ] **T10.17 The offered commands work in every folder.** Today they work only in the root of the repository.
-  - **What is wrong.** The paths in a command start at the root of the repository. Pasted in the subfolder `src`, the command fails, and nothing says why:
+
+## Phase 13: Nice-to-have
+
+Picked up after 1.0, when needed. The spec (Checks) already has the Fix and the test scenarios of T13.1 to T13.4.
+
+A new check here stays out of `RunAll()`, because after 1.0 it would turn a green build red. Whoever wants it calls it by itself, or names it in the options (`Include`, T13.13).
+
+- [ ] **T13.1 A check for a file that was staged and then changed again, NoMixedStaging.** `git commit` takes the older, staged version of such a file, which is easy to miss.
+  - **What changes.** A check for someone who keeps other unstaged edits on purpose and so cannot use NoUnstagedChanges, which reports these files too. It is not part of the default `RunAll`, or such a file would be printed twice.
+  - **Proof.** Snapshot tests from the spec. NoUnstagedChanges already has two of these scenarios: staged and then edited, and staged and then deleted.
+- [ ] **T13.2 A check that a branch is checked out, NotDetachedHead (off by default).** Work committed without a branch is easily lost.
+  - **What is wrong.** After `git checkout <commit>` no branch is checked out, which Git calls a detached `HEAD`. A commit made there belongs to no branch: `git switch main` leaves it behind with only a warning, and `RunAll` is healthy the whole time.
+  - **What changes.** A new check fails in that state. It is off by default for one more reason: GitHub checks out a pull request with a detached `HEAD`, so there it would always fail.
+  - **Proof.** Snapshot tests from the spec. A new repository without a commit passes, because it has a branch already (an unborn `HEAD`).
+- [ ] **T13.3 A check that the work is on the expected branch, OnExpectedBranch (with T13.5).** An agent told to work on `feature/login` can commit to `main`, and nothing tells you.
+  - **What changes.** A new check compares the current branch with the one that the options of T13.5 name.
+  - **Proof.** Snapshot tests from the spec.
+- [ ] **T13.4 A check for a lock file that a crashed git left behind, NoStaleIndexLock (off by default).** Such a file stops every `git add` and `git commit`, and today `RunAll` is healthy.
+  - **What is wrong.** Git creates `.git/index.lock` while it writes the index, and deletes it afterwards. When git is killed in between, the file stays, and the next command fails:
 
     ```text
-    git add -- src/a.cs
-    fatal: pathspec 'src/a.cs' did not match any files
+    fatal: Unable to create '<path>/.git/index.lock': File exists.
     ```
 
-  - **What changes.** The path is written as `:/src/a.cs`, which git reads from the root in every folder ([pathspec](https://git-scm.com/docs/gitglossary)). Spec first. Tried with git 2.56:
-    - It works in `git add` from Git Bash, cmd and PowerShell, and in `git rm --cached`, `git restore` and `git check-ignore`.
-    - `git mv` does not take it (`fatal: bad source`), so the `git mv` commands of T12.2 and T12.6 still work only in the root.
-  - **Proof.** A test with real Git runs an offered command in a subfolder. Most verified files change: read each diff.
-- [ ] **T10.18 GitAssertions.Testing can hide your Git settings from the program you test.** The test then gives the same result on every machine.
+  - **What changes.** A new check fails while the file is there. It is off by default.
+  - **Proof.** The tests from the spec, one of them with real Git and a lock file that was left behind.
+- [ ] **T13.5 More options for the checks (after T12.1).** An owner can then allow a path that would fail a check, such as a file that is untracked on purpose.
+  - **What changes.** Two new properties of `RunAllOptions`: the allowed paths, and the expected branch (with T13.3).
+  - **Proof.** The scenario that the spec marks *(later)*: an allowed path passes.
+- [ ] **T13.6 A `git am` that stopped halfway is named (after T9.9).** The message then says what to run, as it does for a merge.
+  - **What is wrong.** `git am` applies patches that came by email. When one does not fit, it stops, and the message is of little help:
+
+    ```text
+    NoOperationInProgress: a Git operation (ApplyMailbox) is in progress.
+    Fix: run "git status" to see how to finish or abort it.
+    ```
+
+  - **What changes.** `ApplyMailbox` is named `git am`, with `git am --continue` as the command and the abort in words, as in T9.9. `ApplyMailboxOrRebase` keeps the message above: libgit2 reports it when it cannot tell `git am` from an old kind of rebase, so the library cannot either. Spec first.
+  - **Proof.** Tests with real Git.
+- [ ] **T13.7 A test with git's settings for large repositories.** The checks read such a repository correctly today, and no test makes sure that it stays so.
+  - **What is wrong.** `git config feature.manyFiles true` makes git write the index in another format (version 4, with shortened paths and no checksum, `index.skipHash`) and remember which folders have no untracked files (the untracked cache). Large repositories and Scalar, git's tool for them, use it.
+  - **What changes.** A script scenario, as in T5.3. It sets `feature.manyFiles` before the first `git add`, commits a file, edits it, and adds an untracked one.
+  - **Proof.** Its verified file: `RunAll` fails NoUnstagedChanges and NoUntrackedFiles, exactly as with a plain index.
+- [ ] **T13.8 Nothing gets into `main` while CI is red.** This is a setting on GitHub, branch protection, and not code.
+  - **What changes.** `main` requires the three jobs of T8.1: `build-and-test (windows-latest)`, `build-and-test (ubuntu-latest)` and `build-and-test (macos-latest)`. GitHub knows a required job only by its name. So after a job or a platform is renamed, the old name is still required, and every pull request is blocked until the setting changes too.
+  - **Proof.** A pull request with a failing job cannot be merged.
+- [ ] **T13.9 The error for an impossible path names the right parameter.** Today it names one that `Open` does not have.
+  - **What is wrong.** `GitAssert.Open("a\0b")` throws `Null character in path. (Parameter 'path')`. That text comes from `Path.GetFullPath`; the parameter of `Open` is `repoPath`.
+  - **What changes.** `Open` catches this `ArgumentException` and throws one for `repoPath`, whose message says that the path is not valid.
+  - **Proof.** A value test: `Open("a\0b")` throws with `ParamName` `repoPath`.
+- [ ] **T13.10 A missing native library gives a clear error.** Today the message names an internal class that means nothing to the user.
+  - **What is wrong.** libgit2 is a native library, with one file for each platform. On a platform without one, or in a trimmed publish that left the file out, the first check fails with a `TypeInitializationException` or a `DllNotFoundException`. Its text names `LibGit2Sharp.Core.NativeMethods`. `GitAssert` lets both through, because neither is an exception of LibGit2Sharp.
+  - **What changes.** Both are thrown again as the `InvalidOperationException` that every failed read gives. The message names the platform (`RuntimeInformation.RuntimeIdentifier`) and says that the native libgit2 library could not be loaded. Spec first (Public API).
+  - **Proof.** A value test: a call that throws each of the two gives that message.
+- [ ] **T13.11 GitAssertions.Testing can hide your Git settings from the program you test.** The test then gives the same result on every machine.
   - **What is wrong.** Your own settings, such as a global ignore file, change what Git and libgit2 answer. `GitCli` hides them from the git it starts. But a test that starts another program which reads repositories through libgit2, such as the tool under test or a benchmark, has to find out by itself how to do that.
   - **What changes.** The package gives the environment variables to start that program with. They point to a folder that the caller names, which is empty or does not exist, so libgit2 finds no settings there. The API goes into the spec first (GitAssertions.Testing).
     - The variables are, on Windows, `HOME`, `USERPROFILE`, `HOMEDRIVE` with `HOMEPATH`, `XDG_CONFIG_HOME`, `APPDATA` and `LOCALAPPDATA`, and on Linux `HOME` and `XDG_CONFIG_HOME` (measured).
@@ -1033,11 +1005,11 @@ Picked up after Phases 9, 12 and 11, when needed. The spec (Checks) already has 
       - A program that uses these variables for something else, as NuGet does to find its packages, finds that folder there too.
       - It does not help libgit2 inside the test's own process: on Linux and macOS a variable that .NET sets does not reach native code. There `GlobalSettings.SetConfigSearchPaths` of LibGit2Sharp does it, as in `LibGit2Isolation`.
   - **Proof.** A test: a global ignore file matches a tracked file of a repository. A program started with the variables reads it, and NoTrackedIgnoredFiles passes. Without them it fails.
-- [ ] **T10.19 A file such as `report (1).txt` gets a command.** Today the message calls this name unsafe in a shell, and leaves it to be handled by hand.
+- [ ] **T13.12 A file such as `report (1).txt` gets a command.** Today the message calls this name unsafe in a shell, and leaves it to be handled by hand.
   - **What is wrong.** Only letters, digits, spaces and a few signs count as safe. That leaves out ordinary names that are safe in double quotes: `report (1).txt`, which a browser gives to a second download, a folder named `C#`, and names in Hindi or Thai, which need marks above or below their letters.
   - **What changes.** `(`, `)`, `#` and such marks (Unicode calls them combining marks) count as safe. Spec first (Shell-safe paths). With these names in double quotes, `git add` worked from bash, PowerShell 7, Windows PowerShell 5.1 and cmd. A name with `'` or `&` stays out, although it worked too: an agent often puts the whole command in single quotes, as in `bash -c '...'`, and a `'` in the name would end them.
   - **Proof.** Rows in the tests of the message, for names that are safe now and for names that stay unsafe.
-- [ ] **T10.20 A check for changes that were stashed and forgotten, NoLeftoverStash (off by default, after T12.1).** An agent can put your edits aside with `git stash` and never bring them back, and nothing tells you.
+- [ ] **T13.13 A check for changes that were stashed and forgotten, NoLeftoverStash (off by default, after T12.1).** An agent can put your edits aside with `git stash` and never bring them back, and nothing tells you.
   - **What is wrong.** `git stash` takes changes out of the files and keeps them on a list of its own. Say an agent stashes an edit of `Order.cs` to switch branches, commits something else, and stops there. The edit is now in no file and in no commit. `git status` says `nothing to commit, working tree clean`, and `RunAll` is healthy. Only `git stash list` shows it:
 
     ```text
@@ -1045,7 +1017,7 @@ Picked up after Phases 9, 12 and 11, when needed. The spec (Checks) already has 
     ```
 
   - **What changes.** A new check fails while the repository has a stash, and lists each one as `git stash list` does. Spec first.
-    - `RunAll()` leaves it out. Many people keep a stash for weeks on purpose, and the check cannot tell such a stash from a forgotten one. Whoever wants the check calls it by itself, or adds it with a new property of `RunAllOptions`, which NoMixedStaging (T10.2) can use too:
+    - `RunAll()` leaves it out. Many people keep a stash for weeks on purpose, and the check cannot tell such a stash from a forgotten one. Whoever wants the check calls it by itself, or adds it with a new property of `RunAllOptions`, which NoMixedStaging (T13.1) can use too:
 
       ```csharp
       RunAllResult all = git.RunAll(new RunAllOptions { Include = [GitCheck.NoLeftoverStash] });
@@ -1058,3 +1030,49 @@ Picked up after Phases 9, 12 and 11, when needed. The spec (Checks) already has 
       - On CI the check always passes, because a clone has no stashes. It helps only on the machine where the stash was made.
       - All worktrees of a repository share one list of stashes, so a stash made in one of them fails the check in every other one.
   - **Proof.** Snapshot tests: no stash, one, and two; `RunAll()` with a stash is healthy, and with the option it fails. A test with real Git: a `git stash pop` that stopped on a conflict, which was then resolved and staged, still fails the check.
+- [ ] **T13.14 A test for a repository whose path has a space and a letter such as `ł`.** Such paths are common, for example `C:\Users\Michał Test\repo`, and no test covers one.
+  - **What is wrong.** It works today. But libgit2 converts every path to UTF-8, and no test would notice if that stopped working.
+  - **What changes.** `TempRepo` can create its repository in a folder with a given name.
+  - **Proof.** A test: a repository in a folder named `Michał Test` opens, and `RunAll` on it is healthy (`VerifyHealthy`).
+- [ ] **T13.15 A test shows that a check closes the repository when it is done.** A repository left open cannot be deleted or moved on Windows, and no test would notice.
+  - **What is wrong.** Git stores the contents of files either as loose objects, each in a small file of its own, or many together in a packfile (`.git/objects/pack`). Every cloned repository has packfiles. libgit2 keeps a packfile open once it has read from it, and Windows does not delete an open file. It never keeps a loose object open, and a new `TempRepo` has only loose ones. So a check that forgets to close the repository passes every test today.
+  - **What changes.** Research first: how Git fills packfiles, and when libgit2 opens and closes them. Then a `TempRepo` helper that packs the repository's objects.
+  - **Proof.** A test on a packed repository: right after a check, with nothing disposed, its folder can be deleted. The test must turn red when a `Repository` is kept in a field. libgit2 shares an open packfile across the whole process, so the test closes the `TempRepo`'s own `Repo` before it deletes the folder.
+- [ ] **T13.16 An error names the Git feature that libgit2 cannot read (after T9.16).** The README lists these features (T9.26), but whoever meets one sees only the error.
+  - **What is wrong.** These features give an error, the first three from `Open` and the last two from every check (libgit2 1.8.6):
+
+    | Feature | libgit2's text | Turned off with |
+    |---|---|---|
+    | A SHA-256 repository | `unknown object format 'sha256'` | |
+    | The reftable format | `unsupported extension name extensions.refstorage` | |
+    | A worktree with relative paths, and its main repository | `unsupported extension name extensions.relativeworktrees` | |
+    | Sparse index (`git sparse-checkout set --sparse-index <folder>`) | `unsupported mandatory extension: 'sdir'` | `git sparse-checkout reapply --no-sparse-index` |
+    | Split index (`git config core.splitIndex true`) | `unsupported mandatory extension: 'link'` | `git config core.splitIndex false`, then `git update-index --no-split-index` |
+
+  - **What changes.** Each error names its feature, in the format of T9.16, and the last two also name the commands that turn the feature off.
+  - **Proof.** Value tests with real Git: each error gives its message, and after the commands for a sparse and a split index the checks read the repository.
+- [ ] **T13.17 An ignored `node_modules` that is a link is not reported (Windows, after T9.23).** Today the check fails although `git status` is clean, and the command it offers fails too.
+  - **What is wrong.** In a second worktree, `node_modules` can be a junction, a Windows link to a folder somewhere else. Git takes it for a folder, so the rule `node_modules/` ignores it. libgit2 takes it for a file, and a rule that ends in a slash does not match a file, so NoUntrackedFiles reports it. `git add` then refuses the path because it is ignored, and hints at `-f`, which would stage every file behind the link.
+  - **What changes.**
+    - For an untracked entry that is a junction, the check asks libgit2 again, with a slash at the end of the path.
+    - .NET cannot tell that a link is a junction. So a link to a folder counts as one when its target is an absolute path ([prototype](review-2026-12-25-prototype.md)). A symbolic link with an absolute target is then taken for a junction too, which is rare, and the spec says so.
+    - A junction that no rule ignores is still reported, but not offered to `git add`: the message says to add it to `.gitignore`, as in T9.23.
+  - **Proof.** Snapshot tests, Windows only: a junction under the rule `link/`, under `link`, under no rule, and brought back by `!link/`; and a relative symbolic link under `link/`, which stays reported, as in `git status`.
+- [ ] **T13.18 Ignore rules apply in the right order when a folder is spelled in two ways (Windows).** Today the checks can report a file that no rule ignores, and miss one that a rule does.
+  - **What is wrong.** In git, the rules of a subfolder win over those of its parent. `DroppedIgnoreRules`, which gives libgit2 back the `!` rules it drops (T9.22), puts parents first by sorting the folders by name, and capital letters sort first. So when the index spells one folder both `src/` and `Src/`, the subfolder can come before its parent, and the parent wins:
+
+    | Order | File | Rule |
+    |---|---|---|
+    | 1 | `Src/sub/.gitignore` | `!bin/` |
+    | 2 | `src/.gitignore` | `bin/` |
+
+    NoTrackedIgnoredFiles then reports a tracked `Src/sub/bin/run.txt`, and git does not. With the two rules swapped it misses the file, and git reports it. Linux is right: there these are two folders.
+
+    NoNameClashes fails for such a repository too. But NoTrackedIgnoredFiles must still answer as git does, or its Fix stops tracking a file that no rule ignores.
+  - **What changes.**
+    - Sort by the length of the folder's path, which is a change of one line. A parent's path is always shorter than its subfolder's, and the order of folders that do not contain each other changes nothing. Tried out: both cases above, and the 40 random rule sets of T9.22, then match git.
+    - Git on Windows also reads a file named `.GitIgnore`. The class looks for `.gitignore` only, so the dropped `!` rules of such a file stay dropped. It has to compare the name ignoring case, but only where git does (`core.ignorecase`): on Linux `.GitIgnore` is an ordinary file.
+  - **Proof.** Tests for both checks that use ignore rules. They add the paths with `git update-index --add --cacheinfo`, because git on Windows keeps the spelling that the index already has:
+    - one folder spelled in two ways, with the two rules as above, and swapped;
+    - a `.GitIgnore`, on Windows and on Linux;
+    - on Linux, two folders that differ only in case, each with a `.gitignore` of its own. This one passes already, because `Distinct` keeps both folders, and that must stay so.

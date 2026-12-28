@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 
 using GitAssertions.Checks;
@@ -210,7 +211,9 @@ public sealed class GitAssert
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        return Read(repository =>
+        // Outside Read, so that the duration includes opening and closing the repository.
+        var start = Stopwatch.GetTimestamp();
+        var run = Read(repository =>
         {
             var contents = new RepositoryContents(repository, _repoPath);
             var results = new List<CheckResult>();
@@ -223,7 +226,7 @@ public sealed class GitAssert
                 repository.Ignore.ResetAllTemporaryRules();
             }
 
-            foreach (var (check, run) in AllChecks)
+            foreach (var (check, runCheck) in AllChecks)
             {
                 if (options.Skip.Contains(check))
                 {
@@ -231,15 +234,17 @@ public sealed class GitAssert
                     continue;
                 }
 
-                results.Add(run(contents));
+                results.Add(runCheck(contents));
 
                 // A check may have added ignore rules in memory (DroppedIgnoreRules). The next check must not see them:
                 // rules in memory beat every .gitignore, even a new one that is not in the index and decides otherwise.
                 repository.Ignore.ResetAllTemporaryRules();
             }
 
-            return RunAllResult.Create(results, skipped);
+            return (results, skipped, contents.TrackedFileCount);
         });
+
+        return RunAllResult.Create(run.results, run.skipped, run.TrackedFileCount, Stopwatch.GetElapsedTime(start));
     }
 
     /// <summary>

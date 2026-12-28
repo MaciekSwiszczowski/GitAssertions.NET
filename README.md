@@ -63,6 +63,16 @@ public class RepositoryTests
 - `Results`: one `CheckResult` per check, healthy ones included, in the order of the table.
 - `Failures`: the results that failed. `IsHealthy` is true only when there are none.
 - `Message`: `All Git checks passed.`, or a header such as `2 of 5 Git checks failed.` followed by each failing check's own message, unchanged, so one run names every broken rule.
+- `TrackedFileCount`: how many files Git tracks. A file with an unresolved conflict counts once, and untracked files do not count.
+- `Duration`: how long the whole call took.
+
+The last two are for a log. A healthy message says only that the checks passed, so log every run to see that they looked at the repository, and what they cost. The library writes no log itself:
+
+```csharp
+output.WriteLine($"{all.TrackedFileCount} files, {all.Duration.TotalMilliseconds:F0} ms. {all.Message}");
+```
+
+`output` is xUnit's `ITestOutputHelper` here.
 
 A failing check does not stop `RunAll`. A check that throws does: `RunAll` throws that check's exception, and the checks after it do not run, because a repository one check cannot read usually fails the others too. Each check gives the answer it gives when you call it by itself, but `RunAll` is faster than the five calls: it opens the repository once, and does the work the checks have in common once.
 

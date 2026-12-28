@@ -181,10 +181,12 @@ internal static class CheckResultSnapshot
     }
 
     /// <summary>
-    /// Every public property of the result. Each check result is one line, its files below it; its own message is left
-    /// out, because the check's own tests pin it and the RunAll message repeats every failing one. The failures list
-    /// only the rules, because each is one of the results above. The message comes last, exactly as it prints. Every
-    /// count is in its heading, so an empty list reads "Failures (0):" and cannot be mistaken for a missing one.
+    /// Every public property of the result but two: <see cref="RunAllResult.TrackedFileCount"/>, because repositories of
+    /// different sizes share the healthy snapshot, and <see cref="RunAllResult.Duration"/>, which is never the same
+    /// twice. Each check result is one line, its files below it; its own message is left out, because the check's own
+    /// tests pin it and the RunAll message repeats every failing one. The failures list only the rules, because each is
+    /// one of the results above. The message comes last, exactly as it prints. Every count is in its heading, so an
+    /// empty list reads "Failures (0):" and cannot be mistaken for a missing one.
     /// </summary>
     private static string Render(RunAllResult result)
     {
