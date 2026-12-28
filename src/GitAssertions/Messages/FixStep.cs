@@ -2,8 +2,9 @@ namespace GitAssertions.Messages;
 
 /// <summary>
 /// One block of the fix part of a failure message: a label line, such as <c>Fix:</c> or <c>Or ignore them:</c>, and,
-/// unless the block is only a sentence, one command line under it. <see cref="FailureMessage"/> prints the blocks in
-/// the order the check gives them.
+/// unless the block is only a sentence, one command line under it. The command is only text: whoever reads the message
+/// may run it, and the library never does. <see cref="FailureMessage"/> prints the blocks in the order the check gives
+/// them.
 /// </summary>
 internal sealed class FixStep
 {

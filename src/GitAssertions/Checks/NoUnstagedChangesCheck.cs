@@ -9,8 +9,12 @@ namespace GitAssertions.Checks;
 
 /// <summary>
 /// The NoUnstagedChanges check: fails for every tracked file whose working-tree copy differs from the index, edited or
-/// deleted. A file recorded with <c>git add -N</c> (intent to add) is listed as a kind of its own, and the sentence
-/// about discarding changes is left out when it is the only kind.
+/// deleted. The failure message puts the kind of change in front of each file it lists, such as
+/// <c>modified: readme.txt</c>. A sentence in it says that the changes can be discarded.
+/// <para>
+/// A file recorded with <c>git add -N</c> (intent to add) has a kind of its own, and when it is the only kind, that
+/// sentence is left out: Git holds the file with no content, so discarding its change would empty it.
+/// </para>
 /// </summary>
 internal static class NoUnstagedChangesCheck
 {

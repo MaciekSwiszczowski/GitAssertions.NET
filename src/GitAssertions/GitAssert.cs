@@ -13,8 +13,16 @@ namespace GitAssertions;
 /// read, never changed.
 /// </summary>
 /// <remarks>
+/// It is made for a unit test that lives in the repository it checks. A check that finds a problem throws nothing: it
+/// returns a result that says so, and the test asserts on that result. With xUnit:
+/// <code>
+/// RunAllResult all = GitAssert.Open(repoPath).RunAll();
+/// Assert.True(all.IsHealthy, all.Message);
+/// </code>
+/// <para>
 /// An instance holds only the repository's path, never an open handle: every call opens the repository, reads it, and
 /// closes it again before it returns. So:
+/// </para>
 /// <list type="bullet">
 /// <item>there is nothing to dispose;</item>
 /// <item>an instance may be stored, and shared between tests that run in parallel;</item>

@@ -16,7 +16,7 @@ namespace GitAssertions.Checks;
 /// <list type="bullet">
 /// <item>An operation can stop without a conflict: a merge before its commit (<c>git merge --no-commit</c>), and a
 /// rebase at an <c>edit</c> step or after a failing <c>--exec</c> command. libgit2 reports the same operation with a
-/// conflict and without one, so the Fix line says "any conflicts".</item>
+/// conflict and without one, so the message says "Fix: once any conflicts are resolved".</item>
 /// <item>The failure lists no file, because the operation belongs to the repository, not to a path.</item>
 /// <item>Known gap, not fixed: a cherry-pick or revert of several commits passes when it stopped on a conflict and went
 /// on with <c>git commit</c> or <c>git reset --hard</c> instead of <c>--continue</c>. The commits that were never

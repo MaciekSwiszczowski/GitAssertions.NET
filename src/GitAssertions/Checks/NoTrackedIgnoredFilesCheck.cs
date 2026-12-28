@@ -16,9 +16,10 @@ namespace GitAssertions.Checks;
 /// <item>A file a <c>!</c> rule brings back is not ignored, so it is not reported. Where libgit2 reads <c>!</c> rules
 /// differently from Git, the check makes up for it (<see cref="DroppedIgnoreRules"/>,
 /// <see cref="IgnoredFolders"/>).</item>
-/// <item>A folder that is itself ignored, such as <c>bin/</c>, is one entry, with its file count, and the fix command
-/// removes the folder recursively. That never untracks a file the message did not count, because every tracked file in
-/// an ignored folder is reported.</item>
+/// <item>A folder that is itself ignored is one entry, which is one line of the failure message, with its file count:
+/// <c>bin/ (12 files)</c>. The command that the message offers, <c>git rm -r --cached</c>, untracks the whole folder.
+/// That never untracks a file the message did not count, because every tracked file in an ignored folder is
+/// reported.</item>
 /// <item>With <c>bin/*</c> and <c>!bin/keep.txt</c> the folder is not ignored, only what is inside it, so its files are
 /// entries of their own.</item>
 /// </list>

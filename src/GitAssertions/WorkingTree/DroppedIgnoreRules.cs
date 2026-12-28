@@ -5,9 +5,14 @@ using LibGit2Sharp;
 namespace GitAssertions.WorkingTree;
 
 /// <summary>
-/// Gives back the <c>!</c> rules that libgit2 drops. libgit2 throws a <c>!</c> rule without a wildcard away when it
-/// finds no earlier rule in the same file that it negates, and it overlooks many: with <c>[Bb]in/</c> and
-/// <c>!/tools/bin/</c> it still ignores <c>tools/bin/</c>, which Git does not.
+/// Gives back the <c>!</c> rules that libgit2 drops. libgit2 is the C library that reads the repository for the checks.
+/// A <c>!</c> rule in a <c>.gitignore</c> file takes something back from an earlier rule: with <c>[Bb]in/</c> and
+/// <c>!/tools/bin/</c>, Git ignores every <c>bin</c> folder but <c>tools/bin/</c>.
+/// <para>
+/// libgit2 throws a <c>!</c> rule without a wildcard away when it finds no earlier rule in the same file that it
+/// negates, and it overlooks many: with the two rules above it still ignores <c>tools/bin/</c>. A check would then
+/// report the tracked files in that folder, and miss the untracked ones.
+/// </para>
 /// <para>
 /// Only <c>.gitignore</c> files get their rules back. A rule dropped from <c>.git/info/exclude</c>, or from the file
 /// <c>core.excludesFile</c> names, stays dropped.

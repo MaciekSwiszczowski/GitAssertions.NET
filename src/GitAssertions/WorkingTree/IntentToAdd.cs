@@ -6,6 +6,10 @@ namespace GitAssertions.WorkingTree;
 /// Recognizes a file recorded with <c>git add -N</c>, which Git calls "intent to add": the index knows the path of a
 /// new file, but not yet its content. LibGit2Sharp has no flag for this state, and reports the file as an edited one.
 /// https://git-scm.com/docs/git-add
+/// <para>
+/// <see cref="GitAssert.NoUnstagedChanges"/> has to tell the two apart. Its message says that an edit can be
+/// discarded, and discarding this one would empty the file.
+/// </para>
 /// </summary>
 internal static class IntentToAdd
 {

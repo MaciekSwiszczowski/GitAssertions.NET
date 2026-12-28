@@ -3,14 +3,23 @@ using System.Globalization;
 namespace GitAssertions.Messages;
 
 /// <summary>
-/// Prints the message of a failing check, so that every check reads the same way. Its parts, in this order:
+/// Prints the message of a failing check, <see cref="CheckResult.Message"/>, which a test shows when it fails. It is
+/// here, and not in the checks, so that every check reads the same way:
+/// <code>
+/// NoUnstagedChanges: 1 file has unstaged changes.
+///   modified: readme.txt
+/// Fix:
+///   git add -- :/readme.txt
+/// Or discard the changes, if they are not needed. [...]
+/// </code>
+/// Its parts, in this order:
 /// <list type="number">
 /// <item>The rule line.</item>
 /// <item>The entries, sorted ordinally by their whole line as printed, at most <see cref="ListedEntryLimit"/> of
 /// them.</item>
-/// <item>The fix blocks. A command takes the paths of the listed entries it is right for, which is every one unless the
-/// step says otherwise (<see cref="FixStep.AppliesTo"/>). A sentence is left out when it is right for none of the
-/// entries.</item>
+/// <item>The fix blocks, from <c>Fix:</c> on. A command takes the paths of the listed entries it is right for, which
+/// is every one unless the step says otherwise (<see cref="FixStep.AppliesTo"/>). A sentence is left out when it is
+/// right for none of the entries.</item>
 /// <item>A note that names each path a command had to leave out, when there is one.</item>
 /// </list>
 /// Lines are joined by <see cref="LineBreak.Lf"/>, with no line break at the end. A message is cut at
