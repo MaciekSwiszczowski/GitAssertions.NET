@@ -1,6 +1,6 @@
 using GitAssertions.Tests.Infrastructure;
 
-namespace GitAssertions.Tests;
+namespace GitAssertions.Tests.Checks;
 
 /// <summary>
 /// Pins <see cref="GitAssert.NoUnstagedChanges"/> against real repositories. A tracked file that differs from the

@@ -1,6 +1,6 @@
 using LibGit2Sharp;
 
-namespace GitAssertions;
+namespace GitAssertions.WorkingTree;
 
 /// <summary>
 /// Matches the name of a file on disk to its name in the index as Git does. With <c>core.ignorecase</c>, which Git sets

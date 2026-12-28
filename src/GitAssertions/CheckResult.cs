@@ -1,3 +1,5 @@
+using GitAssertions.Messages;
+
 namespace GitAssertions;
 
 /// <summary>

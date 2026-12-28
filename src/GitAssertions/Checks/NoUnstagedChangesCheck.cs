@@ -1,8 +1,10 @@
 using System.Globalization;
 
+using GitAssertions.Messages;
+
 using LibGit2Sharp;
 
-namespace GitAssertions;
+namespace GitAssertions.Checks;
 
 /// <summary>
 /// The NoUnstagedChanges check: fails for every tracked file whose working-tree copy differs from the index, edited or

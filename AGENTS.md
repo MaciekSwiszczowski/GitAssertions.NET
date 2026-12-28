@@ -132,6 +132,25 @@ allow-list entry, a looser pattern, a skip, and a removed assertion are all chan
 or adding a GitHub Action by its tag instead of a commit SHA. An agent whose work fails one could make it pass by
 editing the test, and the guard would be gone without anyone deciding it (2026-11-23, with the action-pin test).
 
+## Put a new file in the folder of its subject
+
+`src/GitAssertions` is grouped by subject, and the namespace follows the folder:
+
+- the root: every public type, in the namespace `GitAssertions`, and `LineBreak`, which more than one folder uses;
+- `Checks`: one class for each check;
+- `Messages`: what prints the message of a failing check;
+- `WorkingTree`: what the checks read from a repository and its ignore rules.
+
+`tests/GitAssertions.Tests` has the same folders, and a test class goes into the folder of the type it tests. A test of
+a public type, of `RunAll`, or of the library as a whole stays in the root. `Infrastructure` holds the test helpers and
+their own tests, and `Scripts` the script scenarios.
+
+- A public type never moves into a folder's namespace: that breaks the code of every user.
+- A verified file moves with its test class, because Verify looks for it beside the class. So the tests of one check
+  stay in one folder, where they share its `<Check>.IsHealthy.verified.txt`.
+- No folder named `Helpers`, `Common`, or `Utils`: it says nothing about what belongs in it. No folder named
+  `Repository` either: its namespace would hide LibGit2Sharp's `Repository` class.
+
 ## Check tests are snapshot tests
 
 Every test that runs a check ends in a `CheckResultSnapshot` call and asserts nothing else: the whole `CheckResult`

@@ -1,6 +1,6 @@
 using LibGit2Sharp;
 
-namespace GitAssertions;
+namespace GitAssertions.WorkingTree;
 
 /// <summary>
 /// Finds the files on disk that no ignore rule hides, tracked or not, in one walk over the working tree. The checks

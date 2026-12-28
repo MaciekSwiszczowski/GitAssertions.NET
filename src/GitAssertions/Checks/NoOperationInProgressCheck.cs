@@ -1,6 +1,8 @@
+using GitAssertions.Messages;
+
 using LibGit2Sharp;
 
-namespace GitAssertions;
+namespace GitAssertions.Checks;
 
 /// <summary>
 /// The NoOperationInProgress check: fails while a merge, rebase, cherry-pick, or revert is stopped halfway, or while a

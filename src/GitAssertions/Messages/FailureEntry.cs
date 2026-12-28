@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace GitAssertions;
+namespace GitAssertions.Messages;
 
 /// <summary>
 /// One entry of a failure message, as a check reports it: the path it is about, with the kind of change in front

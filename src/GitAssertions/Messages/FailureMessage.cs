@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 
-namespace GitAssertions;
+namespace GitAssertions.Messages;
 
 /// <summary>
 /// Prints the message of a failing check, so that every check reads the same way. Its parts, in this order:

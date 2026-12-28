@@ -1,6 +1,7 @@
 using GitAssertions.Tests.Infrastructure;
+using GitAssertions.WorkingTree;
 
-namespace GitAssertions.Tests;
+namespace GitAssertions.Tests.WorkingTree;
 
 /// <summary>
 /// Pins which names <see cref="GitPathComparer"/> takes for one file. The tests of the checks reach these cases only

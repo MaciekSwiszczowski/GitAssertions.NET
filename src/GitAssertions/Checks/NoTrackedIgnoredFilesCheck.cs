@@ -1,8 +1,11 @@
 using System.Globalization;
 
+using GitAssertions.Messages;
+using GitAssertions.WorkingTree;
+
 using LibGit2Sharp;
 
-namespace GitAssertions;
+namespace GitAssertions.Checks;
 
 /// <summary>
 /// The NoTrackedIgnoredFiles check: fails for every file in the index that an ignore rule matches, which

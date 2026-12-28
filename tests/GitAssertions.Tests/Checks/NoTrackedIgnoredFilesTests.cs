@@ -2,7 +2,7 @@ using System.Text;
 
 using GitAssertions.Tests.Infrastructure;
 
-namespace GitAssertions.Tests;
+namespace GitAssertions.Tests.Checks;
 
 /// <summary>
 /// Pins <see cref="GitAssert.NoTrackedIgnoredFiles"/> against real repositories. A tracked file that an ignore rule

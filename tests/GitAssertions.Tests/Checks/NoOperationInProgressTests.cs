@@ -1,6 +1,6 @@
 using GitAssertions.Tests.Infrastructure;
 
-namespace GitAssertions.Tests;
+namespace GitAssertions.Tests.Checks;
 
 /// <summary>
 /// Pins <see cref="GitAssert.NoOperationInProgress"/> against real repositories. A merge, rebase, cherry-pick, or

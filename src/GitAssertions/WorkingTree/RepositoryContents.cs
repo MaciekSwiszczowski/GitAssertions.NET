@@ -1,6 +1,6 @@
 using LibGit2Sharp;
 
-namespace GitAssertions;
+namespace GitAssertions.WorkingTree;
 
 /// <summary>
 /// What the checks read from one open repository. Each part is read when the first check asks for it, and kept for the

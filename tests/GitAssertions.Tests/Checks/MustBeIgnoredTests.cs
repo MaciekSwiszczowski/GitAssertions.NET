@@ -1,6 +1,6 @@
 using GitAssertions.Tests.Infrastructure;
 
-namespace GitAssertions.Tests;
+namespace GitAssertions.Tests.Checks;
 
 /// <summary>
 /// Pins the MustBeIgnored check: it fails for every path of <see cref="RunAllOptions.MustBeIgnored"/> that Git does not

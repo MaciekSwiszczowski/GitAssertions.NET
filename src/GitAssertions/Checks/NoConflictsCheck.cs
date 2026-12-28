@@ -1,8 +1,10 @@
 using System.Globalization;
 
+using GitAssertions.Messages;
+
 using LibGit2Sharp;
 
-namespace GitAssertions;
+namespace GitAssertions.Checks;
 
 /// <summary>
 /// The NoConflicts check: fails for every file that still has conflicting versions in the index, which

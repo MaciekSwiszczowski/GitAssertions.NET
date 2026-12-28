@@ -1,4 +1,4 @@
-namespace GitAssertions;
+namespace GitAssertions.Messages;
 
 /// <summary>
 /// One block of the fix part of a failure message: a label line, such as <c>Fix:</c> or <c>Or ignore them:</c>, and,

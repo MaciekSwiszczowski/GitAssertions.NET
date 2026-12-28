@@ -1,6 +1,6 @@
 using GitAssertions.Tests.Infrastructure;
 
-namespace GitAssertions.Tests;
+namespace GitAssertions.Tests.Checks;
 
 /// <summary>
 /// Pins <see cref="GitAssert.NoConflicts"/> against real repositories. A file with an unresolved conflict fails the

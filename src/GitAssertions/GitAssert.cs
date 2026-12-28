@@ -1,5 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 
+using GitAssertions.Checks;
+using GitAssertions.WorkingTree;
+
 using LibGit2Sharp;
 
 namespace GitAssertions;

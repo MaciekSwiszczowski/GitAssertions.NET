@@ -1,3 +1,5 @@
+using GitAssertions.Tests.WorkingTree;
+
 namespace GitAssertions.Tests.Infrastructure;
 
 /// <summary>

@@ -1,6 +1,9 @@
 using System.Globalization;
 
-namespace GitAssertions;
+using GitAssertions.Messages;
+using GitAssertions.WorkingTree;
+
+namespace GitAssertions.Checks;
 
 /// <summary>
 /// The MustBeIgnored check: fails for every path of <see cref="RunAllOptions.MustBeIgnored"/> that Git does not ignore.

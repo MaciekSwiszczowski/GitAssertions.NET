@@ -4,7 +4,7 @@ using LibGit2Sharp;
 
 using Meziantou.Framework;
 
-namespace GitAssertions.Tests;
+namespace GitAssertions.Tests.Checks;
 
 /// <summary>
 /// Pins <see cref="GitAssert.NoUntrackedFiles"/> against real repositories. A file that Git does not track and does not

@@ -1,3 +1,4 @@
+using GitAssertions.Messages;
 using GitAssertions.Tests.Infrastructure;
 
 using LibGit2Sharp;

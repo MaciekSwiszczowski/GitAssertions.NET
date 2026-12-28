@@ -1,8 +1,11 @@
 using System.Globalization;
 
+using GitAssertions.Messages;
+using GitAssertions.WorkingTree;
+
 using LibGit2Sharp;
 
-namespace GitAssertions;
+namespace GitAssertions.Checks;
 
 /// <summary>
 /// The NoUntrackedFiles check: fails for every file in the working tree that Git neither tracks nor ignores. The files

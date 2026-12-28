@@ -2,7 +2,7 @@ using System.Text;
 
 using LibGit2Sharp;
 
-namespace GitAssertions;
+namespace GitAssertions.WorkingTree;
 
 /// <summary>
 /// Gives back the <c>!</c> rules that libgit2 drops. libgit2 throws a <c>!</c> rule without a wildcard away when it
