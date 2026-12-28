@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 
 using GitAssertions.Checks;
 using GitAssertions.WorkingTree;
@@ -29,19 +28,6 @@ namespace GitAssertions;
 /// </remarks>
 public sealed class GitAssert
 {
-    /// <summary>
-    /// Every check of <see cref="RunAll()"/>, in the order they run, with the member that skips it. The order is that
-    /// of <see cref="RunAllResult.Results"/>, so changing it changes what a caller sees.
-    /// </summary>
-    private static readonly (GitCheck Check, Func<RepositoryContents, CheckResult> Run)[] AllChecks =
-    [
-        (GitCheck.NoUntrackedFiles, NoUntrackedFilesCheck.Run),
-        (GitCheck.NoUnstagedChanges, static contents => NoUnstagedChangesCheck.Run(contents.Repository)),
-        (GitCheck.NoConflicts, static contents => NoConflictsCheck.Run(contents.Repository)),
-        (GitCheck.NoOperationInProgress, static contents => NoOperationInProgressCheck.Run(contents.Repository)),
-        (GitCheck.NoTrackedIgnoredFiles, NoTrackedIgnoredFilesCheck.Run),
-    ];
-
     private readonly string _repoPath;
 
     private GitAssert(string repoPath)
@@ -65,7 +51,7 @@ public sealed class GitAssert
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(repoPath);
         var fullPath = Path.GetFullPath(repoPath);
-        var isBare = WithoutLibGit2SharpExceptions(() => IsBare(fullPath));
+        var isBare = RepositoryReader.IsBare(fullPath);
 
         if (isBare is null)
         {
@@ -216,31 +202,7 @@ public sealed class GitAssert
         var run = Read(repository =>
         {
             var contents = new RepositoryContents(repository, _repoPath);
-            var results = new List<CheckResult>();
-            var skipped = new List<GitCheck>();
-
-            // First, so that its message stands above the one of NoUntrackedFiles, which offers to add the files.
-            if (options.MustBeIgnored.Count > 0)
-            {
-                results.Add(MustBeIgnoredCheck.Run(contents, options.MustBeIgnored));
-                repository.Ignore.ResetAllTemporaryRules();
-            }
-
-            foreach (var (check, runCheck) in AllChecks)
-            {
-                if (options.Skip.Contains(check))
-                {
-                    skipped.Add(check);
-                    continue;
-                }
-
-                results.Add(runCheck(contents));
-
-                // A check may have added ignore rules in memory (DroppedIgnoreRules). The next check must not see them:
-                // rules in memory beat every .gitignore, even a new one that is not in the index and decides otherwise.
-                repository.Ignore.ResetAllTemporaryRules();
-            }
-
+            var (results, skipped) = AllChecks.Run(contents, options);
             return (results, skipped, contents.TrackedFileCount);
         });
 
@@ -248,63 +210,11 @@ public sealed class GitAssert
     }
 
     /// <summary>
-    /// Opens the repository, runs <paramref name="read"/> on it, and closes it before returning. Every check, and
-    /// <see cref="RunAll()"/>, reads through here, so no handle outlives a call.
-    /// <list type="bullet">
-    /// <item><paramref name="read"/> must return finished data, such as a list or a count, never a lazy query over the
-    /// repository: the repository is closed by the time the caller looks at the result.</item>
-    /// <item>Do not keep the repository open in a field instead. Parallel tests may share one instance, and when one of
-    /// them closed the repository while another was reading, the whole test process crashed: libgit2 is native code, so
-    /// that is an access violation and not an exception.</item>
-    /// </list>
+    /// What <paramref name="read"/> finds in the repository, which is open only during the call
+    /// (<see cref="RepositoryReader.Read"/>).
     /// </summary>
     internal T Read<T>(Func<Repository, T> read)
     {
-        return WithoutLibGit2SharpExceptions(() =>
-        {
-            using var repository = new Repository(_repoPath);
-            return read(repository);
-        });
-    }
-
-    /// <summary>
-    /// Whether the repository in the folder is a bare one, or null when the folder holds no repository. One opening of
-    /// the repository answers both questions, so <see cref="Open"/> does not ask <see cref="Repository.IsValid"/>
-    /// first, which opens it too.
-    /// </summary>
-    private static bool? IsBare(string fullPath)
-    {
-        try
-        {
-            using var repository = new Repository(fullPath);
-            return repository.Info.IsBare;
-        }
-        // Stryker disable once Block: without the return, the method still ends in null.
-        catch (RepositoryNotFoundException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// Runs <paramref name="call"/> and re-throws any LibGit2Sharp exception as an
-    /// <see cref="InvalidOperationException"/> that carries only its message. LibGit2Sharp is an implementation detail:
-    /// its exception types must not reach the caller, not even as an inner exception, which is why the original is
-    /// not attached. Every LibGit2Sharp call goes through here.
-    /// </summary>
-    [SuppressMessage(
-        "Design",
-        "MA0054:Embed the caught exception as innerException",
-        Justification = "The inner exception would hand a LibGit2Sharp type to the caller; only its message is kept.")]
-    private static T WithoutLibGit2SharpExceptions<T>(Func<T> call)
-    {
-        try
-        {
-            return call();
-        }
-        catch (LibGit2SharpException exception)
-        {
-            throw new InvalidOperationException(exception.Message);
-        }
+        return RepositoryReader.Read(_repoPath, read);
     }
 }

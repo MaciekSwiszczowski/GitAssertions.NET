@@ -87,12 +87,19 @@ P2 first, not only what the diff obviously touches:
 - concurrency and thread safety: what happens when an instance is stored, shared between tests that run in parallel,
   or disposed on one thread while another uses it;
 - resource lifetime and disposal, including handles that outlive a call;
-- exception handling, and whether an error message tells the caller what to do.
+- exception handling, and whether an error message tells the caller what to do;
+- single responsibility: did the responsibility of a class you added code to grow? If it did, move the new subject into
+  a class of its own, with its constants and its explanation, as `CommandPath` holds everything about a path in a
+  command. In doubt, extract. Leave the class whole only when the split does more than move code, such as passing
+  state back and forth between the halves. The report gives the answer, also when no class needed a split.
 
 Fix what you find, then report the findings you fixed and the ones you left, with the reason.
 
 **Why:** in T2.1 the review skipped concurrency. A `GitAssert` shared by parallel tests and disposed by one of them
 crashed the whole test host with a native access violation, and only a question from a human caught it.
+
+**Why (single responsibility):** classes grew a few lines with each task, and no review objected, because each saw only
+those lines in a class that was there already.
 
 ## Keep Git healthy while you work
 
@@ -137,8 +144,8 @@ editing the test, and the guard would be gone without anyone deciding it (2026-1
 `src/GitAssertions` is grouped by subject, and the namespace follows the folder:
 
 - the root: every public type, in the namespace `GitAssertions`, and `LineBreak`, which more than one folder uses;
-- `Checks`: one class for each check;
-- `Messages`: what prints the message of a failing check;
+- `Checks`: one class for each check, and `AllChecks`, which runs them for `RunAll`;
+- `Messages`: what prints the message of a failing check, and the message of `RunAll`;
 - `WorkingTree`: what the checks read from a repository and its ignore rules.
 
 `tests/GitAssertions.Tests` has the same folders, and a test class goes into the folder of the type it tests. A test of

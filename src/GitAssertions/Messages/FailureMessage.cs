@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 
 namespace GitAssertions.Messages;
 
@@ -30,7 +29,7 @@ namespace GitAssertions.Messages;
 /// <item>A command puts double quotes around a path with a space or a non-ASCII letter in it, because ordinary names
 /// hold them too (<see cref="CommandPath.Format"/>).</item>
 /// <item>Outside a command, a long path is shortened, and control and format characters are escaped
-/// (<see cref="Display"/>).</item>
+/// (<see cref="PrintedPath.Format"/>).</item>
 /// </list>
 /// </summary>
 internal static class FailureMessage
@@ -44,16 +43,6 @@ internal static class FailureMessage
     /// <summary>The most characters one message holds, <see cref="TruncationLine"/> included.</summary>
     private const int MessageLimit = 16_000;
 
-    /// <summary>
-    /// The longest path an entry prints whole. A longer path is shortened to
-    /// <see cref="ShortenedHeadLength"/> characters, three dots, and <see cref="ShortenedTailLength"/> characters.
-    /// </summary>
-    private const int LongestWholePath = 200;
-
-    private const int ShortenedHeadLength = 100;
-
-    private const int ShortenedTailLength = 60;
-
     private const string Indent = "  ";
 
     private const string TruncationLine = Indent + "...message truncated.";
@@ -65,8 +54,6 @@ internal static class FailureMessage
     private const string UnsafePathNote =
         "Not included in the commands above because the path contains characters that are unsafe in a shell; " +
         "handle it by hand:";
-
-    private const char Backslash = '\\';
 
     public static string Format(
         string rule,
@@ -150,7 +137,7 @@ internal static class FailureMessage
                 .Where(entry => fixes.Any(fix => fix.TakesPaths && fix.AppliesTo(entry)))
                 .Select(static entry => entry.EntryPath)
                 .Where(static path => !CommandPath.IsShellSafe(path))
-                .Select(static path => Indent + Display(path)),
+                .Select(static path => Indent + PrintedPath.Format(path)),
         ];
 
         if (unsafePaths.Length > 0)
@@ -188,83 +175,8 @@ internal static class FailureMessage
     /// </summary>
     private static string EntryLine(FailureEntry entry)
     {
-        var path = Display(entry.EntryPath);
+        var path = PrintedPath.Format(entry.EntryPath);
         var line = entry.Detail is null ? path : $"{path} {entry.Detail}";
         return entry.Kind is null ? line : $"{entry.Kind}: {line}";
-    }
-
-    /// <summary>
-    /// The path as printed outside a command: shortened when longer than <see cref="LongestWholePath"/>, then escaped.
-    /// A backslash becomes two. A control or format character becomes <c>\n</c>, <c>\r</c>, <c>\t</c>, or
-    /// <c>\u{XXXX}</c> with its hex code point. So one path stays on one line, and no escape sequence reaches a
-    /// terminal. The shortening comes first, so it never cuts an escape in two.
-    /// </summary>
-    private static string Display(string path)
-    {
-        var shown = path.Length > LongestWholePath ? Shorten(path) : path;
-        var text = new StringBuilder(shown.Length);
-        foreach (var rune in shown.AsSpan().EnumerateRunes())
-        {
-            AppendEscaped(text, rune);
-        }
-
-        return text.ToString();
-    }
-
-    private static string Shorten(string path)
-    {
-        var head = path.AsSpan(0, ShortenedHeadLength);
-        var tail = path.AsSpan(path.Length - ShortenedTailLength);
-
-        // The cut may fall inside a surrogate pair, a character outside the Basic Multilingual Plane such as an emoji;
-        // the half that is left over would print as a broken character, so it goes.
-        if (char.IsHighSurrogate(head[^1]))
-        {
-            head = head[..^1];
-        }
-
-        if (char.IsLowSurrogate(tail[0]))
-        {
-            tail = tail[1..];
-        }
-
-        return string.Concat(head, "...", tail);
-    }
-
-    private static void AppendEscaped(StringBuilder text, Rune rune)
-    {
-        // Written by code point, never as a line-break literal: these are the characters being escaped.
-        const int lineFeed = 0x0A;
-        const int carriageReturn = 0x0D;
-        const int tab = 0x09;
-
-        switch (rune.Value)
-        {
-            case Backslash:
-                text.Append(Backslash).Append(Backslash);
-                break;
-            case lineFeed:
-                text.Append(Backslash).Append('n');
-                break;
-            case carriageReturn:
-                text.Append(Backslash).Append('r');
-                break;
-            case tab:
-                text.Append(Backslash).Append('t');
-                break;
-            default:
-                var category = Rune.GetUnicodeCategory(rune);
-                if (category is UnicodeCategory.Control or UnicodeCategory.Format)
-                {
-                    text.Append(Backslash).Append("u{")
-                        .Append(rune.Value.ToString("X4", CultureInfo.InvariantCulture)).Append('}');
-                }
-                else
-                {
-                    text.Append(rune);
-                }
-
-                break;
-        }
     }
 }

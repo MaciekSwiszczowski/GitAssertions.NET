@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using GitAssertions.Messages;
+using GitAssertions.WorkingTree;
 
 using LibGit2Sharp;
 
@@ -20,12 +21,6 @@ internal static class NoUnstagedChangesCheck
     /// as <c> A</c> and lists it as <c>new file</c>.
     /// </summary>
     private const string IntentToAddKind = "new (intent to add)";
-
-    /// <summary>
-    /// The id of a blob with no content, which is what the index holds for an intent-to-add file. Git defines it, so
-    /// a read of the object database is not needed, and a large changed file is never loaded to learn its size.
-    /// </summary>
-    private static readonly ObjectId EmptyBlobId = new("e69de29bb2d1d6434b8b29ae775ad8c2e48c5391");
 
     private static readonly IReadOnlyList<FixStep> Fixes =
     [
@@ -75,31 +70,11 @@ internal static class NoUnstagedChangesCheck
         var state = entry.State;
         if (state.HasFlag(FileStatus.ModifiedInWorkdir))
         {
-            var kind = IsIntentToAdd(repository, entry.FilePath) ? IntentToAddKind : "modified";
+            var kind = IntentToAdd.IsRecordedFor(repository, entry.FilePath) ? IntentToAddKind : "modified";
             return FailureEntry.Change(kind, entry.FilePath);
         }
 
         return state.HasFlag(FileStatus.DeletedFromWorkdir) ? FailureEntry.Change("deleted", entry.FilePath) : null;
-    }
-
-    /// <summary>
-    /// True for a file in the state <c>git add -N</c> leaves, which LibGit2Sharp does not expose as a flag: the index
-    /// holds the empty blob, and HEAD holds no such file. The caller has already found the file changed in the working
-    /// tree.
-    /// <list type="bullet">
-    /// <item>An empty file recorded with <c>git add -N</c> and left empty is not found: it matches the index, and no
-    /// content can be lost.</item>
-    /// <item>An empty file staged with a plain <c>git add</c> and written afterwards is in the same state, and gets the
-    /// same answer.</item>
-    /// <item>A file HEAD holds is a plain edit, even when the index holds it empty: discarding the edit brings back the
-    /// staged version, and nothing stays unstaged.</item>
-    /// </list>
-    /// </summary>
-    private static bool IsIntentToAdd(Repository repository, string path)
-    {
-        // The empty blob first: it is one comparison, and the HEAD lookup is only for the rare file that passes it.
-        // The index holds the path, because the status reported it as changed in the working tree.
-        return repository.Index[path]?.Id == EmptyBlobId && repository.Head.Tip?[path] is null;
     }
 
     /// <summary>

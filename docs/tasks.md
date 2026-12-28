@@ -719,6 +719,30 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
   - **The rule for new texts.** "How a task is written" above, and `AGENTS.md` for comments, get these questions, so that the next text does not need the same repair.
   - **In parts.** The tasks are one commit, and the comments go in batches of about 15 files, so that a person can read each diff.
   - **Proof.** No code changes, only comments: the diffs show it, and the analyzer build and the tests pass. The report lists every type and every task that was read, and says which ones changed.
+- [x] **T9.44 Each class of the library has one responsibility.** Whoever changes one thing, such as how a path is printed, finds everything about it in one class, and nothing else there.
+  - **What was wrong.** Classes grew a few lines with each task, and some ended up with a second subject. `GitAssert`, the public class, also opened the repository, translated the errors of LibGit2Sharp, and held the loop of `RunAll`. No review objected, because each saw only a few more lines in a class that was there already.
+  - **What changed.** Six subjects have a class of their own. The code was moved, not rewritten: the public API and every message are the same.
+
+    | Class | What it holds | Where it was |
+    |---|---|---|
+    | `PrintedPath` | How a path is shortened and escaped outside a command | `FailureMessage` |
+    | `RunAllMessage` | The message of `RunAll` | `RunAllResult` |
+    | `IntentToAdd` | How a file recorded with `git add -N` is recognized | `NoUnstagedChangesCheck` |
+    | `UntrackedFiles` | Which files are untracked | `NoUntrackedFilesCheck` |
+    | `RepositoryReader` | Opening the repository, and the errors of LibGit2Sharp | `GitAssert` |
+    | `AllChecks` | Which checks `RunAll` runs, and in what order | `GitAssert` |
+
+  - **Left whole.** `NoTrackedIgnoredFilesCheck` finds files and groups them by ignored folder. Both need the same `IgnoredFolders`, so two classes would only pass it around.
+  - **The rule for new code.** The self-review in `AGENTS.md` asks of every class that a task added code to whether its responsibility grew.
+  - **Proof.** All tests pass, and no test and no verified file changed.
+- [ ] **T9.45 `GitCli` has one responsibility (after T9.44).** Whoever changes how git is found, or the environment it runs in, finds it in one class.
+  - **What is wrong.** `GitCli` has 470 lines and three subjects: running a command, finding git and checking its version, and the environment that cuts git off from the machine's config.
+  - **What changes.** The last two get classes of their own, internal to `GitAssertions.Testing`: `GitProgram` and `GitEnvironment`. `GitCliTests` is split the same way. The public API stays as it is.
+  - **Proof.** The same tests pass, only in three classes.
+- [ ] **T9.46 The test helpers have one responsibility each (after T9.44).** Whoever adds an instruction to the script scenarios, or changes how a snapshot reads, has less to read first.
+  - **What is wrong.** `GitScript` plays a script, splits its lines into words, and converts line breaks. `CheckResultSnapshot` calls Verify and prints the results as text.
+  - **What changes.** Splitting a line, converting line breaks and printing a result get classes of their own. `GitAssertions.Architecture.Tests` compiles the snapshot helper too, so its project file links the new file.
+  - **Proof.** All tests pass, and no verified file changes.
 
 ## Phase 11: Performance
 

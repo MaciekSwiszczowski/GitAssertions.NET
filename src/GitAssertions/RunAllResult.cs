@@ -1,4 +1,4 @@
-using System.Globalization;
+using GitAssertions.Messages;
 
 namespace GitAssertions;
 
@@ -77,24 +77,7 @@ public sealed class RunAllResult
         // an array or a List<T> assigned here could be.
         IReadOnlyList<CheckResult> failures = [.. results.Where(static result => !result.IsHealthy)];
 
-        // The message names what was skipped and never suggests skipping more: an agent told to make the tests pass
-        // would do that first, instead of fixing the repository.
-        var message = Header(failures.Count, results.Count)
-            + (skipped.Count == 0 ? "" : $"{LineBreak.Lf}Skipped: {string.Join(", ", skipped)}.")
-            + string.Concat(failures.Select(static failure => LineBreak.Lf + LineBreak.Lf + failure.Message));
-
+        var message = RunAllMessage.Format(results.Count, failures, skipped);
         return new RunAllResult([.. results], failures, message, trackedFileCount, duration);
-    }
-
-    private static string Header(int failed, int ran)
-    {
-        if (ran == 0)
-        {
-            return "No Git checks ran.";
-        }
-
-        return failed == 0
-            ? "All Git checks passed."
-            : string.Create(CultureInfo.InvariantCulture, $"{failed} of {ran} Git checks failed.");
     }
 }
