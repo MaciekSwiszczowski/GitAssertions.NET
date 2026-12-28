@@ -32,7 +32,7 @@ namespace GitAssertions.Tests;
 /// </remarks>
 [Collection(NonParallelCollectionForPerformanceTests.Name)]
 [Trait("Category", TestCategories.Performance)]
-public sealed class PerformanceTests(PerformanceRepositories repositories, ITestOutputHelper output)
+public sealed class PerformanceManualTests(PerformanceRepositories repositories, ITestOutputHelper output)
     : IClassFixture<PerformanceRepositories>
 {
     /// <summary>

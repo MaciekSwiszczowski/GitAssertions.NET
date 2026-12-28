@@ -800,7 +800,7 @@ T11.3 to T11.5 make the library faster. T11.9 is about GitAssertions.Testing, th
   - **Do not compare the goal of this phase with the table.** It comes from times that include this cost: about 0.2 ms for each tracked file, and 0.04 here.
 - [x] **T11.2 A performance test on a repository of 100,000 tracked files, run by hand.** It shows whether the checks can still be used on a very large repository.
   - **What was wrong.** Nothing measured one. NoTrackedIgnoredFiles asks libgit2 about each tracked file on its own, and the two checks of the working tree go through all of it, so a monorepo could take seconds.
-  - **What changed.** `PerformanceTests` runs each check, and then `RunAll`, on four generated repositories. It writes each time to the test output, and fails when one takes more than 30 s, the timeout that every test here has. Results are not checked.
+  - **What changed.** `PerformanceManualTests` runs each check, and then `RunAll`, on four generated repositories. It writes each time to the test output, and fails when one takes more than 30 s, the timeout that every test here has. Results are not checked.
     - 100,000 tracked files in 1,000 folders, with nothing to report;
     - a copied repository, whose index is stale. It has 10,000 files, because on 100,000 `NoUntrackedFiles` alone took 98 s: libgit2 has to read every file again, at about 1 ms each. T11.8 covers that size;
     - 50,000 files in an ignored `node_modules`;
@@ -859,7 +859,7 @@ T11.3 to T11.5 make the library faster. T11.9 is about GitAssertions.Testing, th
       | `RunAll` | 26.3 → 27.8 | 51 → 57 | 732 → 473 | 778 → 530 | |
 
     - **100,000 files**, two rounds in turn, the median of three calls: `RunAll` took 5.5 and 7.0 s before, 1.9 and 2.3 s after. `NoTrackedIgnoredFiles` took 5.1 and 4.4 s before, 0.7 and 0.9 s after.
-    - **Many ignored files beside the sources.** The first version asked libgit2 about every path that the walk ignored, and with 10,000 of them `RunAll` took 3.3 s instead of 0.25. That is why only the last names of `!` rules count now, and `PerformanceTests` has a fifth repository for it.
+    - **Many ignored files beside the sources.** The first version asked libgit2 about every path that the walk ignored, and with 10,000 of them `RunAll` took 3.3 s instead of 0.25. That is why only the last names of `!` rules count now, and `PerformanceManualTests` has a fifth repository for it.
     - **T11.2** has its stricter limits: on 100,000 files a check may take 10 s instead of 30, and NoTrackedIgnoredFiles at most 6 times as long as NoUnstagedChanges. The copied repository keeps its 30 s, because NoUnstagedChanges takes 10 s there, and 20 on a busy machine.
     - **The same answers.** No verified file changed, and the random test of T9.22 passes, also its long run of 2,000 rule sets. New tests, Windows only: the letter case of a file, of a folder, of an accented letter, and of a folder that a `!` rule brings back.
     - **No index file is created.** `ReadOnlyTests` compares the names of the files under `.git` before and after `RunAll`. T9.14 compares their content too.
@@ -899,7 +899,7 @@ T11.3 to T11.5 make the library faster. T11.9 is about GitAssertions.Testing, th
     A run just before this one, while the CPU was busy, gave 7,098 for `RunAll` on 100,000 files. So one run can be a third too slow: repeat it before you read a change into it.
 - [ ] **T11.8 A test of the worst case, a copied repository of 100,000 files.** So extreme a case can show a problem that a smaller one hides.
   - **What is wrong.** The index of a copied repository is stale, so libgit2 reads every file again in NoUnstagedChanges, the one check that still compares the disk with the index (T11.4). On 100,000 files that took 98 s, too long for the limit of T11.2, so that test copies only 10,000. Nothing covers the large copy.
-  - **What changes.** One more test in `PerformanceTests`, run by hand and without a time limit. It runs the five checks and then `RunAll`, and writes each time to the test output.
+  - **What changes.** One more test in `PerformanceManualTests`, run by hand and without a time limit. It runs the five checks and then `RunAll`, and writes each time to the test output.
     - It asserts that `RunAll` is healthy: a copy has no changes, so a file wrongly reported as modified fails the test. It asserts no time. Its timeout of 30 minutes only ends a hang.
     - It has a category of its own, `PerformanceExtreme`, a new constant in `TestCategories`, so the run of T11.2 stays under 3 minutes. The repository is built only when this test runs. The README (Build) says how to run it.
   - **Proof.** The times of the first run, with the machine, written into this task. They show T11.5 before and after, so the test runs twice, one run after the other on the same machine: on the current code, and on the last commit before T11.5 (`7831e71`), with the new test copied into a worktree of that commit outside the repository. The checks should take about 3 and a half minutes in each run: NoUnstagedChanges reads the files once by itself and once in `RunAll`.

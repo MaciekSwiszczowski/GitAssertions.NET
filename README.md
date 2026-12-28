@@ -134,11 +134,13 @@ The check tests are [Verify](https://github.com/VerifyTests/Verify) snapshot tes
 
 Integration tests run the real `git` CLI to set up what libgit2 cannot (`TempRepo.GitAsync`), cut off from your Git config like the rest. The runner is a package of its own, `GitAssertions.Testing` (`src/GitAssertions.Testing`), for any project whose tests build repositories with git; its README says what it does. They are tagged `Category=Integration`, run with every other test, and need git 2.32 or later on `PATH`: a missing or older git fails them, with a message that says to install or update it, and never skips them.
 
-`RandomIgnoreRulesTests` compares the checks with `git ls-files` on random ignore rules. A plain run tries 40 rule sets. After a change to how the checks read ignore rules, run its explicit rows too, 2,000 sets in about two minutes on Windows:
+`RandomIgnoreRulesTests` compares the checks with `git ls-files` on random ignore rules. A plain run tries 40 rule sets. After a change to how the checks read ignore rules, run `RandomIgnoreRulesManualTests` too, 2,000 sets in about two minutes on Windows:
 
 ```
-dotnet test --project tests/GitAssertions.Tests -- --explicit only --filter-class "*RandomIgnoreRulesTests"
+dotnet test --project tests/GitAssertions.Tests -- --explicit only --filter-class "*RandomIgnoreRulesManualTests"
 ```
+
+Every explicit test is in a class whose name ends in `ManualTests`. Stryker.NET handles explicit tests wrongly, so a run of it leaves these classes out: `--test-case-filter "FullyQualifiedName!~ManualTests"`.
 
 Two test projects: `GitAssertions.Tests` builds throwaway repositories and cuts libgit2 off from your Git config, so its results repeat on every machine. `GitAssertions.Architecture.Tests` holds rules about this repository: it runs the checks on this repository itself and reads your Git config as `git status` does. Stage your changes before you run it: it fails on an untracked file or an unstaged change.
 
@@ -146,7 +148,7 @@ Speed is measured by hand, never on CI, with nothing else running. Both tools ge
 
 - `GitAssertions.Benchmarks` runs `Open`, each check, and `RunAll` on 200 and 10,000 tracked files with [BenchmarkDotNet](https://benchmarkdotnet.org), warmed up and as the first call of a process. `GitCliBenchmarks` does the same for a call of `GitCli`, the runner in `GitAssertions.Testing`; on Windows, run it from PowerShell or cmd, because in Git Bash it cannot show the cost of Git for Windows' launcher. Run it before and after a change that is about speed. All of it takes about twelve minutes; `--filter "*CheckBenchmarks.RunAll*"` runs a part. It is cut off from your Git config and global ignore file; Git's system-wide config is still read.
 - To keep a full run, copy the `.md` reports from `BenchmarkDotNet.Artifacts/results/`, which is ignored, to `benchmarks/GitAssertions.Benchmarks/Results/<date>-<task>/` and commit them. Compare a new run only with one from the same machine, which each report names, and compare first calls by their median.
-- `PerformanceTests` runs the checks on 100,000 tracked files, and on four other large repositories, and fails when one takes more than 10 s on the first, or 30 s on the others. The tests are explicit, so a plain `dotnet test` lists them as not run. `--output Detailed` prints the times.
+- `PerformanceManualTests` runs the checks on 100,000 tracked files, and on four other large repositories, and fails when one takes more than 10 s on the first, or 30 s on the others. The tests are explicit, so a plain `dotnet test` lists them as not run. `--output Detailed` prints the times.
 
 ```
 dotnet run --project benchmarks/GitAssertions.Benchmarks -c Release -- --filter "*"

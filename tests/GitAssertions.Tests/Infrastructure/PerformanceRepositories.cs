@@ -5,7 +5,7 @@ using Xunit.v3;
 namespace GitAssertions.Tests.Infrastructure;
 
 /// <summary>
-/// The class fixture of <see cref="PerformanceTests"/>: the five large repositories it measures, built once, before the
+/// The class fixture of <see cref="PerformanceManualTests"/>: the five large repositories it measures, built once, before the
 /// first test's timeout starts, and deleted after the last test.
 /// </summary>
 /// <remarks>

@@ -13,7 +13,7 @@ internal static class TestCategories
     public const string Integration = "Integration";
 
     /// <summary>
-    /// A test that measures how long the checks take on a large repository (<see cref="PerformanceTests"/>). It is
+    /// A test that measures how long the checks take on a large repository (<see cref="PerformanceManualTests"/>). It is
     /// explicit too, so it runs only when asked for:
     /// <c>dotnet test -- --explicit only --filter-trait "Category=Performance"</c>.
     /// </summary>

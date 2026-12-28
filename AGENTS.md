@@ -155,6 +155,8 @@ their own tests, and `Scripts` the script scenarios.
 - A public type never moves into a folder's namespace: that breaks the code of every user.
 - A verified file moves with its test class, because Verify looks for it beside the class. So the tests of one check
   stay in one folder, where they share its `<Check>.IsHealthy.verified.txt`.
+- An explicit test goes into a class of its own whose name ends in `ManualTests`. Stryker.NET handles explicit tests
+  wrongly, and a run of it leaves them out by that name (README, Build).
 - No folder named `Helpers`, `Common`, or `Utils`: it says nothing about what belongs in it. No folder named
   `Repository` either: its namespace would hide LibGit2Sharp's `Repository` class.
 

@@ -68,8 +68,8 @@ try {
 
     $full = @($strykers | Where-Object { $_.Groups['arguments'].Value -notmatch '(?:^|[\s"''])(?:--since(?!:false)|--mutate|-m)(?=$|[\s:="''])' })
     if ($full.Count -gt 0) {
-        Write-Decision 'ask' ('A full Stryker run: it can take close to an hour and nearly all of the CPU. It belongs only at the ' +
-            'start of a sweep, once. Limit any other run with --since or --mutate.')
+        Write-Decision 'ask' ('A full Stryker run: it can take close to an hour and nearly all of the CPU. It belongs only in the ' +
+            'first sweep over existing code. Limit any other run with --since or --mutate.')
     }
 }
 catch {

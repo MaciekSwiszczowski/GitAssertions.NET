@@ -1,11 +1,9 @@
-using GitAssertions.Tests.WorkingTree;
-
 namespace GitAssertions.Tests.Infrastructure;
 
 /// <summary>
 /// Random ignore rules over a small fixed tree of tracked, untracked and deleted files, for a test that lets git judge
-/// how the checks read them (<see cref="RandomIgnoreRulesTests"/>). All rules of one set are cut from one path, because
-/// rules chosen independently rarely meet. The same seed gives the same sets on every machine.
+/// how the checks read them (<see cref="RandomIgnoreRulesComparison"/>). All rules of one set are cut from one path,
+/// because rules chosen independently rarely meet. The same seed gives the same sets on every machine.
 /// </summary>
 /// <remarks>
 /// The names are chosen for what they can break: <c>BIN</c> meets <c>bin</c> only where Git ignores case, <c>[id]</c> is
