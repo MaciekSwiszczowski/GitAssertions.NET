@@ -7,13 +7,19 @@ namespace GitAssertions.Tests;
 
 /// <summary>
 /// Measures how long the checks take on a large repository, such as a monorepo. Each test writes the time of every
-/// check to its output, and asserts that none is longer than a limit.
+/// check to its output, and asserts that none is longer than a limit. The exception is a copied repository of 100,000
+/// files, the worst case: it has no limit, and its test asserts that the checks find nothing wrong.
 /// </summary>
 /// <remarks>
 /// Run them by hand from time to time; README (Build) says how. CI and a plain <c>dotnet test</c> never run them: the
 /// tests are explicit, because generating their repositories takes longer than the rest of the suite.
 /// <para>
-/// These are value tests, not snapshots: the checks run only to be timed, and their results belong to the check tests.
+/// The tests with a limit are value tests, not snapshots: their checks run only to be timed, and the results belong to
+/// the check tests. The worst case is about the result, so it ends in the snapshot of a healthy repository.
+/// </para>
+/// <para>
+/// Each test has its category on itself, not on the class: a category of the class would add the worst case, which
+/// takes minutes, to every run of the others.
 /// </para>
 /// <para>
 /// The class joins <see cref="NonParallelCollectionForPerformanceTests"/> to run alone, because a time taken while
@@ -31,21 +37,19 @@ namespace GitAssertions.Tests;
 /// </para>
 /// </remarks>
 [Collection(NonParallelCollectionForPerformanceTests.Name)]
-[Trait("Category", TestCategories.Performance)]
 public sealed class PerformanceManualTests(PerformanceRepositories repositories, ITestOutputHelper output)
     : IClassFixture<PerformanceRepositories>
 {
     /// <summary>
-    /// The five checks and <see cref="GitAssert.RunAll()"/>, in the order <see cref="GitAssert.RunAll()"/> has.
+    /// The five checks, in the order <see cref="GitAssert.RunAll()"/> has.
     /// </summary>
-    private static readonly (string Name, Action<GitAssert> Run)[] Checks =
+    private static readonly (string Name, Func<GitAssert, CheckResult> Run)[] Checks =
     [
         (nameof(GitAssert.NoUntrackedFiles), static git => git.NoUntrackedFiles()),
         (nameof(GitAssert.NoUnstagedChanges), static git => git.NoUnstagedChanges()),
         (nameof(GitAssert.NoConflicts), static git => git.NoConflicts()),
         (nameof(GitAssert.NoOperationInProgress), static git => git.NoOperationInProgress()),
         (nameof(GitAssert.NoTrackedIgnoredFiles), static git => git.NoTrackedIgnoredFiles()),
-        (nameof(GitAssert.RunAll), static git => git.RunAll()),
     ];
 
     /// <summary>
@@ -70,16 +74,20 @@ public sealed class PerformanceManualTests(PerformanceRepositories repositories,
     /// <summary>Room for all six to take <see cref="Limit"/> each.</summary>
     private const int TimeoutMilliseconds = 6 * TestTimeouts.DefaultMilliseconds;
 
+    /// <summary>30 minutes for the worst case. It only ends a hang: the six take a few minutes on a laptop.</summary>
+    private const int WorstCaseTimeoutMilliseconds = 30 * 60 * 1_000;
+
     // Trigger: A developer runs the checks in a monorepo of 100,000 tracked files, all committed.
     // Behavior: Each check, and RunAll, answers well before a test's usual deadline, and none of them pays for each
     //           file much more than the others do.
     // Assertion: None of the six takes longer than 10 s, and NoTrackedIgnoredFiles takes at most 6 times as long as
     //            NoUnstagedChanges.
     [Fact(Explicit = true, Timeout = TimeoutMilliseconds)]
+    [Trait("Category", TestCategories.Performance)]
     public void EachCheck_HundredThousandTrackedFiles_FinishesWithinLimit()
     {
         // Act
-        var times = MeasureEachCheck(repositories.Healthy);
+        var (times, _) = MeasureEachCheck(repositories.Healthy);
 
         // Assert
         times.ShouldAllBe(static time => time.Elapsed <= LimitForUnchangedFiles);
@@ -93,10 +101,11 @@ public sealed class PerformanceManualTests(PerformanceRepositories repositories,
     //           pays for that again. Each still answers before a test's usual deadline.
     // Assertion: None of the six takes longer than 30 s.
     [Fact(Explicit = true, Timeout = TimeoutMilliseconds)]
+    [Trait("Category", TestCategories.Performance)]
     public void EachCheck_CopiedRepositoryWithStaleIndex_FinishesWithinLimit()
     {
         // Act
-        var times = MeasureEachCheck(repositories.Copied);
+        var (times, _) = MeasureEachCheck(repositories.Copied);
 
         // Assert
         times.ShouldAllBe(static time => time.Elapsed <= Limit);
@@ -107,10 +116,11 @@ public sealed class PerformanceManualTests(PerformanceRepositories repositories,
     // Behavior: The ignored folder is not walked file by file, so it costs next to nothing.
     // Assertion: None of the six takes longer than 30 s.
     [Fact(Explicit = true, Timeout = TimeoutMilliseconds)]
+    [Trait("Category", TestCategories.Performance)]
     public void EachCheck_FiftyThousandFilesInIgnoredFolder_FinishesWithinLimit()
     {
         // Act
-        var times = MeasureEachCheck(repositories.WithIgnoredFolder);
+        var (times, _) = MeasureEachCheck(repositories.WithIgnoredFolder);
 
         // Assert
         times.ShouldAllBe(static time => time.Elapsed <= Limit);
@@ -123,10 +133,11 @@ public sealed class PerformanceManualTests(PerformanceRepositories repositories,
     // Assertion: None of the six takes longer than 30 s, and NoUntrackedFiles and NoTrackedIgnoredFiles take at most 6
     //            times as long as NoUnstagedChanges.
     [Fact(Explicit = true, Timeout = TimeoutMilliseconds)]
+    [Trait("Category", TestCategories.Performance)]
     public void EachCheck_TenThousandIgnoredFilesBesideTrackedOnes_FinishesWithinLimit()
     {
         // Act
-        var times = MeasureEachCheck(repositories.WithIgnoredFiles);
+        var (times, _) = MeasureEachCheck(repositories.WithIgnoredFiles);
 
         // Assert
         times.ShouldAllBe(static time => time.Elapsed <= Limit);
@@ -140,35 +151,63 @@ public sealed class PerformanceManualTests(PerformanceRepositories repositories,
     // Behavior: The checks fail, and building a message about that many files does not make them slow.
     // Assertion: None of the six takes longer than 30 s.
     [Fact(Explicit = true, Timeout = TimeoutMilliseconds)]
+    [Trait("Category", TestCategories.Performance)]
     public void EachCheck_TenThousandUntrackedAndTenThousandModified_FinishesWithinLimit()
     {
         // Act
-        var times = MeasureEachCheck(repositories.WithChanges);
+        var (times, _) = MeasureEachCheck(repositories.WithChanges);
 
         // Assert
         times.ShouldAllBe(static time => time.Elapsed <= Limit);
     }
 
+    // Trigger: A developer copies the folder of a monorepo of 100,000 tracked files, or restores it from a backup, and
+    //          runs the checks before any git command has refreshed the index.
+    // Behavior: libgit2 has to read every file to see that none changed. That takes minutes, but the answer is right: a
+    //           copy has no changes, so no file is reported as modified. The times are in the output, without a limit.
+    // Assertion: RunAll is healthy, as RunAll.IsHealthy.verified.txt holds it: five healthy checks and no files.
+    [Fact(Explicit = true, Timeout = WorstCaseTimeoutMilliseconds)]
+    [Trait("Category", TestCategories.PerformanceExtreme)]
+    public Task RunAll_LargeCopiedRepositoryWithStaleIndex_IsHealthy()
+    {
+        // Act
+        var (_, result) = MeasureEachCheck(repositories.LargeCopy);
+
+        // Assert
+        return CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.RunAll), result);
+    }
+
     /// <summary>
-    /// Runs the six on the repository, one after another, and writes each time to the test output as soon as it is
-    /// taken, so a run that ends at its timeout still shows the ones that finished.
+    /// Runs the five checks on the repository, one after another, and then <see cref="GitAssert.RunAll()"/>, whose
+    /// result it returns beside the six times.
     /// </summary>
-    private List<(string Name, TimeSpan Elapsed)> MeasureEachCheck(string root)
+    private (List<(string Name, TimeSpan Elapsed)> Times, RunAllResult Result) MeasureEachCheck(string root)
     {
         var git = GitAssert.Open(root);
         List<(string Name, TimeSpan Elapsed)> times = [];
         foreach (var (name, run) in Checks)
         {
-            var start = Stopwatch.GetTimestamp();
-            run(git);
-            var elapsed = Stopwatch.GetElapsedTime(start);
-
-            times.Add((name, elapsed));
-            output.WriteLine(
-                string.Create(CultureInfo.InvariantCulture, $"{name,-22}{elapsed.TotalMilliseconds,8:N0} ms"));
+            Measure(name, () => run(git), times);
         }
 
-        return times;
+        var result = Measure(nameof(GitAssert.RunAll), git.RunAll, times);
+        return (times, result);
+    }
+
+    /// <summary>
+    /// Adds the time of one call to <paramref name="times"/>, and writes it to the test output at once, so a run that
+    /// ends at its timeout still shows the calls that finished.
+    /// </summary>
+    private TResult Measure<TResult>(string name, Func<TResult> run, List<(string Name, TimeSpan Elapsed)> times)
+    {
+        var start = Stopwatch.GetTimestamp();
+        var result = run();
+        var elapsed = Stopwatch.GetElapsedTime(start);
+
+        times.Add((name, elapsed));
+        output.WriteLine(
+            string.Create(CultureInfo.InvariantCulture, $"{name,-22}{elapsed.TotalMilliseconds,8:N0} ms"));
+        return result;
     }
 
     private static double RatioToNoUnstagedChanges(List<(string Name, TimeSpan Elapsed)> times, string check)

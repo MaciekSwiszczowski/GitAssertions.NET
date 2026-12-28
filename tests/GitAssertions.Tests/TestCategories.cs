@@ -18,4 +18,11 @@ internal static class TestCategories
     /// <c>dotnet test -- --explicit only --filter-trait "Category=Performance"</c>.
     /// </summary>
     public const string Performance = "Performance";
+
+    /// <summary>
+    /// The one test of <see cref="PerformanceManualTests"/> whose checks take minutes, on a copied repository of 100,000
+    /// files. It has a category of its own, so that a run of <see cref="Performance"/> stays short:
+    /// <c>dotnet test -- --explicit only --filter-trait "Category=PerformanceExtreme"</c>.
+    /// </summary>
+    public const string PerformanceExtreme = "PerformanceExtreme";
 }

@@ -5,8 +5,8 @@ using Xunit.v3;
 namespace GitAssertions.Tests.Infrastructure;
 
 /// <summary>
-/// The class fixture of <see cref="PerformanceManualTests"/>: the five large repositories it measures, built once, before the
-/// first test's timeout starts, and deleted after the last test.
+/// The class fixture of <see cref="PerformanceManualTests"/>: the large repositories it measures, each built once, before
+/// the timeout of the first test that needs it starts, and deleted after the last test.
 /// </summary>
 /// <remarks>
 /// It builds nothing in a constructor or an <c>InitializeAsync</c>: xUnit creates a class fixture even when every test
@@ -25,8 +25,13 @@ public sealed class PerformanceRepositories : INotifyTestLifecycleAsync, IDispos
 
     private TemporaryDirectory? _directory;
 
-    // Kept when it fails too, so five tests on a machine that cannot build the repositories report one cause.
+    // The three builds are kept when they fail too, so the tests on a machine that cannot build the repositories
+    // report one cause.
+    private Task? _healthyBuild;
+
     private Task? _build;
+
+    private Task? _largeCopyBuild;
 
     /// <summary>100,000 tracked files, 100 in each of 1,000 folders, and nothing to report.</summary>
     public string Healthy => FolderOf("healthy");
@@ -35,8 +40,15 @@ public sealed class PerformanceRepositories : INotifyTestLifecycleAsync, IDispos
     /// A copy of a healthy repository of 10,000 tracked files. The files are the same, but their timestamps are not
     /// those in the index, so the index is stale: libgit2 has to read a file to know that it did not change. It is not
     /// a copy of <see cref="Healthy"/>, because reading those 100,000 files took one check 98 s.
+    /// <see cref="LargeCopy"/> is that copy.
     /// </summary>
     public string Copied => FolderOf("copied");
+
+    /// <summary>
+    /// A copy of <see cref="Healthy"/>, with a stale index and all 100,000 files. It is built only for the test tagged
+    /// <see cref="TestCategories.PerformanceExtreme"/>, which needs none of the smaller repositories.
+    /// </summary>
+    public string LargeCopy => FolderOf("large-copy");
 
     /// <summary>200 tracked files beside 50,000 in an ignored <c>node_modules</c>.</summary>
     public string WithIgnoredFolder => FolderOf("ignored-folder");
@@ -50,11 +62,26 @@ public sealed class PerformanceRepositories : INotifyTestLifecycleAsync, IDispos
     /// <summary>10,000 tracked files, each of them modified, and 10,000 untracked ones.</summary>
     public string WithChanges => FolderOf("changes");
 
-    /// <summary>Builds the repositories when the first test starts; a later test finds them built.</summary>
+    /// <summary>
+    /// Builds the repositories the test needs when the first such test starts; a later test finds them built.
+    /// </summary>
     public async ValueTask OnTestStartingAsync(IXunitTest test)
     {
-        _build ??= BuildAsync(TestContext.Current.CancellationToken);
-        await _build;
+        var cancellation = TestContext.Current.CancellationToken;
+        _directory ??= TemporaryDirectory.Create();
+        _healthyBuild ??= GeneratedRepository.CreateAsync(Healthy, FoldersPerLevel, filesPerFolder: 100, cancellation);
+        await _healthyBuild;
+
+        if (NeedsLargeCopy(test))
+        {
+            _largeCopyBuild ??= Task.Run(() => CopyFolder(Healthy, LargeCopy), cancellation);
+            await _largeCopyBuild;
+        }
+        else
+        {
+            _build ??= BuildSmallerAsync(cancellation);
+            await _build;
+        }
     }
 
     public ValueTask OnTestFinishedAsync(IXunitTest test)
@@ -67,12 +94,15 @@ public sealed class PerformanceRepositories : INotifyTestLifecycleAsync, IDispos
         _directory?.Dispose();
     }
 
-    private async Task BuildAsync(CancellationToken cancellation)
+    private static bool NeedsLargeCopy(IXunitTest test)
     {
-        _directory = TemporaryDirectory.Create();
+        return test.Traits.TryGetValue("Category", out var categories)
+            && categories.Contains(TestCategories.PerformanceExtreme);
+    }
 
-        await GeneratedRepository.CreateAsync(Healthy, FoldersPerLevel, filesPerFolder: 100, cancellation);
-
+    /// <summary>Builds every repository but <see cref="Healthy"/> and <see cref="LargeCopy"/>.</summary>
+    private async Task BuildSmallerAsync(CancellationToken cancellation)
+    {
         await GeneratedRepository.CreateAsync(WithIgnoredFolder, foldersPerLevel: 2, filesPerFolder: 25, cancellation);
         AddIgnoredFolder(WithIgnoredFolder);
 

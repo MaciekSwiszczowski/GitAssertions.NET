@@ -904,12 +904,24 @@ T11.3 to T11.5 make the library faster. T11.9 is about GitAssertions.Testing, th
     | `RunAll` | 5,242 | 19,839 | 19 | 1,023 |
 
     A run just before this one, while the CPU was busy, gave 7,098 for `RunAll` on 100,000 files. So one run can be a third too slow: repeat it before you read a change into it.
-- [ ] **T11.8 A test of the worst case, a copied repository of 100,000 files.** So extreme a case can show a problem that a smaller one hides.
-  - **What is wrong.** The index of a copied repository is stale, so libgit2 reads every file again in NoUnstagedChanges, the one check that still compares the disk with the index (T11.4). On 100,000 files that took 98 s, too long for the limit of T11.2, so that test copies only 10,000. Nothing covers the large copy.
-  - **What changes.** One more test in `PerformanceManualTests`, run by hand and without a time limit. It runs the five checks and then `RunAll`, and writes each time to the test output.
-    - It asserts that `RunAll` is healthy: a copy has no changes, so a file wrongly reported as modified fails the test. It asserts no time. Its timeout of 30 minutes only ends a hang.
-    - It has a category of its own, `PerformanceExtreme`, a new constant in `TestCategories`, so the run of T11.2 stays under 3 minutes. The repository is built only when this test runs. The README (Build) says how to run it.
-  - **Proof.** The times of the first run, with the machine, written into this task. They show T11.5 before and after, so the test runs twice, one run after the other on the same machine: on the current code, and on the last commit before T11.5 (`7831e71`), with the new test copied into a worktree of that commit outside the repository. The checks should take about 3 and a half minutes in each run: NoUnstagedChanges reads the files once by itself and once in `RunAll`.
+- [x] **T11.8 A test of the worst case, a copied repository of 100,000 files.** So extreme a case can show a problem that a smaller one hides.
+  - **What was wrong.** The index of a copied repository is stale, so libgit2 reads every file again in NoUnstagedChanges, the one check that still compares the disk with the index (T11.4). On 100,000 files that took 98 s, too long for the limit of T11.2, so that test copies only 10,000. Nothing covered the large copy.
+  - **What changed.** One more test in `PerformanceManualTests`, run by hand and without a time limit. It runs the five checks and then `RunAll`, and writes each time to the test output.
+    - It asserts that `RunAll` is healthy, with the snapshot that every healthy `RunAll` shares: a copy has no changes, so a file wrongly reported as modified fails the test. It asserts no time. Its timeout of 30 minutes only ends a hang.
+    - It has a category of its own, `PerformanceExtreme`, so the run of T11.2 does not get longer. Each test of the class now names its category itself, because a category of the class would count for this test too. The large copy is built only when this test runs, and the smaller repositories are not built for it. The README (Build) says how to run it.
+  - **Proof.** With a timeout of 5 s, put in for one run, the test failed at 5 s, so the timeout does end it. The first run, on the machine of T11.1, a Release build, in ms, one call each. "Before" is the last commit before T11.5 (`7831e71`), and "after" is the code of this task, one run after the other. Both are healthy, and each took under 5 minutes, with 3 of them for the checks.
+
+    | | Before | After |
+    |---|---|---|
+    | `NoUntrackedFiles` | 1,004 | 1,226 |
+    | `NoUnstagedChanges` | 83,788 | 84,391 |
+    | `NoConflicts` | 249 | 92 |
+    | `NoOperationInProgress` | 2 | 2 |
+    | `NoTrackedIgnoredFiles` | 704 | 728 |
+    | `RunAll` | 85,497 | 84,055 |
+
+    - Nearly all of `RunAll` is reading the files, about 0.8 ms each, and T11.5 does not change that. What it saves, about a second on 100,000 files, is too little to tell from noise here.
+    - "After" holds every change since that commit, not only T11.5. NoConflicts is faster because of T11.3.
 - [ ] **T11.9 Release GitAssertions.Testing to the local folder feed (with T9.41).** The projects that use the package get the faster git calls of this phase.
   - **What changes.** One release for the whole phase, instead of one for each task. It does not wait for T11.8, which adds a test of the library and changes nothing in this package. As in T9.20, the release commit is tagged `testing-v<version>`, and packed with `dotnet pack src/GitAssertions.Testing -c Release -p:Version=<version> -o <folder>`.
   - **Proof.** A project that builds its test histories with git restores the new version from its `nuget-local/`, and its tests pass.
