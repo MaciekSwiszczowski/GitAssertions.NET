@@ -32,7 +32,7 @@
       Runs the git CLI in GitAssertions.Testing. It kills the whole process tree on a cancel, and reads both output
       pipes at the same time. It is that package's only dependency, so NuGet reads this version as its minimum.
     -->
-    <PackageVersion Include="CliWrap" Version="3.12.0" />
+    <PackageVersion Include="CliWrap" Version="3.12.1" />
     <!-- Reads the workflows in WorkflowPinTests, so only real `uses:` keys are checked, whatever the quoting. -->
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
