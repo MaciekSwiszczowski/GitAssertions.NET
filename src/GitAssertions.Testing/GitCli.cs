@@ -178,9 +178,9 @@ public static class GitCli
             var exitCode = (await task.ConfigureAwait(false)).ExitCode;
             return new GitRun(exitCode, standardOutput.ToString(), standardError.ToString());
         }
-        catch (OperationCanceledException exception) when (
-            // Stryker disable once Logical: only a cancellation in the same instant as the timeout shows a difference.
-            !cancellation.IsCancellationRequested && timeoutSource.IsCancellationRequested)
+        // Stryker disable once Logical: only a cancellation in the same instant as the timeout shows a difference.
+        catch (OperationCanceledException exception)
+            when (!cancellation.IsCancellationRequested && timeoutSource.IsCancellationRequested)
         {
             throw new TimeoutException(
                 string.Create(

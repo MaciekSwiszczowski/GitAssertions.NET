@@ -59,9 +59,9 @@ internal static class GitEnvironment
         // Git reads no config but the repository's own: no system config or attributes, and a global config that is the
         // null device, which is always empty.
         environment["GIT_CONFIG_NOSYSTEM"] = "1";
-        environment["GIT_CONFIG_GLOBAL"] =
-            // Stryker disable once Conditional,String: git on Windows takes both names, and only Windows runs Stryker.
-            OperatingSystem.IsWindows() ? "NUL" : "/dev/null";
+        // Stryker disable once Conditional,String: git on Windows takes both names, and only Windows runs Stryker.
+        var nullDevice = OperatingSystem.IsWindows() ? "NUL" : "/dev/null";
+        environment["GIT_CONFIG_GLOBAL"] = nullDevice;
         environment["GIT_ATTR_NOSYSTEM"] = "1";
         environment["XDG_CONFIG_HOME"] = emptyConfigHome;
 

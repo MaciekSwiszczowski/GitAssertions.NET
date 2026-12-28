@@ -301,6 +301,27 @@ public sealed class NoTrackedIgnoredFilesTests
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
     }
 
+    // Trigger: The root .gitignore ignores every packages folder, and app/[id]/.gitignore, in a folder named as web
+    //          frameworks name a route, brings app/[id]/packages back. A file in it is committed.
+    // Behavior: The brackets are part of the folder's name and no wildcard, so the rule applies to that folder. The file
+    //           is not ignored, as git ls-files -i -c says, and the check passes.
+    // Assertion: The shared healthy snapshot: a healthy result with no files.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_FolderWithBracketsBroughtBackByNestedGitIgnore_IsHealthy()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.AddFile("app/[id]/packages/list.txt").AddFile("app/[id]/.gitignore", $"!packages/{Lf}");
+        repo.Stage("app/[id]/packages/list.txt", "app/[id]/.gitignore").Commit("Add packages");
+        IgnoreAfterTheFact(repo, "packages/");
+
+        // Act
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
+
+        // Assert
+        await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
+    }
+
     // Trigger: src/.gitignore starts with a byte order mark, as Windows PowerShell saves UTF-8, and its first rule brings
     //          back src/packages, which the root .gitignore ignores.
     // Behavior: Git skips the mark, so the rule counts, the tracked file in src/packages is not ignored, and the check

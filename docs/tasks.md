@@ -769,6 +769,13 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
   - **What was wrong.** The number was there twice, in `PrintedPath` and in `CommandPath`. Had someone lowered only the first to 150, a path of 180 characters would have been cut in the list of files and whole in the command below it.
   - **What changed.** `PrintedPath` takes the number from `CommandPath`. No message changes.
   - **Proof.** The tests pin both sides at 200 characters as before: `CommandPathTests` and `FailureMessageSafetyTests`.
+- [x] **T9.48 Sweep.** The same checks as in T9.30, over the code written since T9.37, without a Codex review: a Release build, `dotnet format`, JetBrains' inspections, a search for things that later tasks had left behind, and Stryker.NET 5.2.0.
+  - **Fixed.**
+    - No test had a `.gitignore` in a folder with brackets in its name, such as `app/[id]/`, whose `!` rule libgit2 throws away. Now one does.
+    - Two `// Stryker disable` comments stood in the middle of an expression, where `dotnet format` asks for a CRLF line break against `.editorconfig`. They stand in front of the statement now.
+  - **Stryker.** It ran on the 24 library files changed since T9.37, not on everything. One mutant of 382 survived, in the code that handles such a folder name, and the new test catches it.
+  - **Explicit tests.** Stryker's test runner handles them wrongly (T9.34), so they are in classes of their own whose names end in `ManualTests`, and a filter leaves those classes out. It no longer needs a copy of the repository.
+  - **Responsibility.** No class took on a second one.
 
 ## Phase 11: Performance
 
