@@ -139,16 +139,13 @@ public static partial class GitCli
         var command = $"{Executable} {string.Join(' ', arguments)}";
         var argumentText = new ArgumentsBuilder().Add(ConfigArguments).Add(arguments).Build();
 
+        var execution = ExecuteAsync(workingDirectory, command, argumentText, signature, timeout, cancellation);
         // Stryker disable once Boolean: matters only under a blocked synchronization context, and no test has one.
-        var run = await ExecuteAsync(workingDirectory, command, argumentText, signature, timeout, cancellation)
-            .ConfigureAwait(false);
-        if (run.ExitCode != 0)
-        {
-            throw new InvalidOperationException(
-                $"{command} exited with code {run.ExitCode}.{Environment.NewLine}{run.StandardError.Trim()}");
-        }
-
-        return run.StandardOutput;
+        var run = await execution.ConfigureAwait(false);
+        return run.ExitCode != 0
+            ? throw new InvalidOperationException(
+                $"{command} exited with code {run.ExitCode}.{Environment.NewLine}{run.StandardError.Trim()}")
+            : run.StandardOutput;
     }
 
     /// <summary>
@@ -199,8 +196,9 @@ public static partial class GitCli
         TimeSpan timeout,
         CancellationToken cancellation)
     {
+        var search = Program.Value.WaitAsync(cancellation);
         // Stryker disable once Boolean: matters only under a blocked synchronization context, and no test has one.
-        var program = await Program.Value.WaitAsync(cancellation).ConfigureAwait(false);
+        var program = await search.ConfigureAwait(false);
 
         var standardOutput = new StringBuilder();
         var standardError = new StringBuilder();
@@ -346,8 +344,9 @@ public static partial class GitCli
     /// <inheritdoc cref="ProbeAsync" path="/exception"/>
     internal static async Task<string> FindProgramAsync(string executable)
     {
+        var probe = ProbeAsync(executable);
         // Stryker disable once Boolean: matters only under a blocked synchronization context, and no test has one.
-        await ProbeAsync(executable).ConfigureAwait(false);
+        await probe.ConfigureAwait(false);
         // Stryker disable once Block: only a run outside Windows gets here, and there a test covers it.
         if (!OperatingSystem.IsWindows())
         {
@@ -356,8 +355,9 @@ public static partial class GitCli
 
         // Git prints the folder with forward slashes. The full path has backslashes, which the real git expects when it
         // works out its own folders from the path it was started with.
+        var question = AskAsync(executable, "--exec-path");
         // Stryker disable once Boolean: matters only under a blocked synchronization context, and no test has one.
-        var execPath = await AskAsync(executable, "--exec-path").ConfigureAwait(false);
+        var execPath = await question.ConfigureAwait(false);
         var realGit = Path.GetFullPath(Path.Combine(execPath.Trim(), "git.exe"));
         return File.Exists(realGit) ? realGit : executable;
     }
@@ -369,8 +369,10 @@ public static partial class GitCli
     /// <exception cref="TimeoutException"><c>--version</c> did not finish within the probe's timeout.</exception>
     internal static async Task<Version> ProbeAsync(string executable)
     {
+        var question = AskAsync(executable, "--version");
         // Stryker disable once Boolean: matters only under a blocked synchronization context, and no test has one.
-        return RequireSupported(await AskAsync(executable, "--version").ConfigureAwait(false));
+        var answer = await question.ConfigureAwait(false);
+        return RequireSupported(answer);
     }
 
     /// <summary>
