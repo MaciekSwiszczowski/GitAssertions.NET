@@ -8,5 +8,5 @@ NoUnstagedChanges: 2 files have unstaged changes.
   modified: readme.txt
   new (intent to add): notes.txt
 Fix:
-  git add -- readme.txt notes.txt
+  git add -- :/readme.txt :/notes.txt
 Or discard the changes, if they are not needed. Discarding cannot be undone, so an agent may need a person to confirm it.

@@ -8,4 +8,4 @@ NoConflicts: 2 files have unresolved conflicts.
   conflicted: readme.txt
   conflicted: src/Program.cs
 Fix: resolve the conflicts in each file, then run:
-  git add -- readme.txt src/Program.cs
+  git add -- :/readme.txt :/src/Program.cs

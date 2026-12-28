@@ -47,7 +47,9 @@ internal sealed class FixStep
 
     /// <summary>
     /// A command that acts on the listed entries: <paramref name="command"/>, then <c>--</c>, then their paths, so no
-    /// path can be read as an option. <c>WithPaths("Fix:", "git add")</c> prints <c>git add -- a.txt b.txt</c>.
+    /// path can be read as an option. Each path starts with <c>:/</c>, which git reads from the root of the repository:
+    /// <c>WithPaths("Fix:", "git add")</c> prints <c>git add -- :/a.txt :/b.txt</c>. Not every command takes such a
+    /// path: <c>git mv</c> refuses it.
     /// </summary>
     /// <param name="label">The line before the command.</param>
     /// <param name="command">The command, without the paths.</param>

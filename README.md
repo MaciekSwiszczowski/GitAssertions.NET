@@ -4,7 +4,7 @@ A small .NET library of xUnit-friendly checks that fail when an AI agent (or any
 
 - Namespace: `GitAssertions`
 - Read-only: it only inspects the repository and never changes it.
-- Every failure message lists the offending paths and gives a ready-to-paste `Fix:` command. Deleting untracked files and discarding edits cannot be undone, so the message says so in words and gives no command for them.
+- Every failure message lists the offending paths and gives a ready-to-paste `Fix:` command, which works in every folder of the repository. Deleting untracked files and discarding edits cannot be undone, so the message says so in words and gives no command for them.
 - Git access is powered internally by LibGit2Sharp; the public API exposes only the library's own types.
 
 See [docs/specification.md](https://github.com/MaciekSwiszczowski/GitAssertions.NET/blob/main/docs/specification.md) for the design and [docs/tasks.md](https://github.com/MaciekSwiszczowski/GitAssertions.NET/blob/main/docs/tasks.md) for the task list.

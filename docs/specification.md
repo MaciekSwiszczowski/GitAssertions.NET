@@ -245,12 +245,13 @@ Or <destructive alternative>, if it is not needed. <It> cannot be undone, so an 
 - **First line:** the rule name, a colon, and a one-sentence summary with the count, e.g. `NoUnstagedChanges: 2 files have unstaged changes.` Use the singular form for one item (`1 file has`).
 - **Entries:** one per line, indented two spaces. Paths are relative to the repository root and use `/` separators. Where a check reports a kind of change, the entry is `<kind>: <path>`. Entries are sorted ordinally by their whole line, so the entries of one kind stay together (`deleted: old.txt` comes before `modified: readme.txt`), and commands list the paths in entry order.
 - **Limit:** at most 20 entries. When there are more, the 21st line is `  ...and <n> more. Run the check again after fixing these.` `CheckResult.Files` still holds every offending path. Path length and total message size are capped too (see [Output limits](#output-limits)).
-- **`Fix:`** one command line, indented two spaces, that fixes exactly the listed entries when run from the repository root. Paths are separated from options with `--`.
+- **`Fix:`** one command line, indented two spaces, that fixes exactly the listed entries, in whichever folder of the working tree it is run. Paths are separated from options with `--`.
+- **Paths in a command** start with `:/`, which git reads from the root of the repository in every folder ([pathspec](https://git-scm.com/docs/gitglossary#Documentation/gitglossary.txt-pathspec)): `:/src/a.cs`. The entries above the command have no `:/`. A path whose first character is `-`, `_`, `,`, `=`, or `@` starts with `:/:` instead, e.g. `:/:_config.yml`. Git takes such a character after `:/` for more pathspec magic and stops with `fatal: Unimplemented pathspec magic '_'`; the second colon ends the magic. In the templates below, `<paths>` stands for paths written this way.
 - **`Or ...:`** zero or more alternatives, each with its own command line, or a plain sentence when there is no single command (e.g. editing .gitignore).
 - **A destructive alternative is said in words, never given as a command.** An alternative that cannot be undone, because Git never stored what it destroys (deleting untracked files, discarding unstaged changes), is always a sentence of the form of the last line of the template above, and always the last of the fixes. It names no command, so nothing can be pasted, and an agent told to make the checks pass is not pointed at a command, or at a broader one such as `git clean -fd`. It warns, and it leaves the decision to a person.
 - **Paths per command:** a command takes the paths of the listed entries it is right for, in entry order. A command that is wrong for a kind of entry leaves those out, and a command with no path left is left out with its label line. Today every command takes every entry.
 - **Sentences per entry:** a sentence that holds for only some kinds of entry is printed only when some entry is of such a kind (the discard sentence of NoUnstagedChanges).
-- **Quoting:** a path goes into a command only if it is *shell-safe* (see [Shell-safe paths](#shell-safe-paths)). A shell-safe path is wrapped in double quotes when it contains anything other than ASCII letters and digits, `.`, `_`, `-`, and `/`, e.g. `"docs/my notes.md"` or `"docs/café.md"`. Inside double quotes, the allowed characters are literal in bash, PowerShell, and cmd.
+- **Quoting:** a path goes into a command only if it is *shell-safe* (see [Shell-safe paths](#shell-safe-paths)). A shell-safe path is wrapped in double quotes when it contains anything other than ASCII letters and digits, `.`, `_`, `-`, and `/`, e.g. `":/docs/my notes.md"` or `":/docs/café.md"`: the quotes go around the `:/` too. The `:/` itself needs none. Inside double quotes, the allowed characters are literal in bash, PowerShell, and cmd.
 - **Unsafe paths:** a path that isn't shell-safe is still listed as an entry, in escaped form, but is left out of every command. After the commands, the message adds `Not included in the commands above because the path contains characters that are unsafe in a shell; handle it by hand:` followed by each such path, escaped and indented two spaces. If no listed path is shell-safe, the command lines are omitted and only this note is printed (a sentence-only fix line, which holds no command, stays). The note names only a path that a command with paths would have taken, so a check whose fixes take no paths prints none.
 - **Line endings:** `\n` between lines, no trailing newline.
 - **Healthy result:** `Message` is `<Rule>: OK.` and `Files` is empty.
@@ -273,7 +274,7 @@ NoUntrackedFiles: 2 untracked files found.
   docs/my notes.md
   tmp/notes.txt
 Fix:
-  git add -- "docs/my notes.md" tmp/notes.txt
+  git add -- ":/docs/my notes.md" :/tmp/notes.txt
 Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
 Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
 ```
@@ -303,7 +304,7 @@ NoUnstagedChanges: 2 files have unstaged changes.
   deleted: old.txt
   modified: readme.txt
 Fix:
-  git add -- old.txt readme.txt
+  git add -- :/old.txt :/readme.txt
 Or discard the changes, if they are not needed. Discarding cannot be undone, so an agent may need a person to confirm it.
 ```
 
@@ -314,7 +315,7 @@ NoUnstagedChanges: 2 files have unstaged changes.
   modified: readme.txt
   new (intent to add): notes.txt
 Fix:
-  git add -- readme.txt notes.txt
+  git add -- :/readme.txt :/notes.txt
 Or discard the changes, if they are not needed. Discarding cannot be undone, so an agent may need a person to confirm it.
 ```
 
@@ -324,7 +325,7 @@ Example with only that file:
 NoUnstagedChanges: 1 file has unstaged changes.
   new (intent to add): notes.txt
 Fix:
-  git add -- notes.txt
+  git add -- :/notes.txt
 ```
 
 ### NoConflicts
@@ -342,7 +343,7 @@ Example:
 NoConflicts: 1 file has unresolved conflicts.
   conflicted: src/Program.cs
 Fix: resolve the conflicts in each file, then run:
-  git add -- src/Program.cs
+  git add -- :/src/Program.cs
 ```
 
 ### NoOperationInProgress
@@ -410,7 +411,7 @@ NoTrackedIgnoredFiles: 2 tracked paths match ignore rules.
   bin/ (12 files)
   secrets.json
 Fix (the files stay on disk), then commit:
-  git rm -r --cached -- bin/ secrets.json
+  git rm -r --cached -- :/bin/ :/secrets.json
 ```
 
 ### MustBeIgnored
@@ -437,7 +438,7 @@ Do not add their files to Git, even if another message offers git add.
 NoUntrackedFiles: 1 untracked file found.
   secrets/key.txt
 Fix:
-  git add -- secrets/key.txt
+  git add -- :/secrets/key.txt
 Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
 Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
 ```
@@ -464,14 +465,14 @@ Example:
 NoUntrackedFiles: 1 untracked file found.
   tmp/notes.txt
 Fix:
-  git add -- tmp/notes.txt
+  git add -- :/tmp/notes.txt
 Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
 Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
 
 NoUnstagedChanges: 1 file has unstaged changes.
   modified: readme.txt
 Fix:
-  git add -- readme.txt
+  git add -- :/readme.txt
 Or discard the changes, if they are not needed. Discarding cannot be undone, so an agent may need a person to confirm it.
 ```
 
@@ -489,7 +490,7 @@ Skipped: NoUnstagedChanges.
 NoUntrackedFiles: 1 untracked file found.
   tmp/notes.txt
 Fix:
-  git add -- tmp/notes.txt
+  git add -- :/tmp/notes.txt
 Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
 Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
 ```
@@ -508,7 +509,7 @@ The library is read-only and runs in-process, so its attack surface is small. Th
 
 A person or an agent may paste a `Fix:` command straight into a shell. File names can come from outside the repository's commits, such as a download, an unpacked archive, or generated output, so a name such as `$(rm -rf ~).txt`, or one that contains a newline, must never be able to inject a command. Even ordinary names hold spaces and non-ASCII letters, which a command must quote right.
 
-- A path is **shell-safe** when every character is a Unicode letter or digit, a space, or one of `. _ - / + , = @`, and it does not start with `:` (git pathspec magic). Anything else makes the path unsafe, including `$`, backtick, `"`, `'`, `%`, `!`, `^`, `&`, `|`, `;`, `<`, `>`, `(`, `)`, `*`, `?`, `[`, `]`, `{`, `}`, `#`, `~`, and every control or format character (Unicode categories Cc and Cf, which include newline, tab, ESC, and bidirectional overrides).
+- A path is **shell-safe** when every character is a Unicode letter or digit, a space, or one of `. _ - / + , = @`. Anything else makes the path unsafe, including `:`, `$`, backtick, `"`, `'`, `%`, `!`, `^`, `&`, `|`, `;`, `<`, `>`, `(`, `)`, `*`, `?`, `[`, `]`, `{`, `}`, `#`, `~`, and every control or format character (Unicode categories Cc and Cf, which include newline, tab, ESC, and bidirectional overrides).
 - Only shell-safe paths appear in commands (see [Common format](#common-format)). Unsafe paths are never quoted or escaped into a command, because no single escaping is correct for bash, PowerShell, and cmd at once.
 - **Escaped display:** wherever a path is printed outside a command (entries and the unsafe-path note), control and format characters are replaced with escapes: `\n`, `\r`, `\t`, and `\u{XXXX}` for the rest (hex code point). A literal backslash is printed as `\\`. This keeps one path on one line and stops terminal escape sequences from reaching logs.
 - The rest of each message is fixed text from the templates, so paths are the only untrusted input.
@@ -520,7 +521,7 @@ NoUntrackedFiles: 2 untracked files found.
   $(rm -rf ~)\n.txt
   tmp/notes.txt
 Fix:
-  git add -- tmp/notes.txt
+  git add -- :/tmp/notes.txt
 Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
 Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
 Not included in the commands above because the path contains characters that are unsafe in a shell; handle it by hand:

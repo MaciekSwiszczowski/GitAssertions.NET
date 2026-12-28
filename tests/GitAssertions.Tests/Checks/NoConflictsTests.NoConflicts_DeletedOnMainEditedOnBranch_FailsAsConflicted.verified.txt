@@ -6,4 +6,4 @@ Message:
 NoConflicts: 1 file has unresolved conflicts.
   conflicted: readme.txt
 Fix: resolve the conflicts in each file, then run:
-  git add -- readme.txt
+  git add -- :/readme.txt

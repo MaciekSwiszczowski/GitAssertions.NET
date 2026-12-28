@@ -6,4 +6,4 @@ Message:
 NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
   debug.log
 Fix (the files stay on disk), then commit:
-  git rm -r --cached -- debug.log
+  git rm -r --cached -- :/debug.log

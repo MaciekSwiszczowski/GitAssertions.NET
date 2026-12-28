@@ -5,8 +5,8 @@ namespace GitAssertions.Tests;
 
 /// <summary>
 /// Pins <see cref="CheckResult"/>, the type every check returns, and the parts of its message that are the same for
-/// every check: the rule line, the limit of 20 entries, ordinal sorting, quoting a path in a command, and the healthy
-/// result. It also pins that nobody can change <see cref="CheckResult.Files"/>.
+/// every check: the rule line, the limit of 20 entries, ordinal sorting, and the healthy result. It also pins that nobody
+/// can change <see cref="CheckResult.Files"/>.
 /// </summary>
 /// <remarks>
 /// No repository is read here: every input is written by hand, under a made-up rule name. What only some checks print
@@ -16,7 +16,8 @@ namespace GitAssertions.Tests;
 /// <item>a command that takes no paths, and a fix line that is a sentence;</item>
 /// <item>a failure with no entries.</item>
 /// </list>
-/// Unsafe file names and very long messages are in <see cref="FailureMessageSafetyTests"/>.
+/// Unsafe file names and very long messages are in <see cref="FailureMessageSafetyTests"/>, and the way a path is
+/// written in a command is in <see cref="CommandPathTests"/>.
 /// </remarks>
 public sealed class CheckResultTests
 {
@@ -43,7 +44,7 @@ public sealed class CheckResultTests
 
     // Trigger: A check finds one path that breaks its rule.
     // Behavior: The result is unhealthy and keeps the rule's name; the message is the rule line, the path indented two
-    //           spaces, and the fix command with "--" before the path, joined by LF with no line break at the end.
+    //           spaces, and the fix command with "--" and ":/" before the path, joined by LF with no line break at the end.
     // Assertion: Rule reads "SomeRule", IsHealthy is false, Message reads exactly as below, Files holds a.txt.
     [Fact]
     public void Failing_OnePath_ReportsUnhealthyRuleLineEntryAndFix()
@@ -60,7 +61,7 @@ public sealed class CheckResultTests
             $"SomeRule: 1 path found.{Lf}" +
             $"  a.txt{Lf}" +
             $"Fix:{Lf}" +
-            "  git add -- a.txt");
+            "  git add -- :/a.txt");
         result.Files.ShouldBe(["a.txt"]);
     }
 
@@ -88,7 +89,7 @@ public sealed class CheckResultTests
             $"  f16{Lf}  f17{Lf}  f18{Lf}  f19{Lf}  f20{Lf}" +
             $"  ...and 1 more. Run the check again after fixing these.{Lf}" +
             $"Fix:{Lf}" +
-            "  git add -- f01 f02 f03 f04 f05 f06 f07 f08 f09 f10 f11 f12 f13 f14 f15 f16 f17 f18 f19 f20");
+            "  git add -- :/f01 :/f02 :/f03 :/f04 :/f05 :/f06 :/f07 :/f08 :/f09 :/f10 :/f11 :/f12 :/f13 :/f14 :/f15 :/f16 :/f17 :/f18 :/f19 :/f20");
         result.Files.Count.ShouldBe(21);
         result.Files[^1].ShouldBe("f21");
     }
@@ -135,7 +136,7 @@ public sealed class CheckResultTests
             $"  a.txt{Lf}" +
             $"  b.txt{Lf}" +
             $"Fix:{Lf}" +
-            "  git add -- B.txt _x.txt a.txt b.txt");
+            "  git add -- :/B.txt :/:_x.txt :/a.txt :/b.txt");
         result.Files.ShouldBe(["B.txt", "_x.txt", "a.txt", "b.txt"]);
     }
 
@@ -154,33 +155,5 @@ public sealed class CheckResultTests
         // Assert
         Should.Throw<NotSupportedException>(() => files[0] = "changed.txt");
         result.Files.ShouldBe(["a.txt"]);
-    }
-
-    // Trigger: A check reports a shell-safe path that holds a character other than an ASCII letter, a digit, ".", "_",
-    //          "-", "/": a space, a "+", ",", "=" or "@", or a letter or digit of another script, a Japanese letter, a
-    //          letter outside the Basic Multilingual Plane (U+20000), an Arabic-Indic digit (U+0663).
-    // Behavior: The command wraps that path in double quotes, where the character is literal in bash, PowerShell and
-    //           cmd alike; a path of only those characters stays bare.
-    // Assertion: The command line reads exactly as given in each row.
-    [Theory]
-    [InlineData("src/Plain_name-1.0.cs", "  git add -- src/Plain_name-1.0.cs")]
-    [InlineData("docs/my notes.md", "  git add -- \"docs/my notes.md\"")]
-    [InlineData("docs/café.md", "  git add -- \"docs/café.md\"")]
-    [InlineData("c++/main.cpp", "  git add -- \"c++/main.cpp\"")]
-    [InlineData("a,b.txt", "  git add -- \"a,b.txt\"")]
-    [InlineData("key=value.txt", "  git add -- \"key=value.txt\"")]
-    [InlineData("user@host.txt", "  git add -- \"user@host.txt\"")]
-    [InlineData("docs/日本語.md", "  git add -- \"docs/日本語.md\"")]
-    [InlineData("docs/\U00020000.md", "  git add -- \"docs/\U00020000.md\"")]
-    [InlineData("docs/٣.md", "  git add -- \"docs/٣.md\"")]
-    public void Failing_PathInCommand_QuotedUnlessPlain(string path, string expectedCommandLine)
-    {
-        // Act
-        var result = CheckResult.Failing(
-            "SomeRule", "1 path found.", [FailureEntry.Path(path)],
-            [FixStep.WithPaths("Fix:", "git add")], [path]);
-
-        // Assert
-        result.Message.Split(LineBreak.Lf)[^1].ShouldBe(expectedCommandLine);
     }
 }

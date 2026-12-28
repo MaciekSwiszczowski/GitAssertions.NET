@@ -6,4 +6,4 @@ Message:
 NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
   config/local.settings.json
 Fix (the files stay on disk), then commit:
-  git rm -r --cached -- config/local.settings.json
+  git rm -r --cached -- :/config/local.settings.json

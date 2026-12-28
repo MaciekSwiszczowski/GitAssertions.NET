@@ -21,12 +21,12 @@ Message:
 NoUntrackedFiles: 1 untracked file found.
   src/.gitignore
 Fix:
-  git add -- src/.gitignore
+  git add -- :/src/.gitignore
 Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
 Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
 
 NoUnstagedChanges: 1 file has unstaged changes.
   deleted: src/run.log
 Fix:
-  git add -- src/run.log
+  git add -- :/src/run.log
 Or discard the changes, if they are not needed. Discarding cannot be undone, so an agent may need a person to confirm it.

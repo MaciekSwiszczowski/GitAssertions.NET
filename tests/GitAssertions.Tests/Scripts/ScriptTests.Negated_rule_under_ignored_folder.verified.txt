@@ -20,4 +20,4 @@ Message:
 NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
   bin/ (2 files)
 Fix (the files stay on disk), then commit:
-  git rm -r --cached -- bin/
+  git rm -r --cached -- :/bin/

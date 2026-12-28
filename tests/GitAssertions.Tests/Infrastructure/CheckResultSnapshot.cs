@@ -41,7 +41,7 @@ internal static class CheckResultSnapshot
     /// </summary>
     public static Task Verify(CheckResult result, [CallerFilePath] string sourceFile = "")
     {
-        return Compare(Render(result), settings: null, sourceFile);
+        return Compare(Render(result), new VerifySettings(), sourceFile);
     }
 
     /// <summary>
@@ -50,7 +50,7 @@ internal static class CheckResultSnapshot
     /// </summary>
     public static Task Verify(RunAllResult result, [CallerFilePath] string sourceFile = "")
     {
-        return Compare(Render(result), settings: null, sourceFile);
+        return Compare(Render(result), new VerifySettings(), sourceFile);
     }
 
     /// <summary>
@@ -117,8 +117,13 @@ internal static class CheckResultSnapshot
         return settings;
     }
 
-    private static Task Compare(string text, VerifySettings? settings, string sourceFile)
+    private static Task Compare(string text, VerifySettings settings, string sourceFile)
     {
+        // Nothing here belongs to the machine: every path is relative to the repository. On Linux Verify would take
+        // the /tmp/ in ":/tmp/notes.txt" for the machine's temp folder and print ":{TempPath}notes.txt".
+        // https://github.com/VerifyTests/Verify/blob/32.0.0/docs/scrubbers.md#directory-scrubbers
+        settings.DisableScrubbers();
+
         // Verify takes no cancellation token, so the test's deadline bounds the wait here: when the Timeout fires,
         // the await ends with the run instead of leaving the comparison running on a background thread.
         // ReSharper disable once ExplicitCallerInfoArgument - this is a needed workaround

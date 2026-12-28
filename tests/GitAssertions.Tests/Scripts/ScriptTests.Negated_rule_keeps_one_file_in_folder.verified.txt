@@ -18,4 +18,4 @@ Message:
 NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
   bin/app.dll
 Fix (the files stay on disk), then commit:
-  git rm -r --cached -- bin/app.dll
+  git rm -r --cached -- :/bin/app.dll

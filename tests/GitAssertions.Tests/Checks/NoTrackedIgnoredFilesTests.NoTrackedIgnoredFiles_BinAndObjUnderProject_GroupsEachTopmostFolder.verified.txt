@@ -9,4 +9,4 @@ NoTrackedIgnoredFiles: 2 tracked paths match ignore rules.
   src/App/bin/ (2 files)
   src/App/obj/ (1 file)
 Fix (the files stay on disk), then commit:
-  git rm -r --cached -- src/App/bin/ src/App/obj/
+  git rm -r --cached -- :/src/App/bin/ :/src/App/obj/

@@ -6,4 +6,4 @@ Message:
 NoConflicts: 1 file has unresolved conflicts.
   conflicted: src/Program.cs
 Fix: resolve the conflicts in each file, then run:
-  git add -- src/Program.cs
+  git add -- :/src/Program.cs

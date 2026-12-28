@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Globalization;
 using System.Text;
 
@@ -25,9 +24,11 @@ namespace GitAssertions.Messages;
 /// </para>
 /// <list type="bullet">
 /// <item>A path goes into a command only when it is shell-safe, which means safe to paste into bash, PowerShell and cmd
-/// (<see cref="IsShellSafe"/>).</item>
+/// (<see cref="CommandPath.IsShellSafe"/>).</item>
+/// <item>In a command, a path starts with <c>:/</c>, so the command works in every folder of the repository
+/// (<see cref="CommandPath.Format"/>).</item>
 /// <item>A command puts double quotes around a path with a space or a non-ASCII letter in it, because ordinary names
-/// hold them too (<see cref="QuoteForCommand"/>).</item>
+/// hold them too (<see cref="CommandPath.Format"/>).</item>
 /// <item>Outside a command, a long path is shortened, and control and format characters are escaped
 /// (<see cref="Display"/>).</item>
 /// </list>
@@ -44,7 +45,7 @@ internal static class FailureMessage
     private const int MessageLimit = 16_000;
 
     /// <summary>
-    /// The longest path an entry prints whole, and the longest that can be shell-safe. A longer path is shortened to
+    /// The longest path an entry prints whole. A longer path is shortened to
     /// <see cref="ShortenedHeadLength"/> characters, three dots, and <see cref="ShortenedTailLength"/> characters.
     /// </summary>
     private const int LongestWholePath = 200;
@@ -59,27 +60,13 @@ internal static class FailureMessage
 
     /// <summary>
     /// The line above the paths that the commands left out. Known defect, not fixed: a path left out only because it is
-    /// longer than <see cref="LongestWholePath"/> gets this line too, although its characters may all be safe.
+    /// too long to be shell-safe gets this line too, although its characters may all be safe.
     /// </summary>
     private const string UnsafePathNote =
         "Not included in the commands above because the path contains characters that are unsafe in a shell; " +
         "handle it by hand:";
 
     private const char Backslash = '\\';
-
-    /// <summary>
-    /// The characters a path may hold and still go into a command without quotes. A path with any other shell-safe
-    /// character, such as a space, a non-ASCII letter, or <c>+ , = @</c>, is wrapped in double quotes, where those are
-    /// literal in bash, PowerShell and cmd alike.
-    /// </summary>
-    private static readonly SearchValues<char> BareCharacters =
-        SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-/");
-
-    /// <summary>
-    /// The characters other than letters and digits that a shell-safe path may hold. Every other character counts as
-    /// unsafe, the colon of git's pathspec magic, such as <c>:(top)</c>, among them.
-    /// </summary>
-    private static readonly SearchValues<char> SafePunctuation = SearchValues.Create(" ._-/+,=@");
 
     public static string Format(
         string rule,
@@ -134,8 +121,8 @@ internal static class FailureMessage
                 ' ',
                 listed.Where(entry => fix.AppliesTo(entry.Entry))
                     .Select(static entry => entry.Entry.EntryPath)
-                    .Where(IsShellSafe)
-                    .Select(QuoteForCommand));
+                    .Where(CommandPath.IsShellSafe)
+                    .Select(CommandPath.Format));
             if (commandPaths.Length > 0)
             {
                 lines.Add(fix.Label);
@@ -162,7 +149,7 @@ internal static class FailureMessage
             .. listed
                 .Where(entry => fixes.Any(fix => fix.TakesPaths && fix.AppliesTo(entry)))
                 .Select(static entry => entry.EntryPath)
-                .Where(static path => !IsShellSafe(path))
+                .Where(static path => !CommandPath.IsShellSafe(path))
                 .Select(static path => Indent + Display(path)),
         ];
 
@@ -207,36 +194,6 @@ internal static class FailureMessage
     }
 
     /// <summary>
-    /// True when <paramref name="path"/> is safe to paste into bash, PowerShell and cmd: it is no longer than
-    /// <see cref="LongestWholePath"/>, and every character is a Unicode letter or digit or one of
-    /// <see cref="SafePunctuation"/>. Control and format characters, quotes, and every shell operator fail it. No
-    /// single escaping is right for all three shells, so a path that fails is never quoted or escaped into a command.
-    /// </summary>
-    private static bool IsShellSafe(string path)
-    {
-        if (path.Length > LongestWholePath)
-        {
-            return false;
-        }
-
-        // A letter outside the Basic Multilingual Plane is two chars, so the test is on the whole rune. A lone
-        // surrogate, which is not text, decodes to the replacement character, which is no letter: the path is unsafe.
-        ReadOnlySpan<char> rest = path;
-        while (!rest.IsEmpty)
-        {
-            _ = Rune.DecodeFromUtf16(rest, out var rune, out var consumed);
-            if (!Rune.IsLetterOrDigit(rune) && !(rune.IsBmp && SafePunctuation.Contains((char)rune.Value)))
-            {
-                return false;
-            }
-
-            rest = rest[consumed..];
-        }
-
-        return true;
-    }
-
-    /// <summary>
     /// The path as printed outside a command: shortened when longer than <see cref="LongestWholePath"/>, then escaped.
     /// A backslash becomes two. A control or format character becomes <c>\n</c>, <c>\r</c>, <c>\t</c>, or
     /// <c>\u{XXXX}</c> with its hex code point. So one path stays on one line, and no escape sequence reaches a
@@ -246,12 +203,9 @@ internal static class FailureMessage
     {
         var shown = path.Length > LongestWholePath ? Shorten(path) : path;
         var text = new StringBuilder(shown.Length);
-        ReadOnlySpan<char> rest = shown;
-        while (!rest.IsEmpty)
+        foreach (var rune in shown.AsSpan().EnumerateRunes())
         {
-            _ = Rune.DecodeFromUtf16(rest, out var rune, out var consumed);
             AppendEscaped(text, rune);
-            rest = rest[consumed..];
         }
 
         return text.ToString();
@@ -312,10 +266,5 @@ internal static class FailureMessage
 
                 break;
         }
-    }
-
-    private static string QuoteForCommand(string path)
-    {
-        return path.AsSpan().ContainsAnyExcept(BareCharacters) ? $"\"{path}\"" : path;
     }
 }

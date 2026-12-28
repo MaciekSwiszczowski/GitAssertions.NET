@@ -18,4 +18,4 @@ Message:
 NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
   tools/bin/ (1 file)
 Fix (the files stay on disk), then commit:
-  git rm -r --cached -- tools/bin/
+  git rm -r --cached -- :/tools/bin/

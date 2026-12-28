@@ -649,18 +649,20 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
   - **What is wrong.** A tracked file is replaced by a symbolic link of the same name. `git status` calls that a `typechange` (` T readme.txt` in the short form). libgit2 reports it as `TypeChangeInWorkdir`, which NoUnstagedChanges does not look at, so the check passes.
   - **What changes.** The check lists the file with a kind of its own, `typechange`, and the same Fix lines as `modified`. Spec first.
   - **Proof.** A snapshot test. It is skipped where `File.CreateSymbolicLink` is refused, as on Windows without Developer Mode.
-- [ ] **T9.39 The offered commands work in every folder.** Today they work only in the root of the repository.
-  - **What is wrong.** The paths in a command start at the root of the repository. Pasted in the subfolder `src`, the command fails, and nothing says why:
+- [x] **T9.39 The offered commands work in every folder.** A person or an agent can paste them into a terminal that is open in any folder of the repository, not only in its root.
+  - **What an offered command is.** When a check fails in a test, its message has a `Fix:` section with a command such as `git add -- src/a.cs`. Neither the library nor the test runs it. The person or the agent who reads the message may paste it into a terminal, and the library cannot know which one: Git Bash, cmd or PowerShell, open in any folder.
+  - **What was wrong.** The paths in a command started at the root of the repository. Pasted into a terminal in the subfolder `src`, the command failed, and nothing said why:
 
     ```text
     git add -- src/a.cs
     fatal: pathspec 'src/a.cs' did not match any files
     ```
 
-  - **What changes.** The path is written as `:/src/a.cs`, which git reads from the root in every folder ([pathspec](https://git-scm.com/docs/gitglossary)). Spec first. Tried with git 2.56:
+  - **What changed.** The path is written as `:/src/a.cs`, which git reads from the root in every folder ([pathspec](https://git-scm.com/docs/gitglossary)).
     - It works in `git add` from Git Bash, cmd and PowerShell, and in `git rm --cached`, `git restore` and `git check-ignore`.
+    - A path that begins with `-`, `_`, `,`, `=` or `@` is written with a second colon, `:/:_config.yml`. Without it git takes the character for more magic and stops: `fatal: Unimplemented pathspec magic '_' in ':/_config.yml'`.
     - `git mv` does not take it (`fatal: bad source`), so the `git mv` commands of T12.2 and T12.6 still work only in the root.
-  - **Proof.** A test with real Git runs an offered command in a subfolder. Most verified files change: read each diff.
+  - **Proof.** `OfferedCommandsTests` runs the command of each kind, for untracked, unstaged and ignored files, with real Git in a subfolder, on names that begin with a letter, a digit, and each punctuation character a command takes. Git then has nothing left to list.
 - [ ] **T9.40 The checks give git's answer on real repositories.** A test runs them on about 20 public repositories and lets git judge, which finds the cases that nobody thought of.
   - **What is wrong.** Our tests build small repositories, each around a case that someone knew. The [review](review-2026-12-25.md) ran the checks on 12 popular repositories by hand, and that is how T9.21 and T9.22 were found. Since then T9.22, T11.4 and T11.5 changed how the checks read the ignore rules and the disk, and nothing has repeated that run.
   - **What it needs first.** T9.21, T9.38, T9.39, T12.2 and T12.6, because each changes what a check says about an ordinary clone. T9.23, T9.24 and T9.32 can wait: a clone has no worktree inside it and no merge that stopped, so this test cannot reach them.
@@ -699,6 +701,24 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
 - [ ] **T9.42 The real repositories once more, just before 1.0 (after every other task before 1.0).** T9.40 then covers the code that is published.
   - **What changes.** The test of T9.40 runs twice: on the same commits as before, which shows what our changes did, and then on the newest commit of each repository, which brings files that the library has never seen. The new SHAs stay in the list.
   - **Proof.** Both runs pass on Windows and on WSL, and every difference found has its scenario, as in T9.40.
+- [ ] **T9.43 The tasks and the class comments give a newcomer the context (before T9.42).** Someone who opens one file, or one task, understands it without having seen the rest of the repository.
+  - **What is wrong.** Whoever wrote a text knew the context and left it out. The comment on `CommandPath` once began like this:
+
+    ```text
+    How a path is written in a fix command [...]. A person or an agent may paste the command into bash, PowerShell or
+    cmd, in any folder of the repository
+    ```
+
+    A reader who knows that the library runs in unit tests asks why anyone would paste anything. Nothing said that the command is text in the message of a failed test, that neither the library nor the test runs it, and that the reader of the message may run it in a terminal of their own.
+  - **What changes.** Every task in this file, ticked ones too, and the comment on every type in `src`, `tests` and `benchmarks` is read as if it were the first text of this repository that the reader sees. The missing context is added where one of these questions has no answer:
+    - What is this thing, and where does a user of the library, or a developer of it, meet it?
+    - Who does what: the library, the test, git, or the person or agent who reads the message?
+    - What does a word mean that is only used here, such as "offered command", "entry" or "healthy"? A task may leave a word to the table [Words used below](#words-used-below), which gets the missing ones. A comment says it in place.
+
+    Only what is missing is added, in a sentence or two, with an example where it says more than words. A text that answers the questions stays as it is. A comment still names no task, and points to a document only when the reader needs it. A statement that turns out to be wrong is corrected.
+  - **The rule for new texts.** "How a task is written" above, and `AGENTS.md` for comments, get these questions, so that the next text does not need the same repair.
+  - **In parts.** The tasks are one commit, and the comments go in batches of about 15 files, so that a person can read each diff.
+  - **Proof.** No code changes, only comments: the diffs show it, and the analyzer build and the tests pass. The report lists every type and every task that was read, and says which ones changed.
 
 ## Phase 11: Performance
 

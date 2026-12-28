@@ -6,4 +6,4 @@ Message:
 NoConflicts: 1 file has unresolved conflicts.
   conflicted: new.txt
 Fix: resolve the conflicts in each file, then run:
-  git add -- new.txt
+  git add -- :/new.txt

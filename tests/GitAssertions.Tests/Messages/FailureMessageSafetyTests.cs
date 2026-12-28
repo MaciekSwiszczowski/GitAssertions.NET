@@ -85,7 +85,7 @@ public sealed class FailureMessageSafetyTests
             $"  {path}{Lf}" +
             $"  {PlainPath}{Lf}" +
             $"Fix:{Lf}" +
-            $"  git add -- {PlainPath}{Lf}" +
+            $"  git add -- :/{PlainPath}{Lf}" +
             $"{UnsafeNote}{Lf}" +
             $"  {path}");
     }
@@ -117,7 +117,7 @@ public sealed class FailureMessageSafetyTests
             $"  {printed}{Lf}" +
             $"  {PlainPath}{Lf}" +
             $"Fix:{Lf}" +
-            $"  git add -- {PlainPath}{Lf}" +
+            $"  git add -- :/{PlainPath}{Lf}" +
             $"{UnsafeNote}{Lf}" +
             $"  {printed}");
     }
@@ -186,7 +186,7 @@ public sealed class FailureMessageSafetyTests
             $"  $(touch pwned)/ (3 files){Lf}" +
             $"  bin/ (12 files){Lf}" +
             $"Fix:{Lf}" +
-            $"  git rm -r --cached -- bin/{Lf}" +
+            $"  git rm -r --cached -- :/bin/{Lf}" +
             $"{UnsafeNote}{Lf}" +
             "  $(touch pwned)/");
     }
@@ -242,7 +242,7 @@ public sealed class FailureMessageSafetyTests
             $"  {Shortened}{Lf}" +
             $"  {PlainPath}{Lf}" +
             $"Fix:{Lf}" +
-            $"  git add -- {PlainPath}{Lf}" +
+            $"  git add -- :/{PlainPath}{Lf}" +
             $"{UnsafeNote}{Lf}" +
             $"  {Shortened}");
     }
@@ -271,7 +271,7 @@ public sealed class FailureMessageSafetyTests
             $"  {printed}{Lf}" +
             $"  {PlainPath}{Lf}" +
             $"Fix:{Lf}" +
-            $"  git add -- {PlainPath}{Lf}" +
+            $"  git add -- :/{PlainPath}{Lf}" +
             $"{UnsafeNote}{Lf}" +
             $"  {printed}");
     }
@@ -294,7 +294,7 @@ public sealed class FailureMessageSafetyTests
             $"  {path}{Lf}" +
             $"  {PlainPath}{Lf}" +
             $"Fix:{Lf}" +
-            $"  git add -- {path} {PlainPath}");
+            $"  git add -- :/{path} :/{PlainPath}");
     }
 
     // Trigger: A check reports eleven paths: ten unsafe ones whose entries print as 1,595 characters each, as long as

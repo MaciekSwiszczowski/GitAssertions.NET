@@ -22,6 +22,6 @@ Do not add their files to Git, even if another message offers git add.
 NoUntrackedFiles: 1 untracked file found.
   secrets/key.txt
 Fix:
-  git add -- secrets/key.txt
+  git add -- :/secrets/key.txt
 Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
 Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.

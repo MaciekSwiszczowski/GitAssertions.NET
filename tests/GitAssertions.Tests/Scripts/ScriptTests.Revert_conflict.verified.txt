@@ -19,7 +19,7 @@ Message:
 NoConflicts: 1 file has unresolved conflicts.
   conflicted: readme.txt
 Fix: resolve the conflicts in each file, then run:
-  git add -- readme.txt
+  git add -- :/readme.txt
 
 NoOperationInProgress: a revert is in progress.
 Fix: once any conflicts are resolved and staged, run:
