@@ -1,6 +1,6 @@
 using GitAssertions.Tests.Infrastructure;
 
-namespace GitAssertions.Tests.Messages;
+namespace GitAssertions.Tests.Fixes;
 
 /// <summary>
 /// Pins that a command offered by a failure message does its work in a subfolder of the repository. Such a command,
@@ -78,16 +78,16 @@ public sealed class OfferedCommandsTests
         (await repo.GitAsync("diff", "--name-only")).ShouldBeEmpty();
     }
 
-    // Trigger: Files are committed and a rule for all of them comes later. An agent works in src and pastes the offered
-    //          git rm --cached there, which takes files and whole folders.
+    // Trigger: Files are staged in a new repository without a commit, and a rule for all of them comes later. An agent
+    //          works in src and pastes the offered git rm --cached there, which takes files and whole folders.
     // Behavior: Git stops tracking every file that a rule matches, those in the folders included.
     // Assertion: git ls-files lists no tracked file that a rule matches.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task NoTrackedIgnoredFiles_CommandRunInSubfolder_UntracksEveryFile()
     {
         // Arrange
-        using var repo = TempRepo.Create();
-        AddFiles(repo).Stage(Paths).Commit().AddGitIgnore("*");
+        using var repo = TempRepo.CreateUnborn();
+        AddFiles(repo).Stage(Paths).AddGitIgnore("*");
         var message = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles().Message;
 
         // Act
@@ -95,6 +95,49 @@ public sealed class OfferedCommandsTests
 
         // Assert
         (await repo.GitAsync("ls-files", "--cached", "--ignored", "--exclude-standard")).ShouldBeEmpty();
+    }
+
+    // Trigger: Files are committed and a rule for all of them comes later. An agent works in src and pastes the offered
+    //          git check-ignore there, which takes files and whole folders.
+    // Behavior: Git reads each path from the root of the repository, and names the rule that matches it.
+    // Assertion: Git prints the rule in line 1 of .gitignore for each of the 13 entries: docs/ is one for its two
+    //            files, and readme.txt is from the first commit.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_CheckIgnoreRunInSubfolder_NamesTheRuleOfEveryPath()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        AddFiles(repo).Stage(Paths).Commit().AddGitIgnore("*");
+        var message = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles().Message;
+
+        // Act
+        var output = await RunOfferedCommandAsync(repo, message);
+
+        // Assert
+        output.Split(Lf, StringSplitOptions.RemoveEmptyEntries)
+            .Count(static line => line.StartsWith(".gitignore:1:*", StringComparison.Ordinal))
+            .ShouldBe(13, output);
+    }
+
+    // Trigger: bin/ is committed and ignored afterwards, and then deleted from the disk. An agent pastes the offered
+    //          git check-ignore.
+    // Behavior: The rule bin/ matches only a folder, and nothing on disk says that bin was one. The slash at the end of
+    //           the path does, so git names the rule.
+    // Assertion: Git prints line 1 of .gitignore, the rule bin/, for the path :/bin/.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_CheckIgnoreForFolderGoneFromDisk_NamesTheRule()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.AddFile("src/a.cs").AddFile("bin/app.dll").Stage("src/a.cs", "bin/app.dll").Commit().AddGitIgnore("bin/");
+        Directory.Delete(Path.Combine(repo.Root, "bin"), recursive: true);
+        var message = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles().Message;
+
+        // Act
+        var output = await RunOfferedCommandAsync(repo, message);
+
+        // Assert
+        output.ShouldBe($".gitignore:1:bin/\t:/bin/{Lf}");
     }
 
     private static TempRepo AddFiles(TempRepo repo)
@@ -108,10 +151,10 @@ public sealed class OfferedCommandsTests
     }
 
     /// <summary>
-    /// Runs the only command line of <paramref name="message"/> in <see cref="Subfolder"/>, as printed, and fails with
-    /// what git said when git refuses it.
+    /// Runs the only command line of <paramref name="message"/> in <see cref="Subfolder"/>, as printed, and returns
+    /// what git printed. It fails with what git said when git refuses the command.
     /// </summary>
-    private static async Task RunOfferedCommandAsync(TempRepo repo, string message)
+    private static async Task<string> RunOfferedCommandAsync(TempRepo repo, string message)
     {
         const string commandStart = "  git ";
         var command = message.Split(Lf)
@@ -124,5 +167,6 @@ public sealed class OfferedCommandsTests
             TestContext.Current.CancellationToken);
 
         run.ExitCode.ShouldBe(0, run.StandardError);
+        return run.StandardOutput;
     }
 }

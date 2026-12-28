@@ -17,5 +17,7 @@ Message:
 
 NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
   bin/app.dll
-Fix (the files stay on disk), then commit:
-  git rm -r --cached -- :/bin/app.dll
+See which rule matches:
+  git check-ignore -v --no-index -- :/bin/app.dll
+If it belongs in the repository, keep it: add !/bin/app.dll to .gitignore, below that rule.
+Or stop tracking it with git rm --cached, then commit. The next pull deletes it from everyone else's disk, so an agent may need a person to confirm it.

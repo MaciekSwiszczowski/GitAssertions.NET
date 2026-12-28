@@ -1,7 +1,10 @@
 using System.Globalization;
 
+using GitAssertions.Fixes;
 using GitAssertions.Messages;
 using GitAssertions.WorkingTree;
+
+using LibGit2Sharp;
 
 namespace GitAssertions.Checks;
 
@@ -17,21 +20,17 @@ namespace GitAssertions.Checks;
 /// differently from Git, the check makes up for it (<see cref="DroppedIgnoreRules"/>,
 /// <see cref="IgnoredFolders"/>).</item>
 /// <item>A folder that is itself ignored is one entry, which is one line of the failure message, with its file count:
-/// <c>bin/ (12 files)</c>. The command that the message offers, <c>git rm -r --cached</c>, untracks the whole folder.
-/// That never untracks a file the message did not count, because every tracked file in an ignored folder is
-/// reported.</item>
+/// <c>bin/ (12 files)</c>. A command that the message offers takes the whole folder. For <c>git rm -r --cached</c> that
+/// never untracks a file the message did not count, because every tracked file in an ignored folder is reported.</item>
 /// <item>With <c>bin/*</c> and <c>!bin/keep.txt</c> the folder is not ignored, only what is inside it, so its files are
 /// entries of their own.</item>
+/// <item>What the message advises depends on whether the file is committed, so the check looks it up in HEAD
+/// (<see cref="NoTrackedIgnoredFilesFixes"/>).</item>
 /// </list>
 /// </summary>
 internal static class NoTrackedIgnoredFilesCheck
 {
     private const string Rule = "NoTrackedIgnoredFiles";
-
-    private static readonly IReadOnlyList<FixStep> Fixes =
-    [
-        FixStep.WithPaths("Fix (the files stay on disk), then commit:", "git rm -r --cached"),
-    ];
 
     public static CheckResult Run(RepositoryContents contents)
     {
@@ -64,27 +63,59 @@ internal static class NoTrackedIgnoredFilesCheck
             return CheckResult.Healthy(Rule);
         }
 
-        var groupedFileCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-        List<FailureEntry> failures = [];
+        var (entries, committed) = Group(ignored, ignoredFolders, repository.Head.Tip);
+        var summary = entries.Count == 1
+            ? "1 tracked path matches ignore rules."
+            : string.Create(CultureInfo.InvariantCulture, $"{entries.Count} tracked paths match ignore rules.");
+
+        return CheckResult.Failing(Rule, summary, entries, NoTrackedIgnoredFilesFixes.For(committed), ignored);
+    }
+
+    /// <summary>
+    /// The entries for the ignored files: one for each topmost ignored folder, and one for each file in no such folder.
+    /// The second list holds those of them that are committed, which means that <paramref name="head"/> holds the file,
+    /// or at least one file of the folder. In a new repository there is no commit yet, so <paramref name="head"/> is
+    /// null and nothing is committed.
+    /// </summary>
+    private static (List<FailureEntry> Entries, HashSet<FailureEntry> Committed) Group(
+        string[] ignored,
+        IgnoredFolders ignoredFolders,
+        Commit? head)
+    {
+        List<FailureEntry> entries = [];
+        HashSet<FailureEntry> committed = [];
+        var folders = new Dictionary<string, (int FileCount, bool IsCommitted)>(StringComparer.Ordinal);
         foreach (var path in ignored)
         {
             var folder = ignoredFolders.TopmostAbove(path);
             if (folder is null)
             {
-                failures.Add(FailureEntry.Path(path));
+                Add(FailureEntry.Path(path), IsInHead(path));
             }
             else
             {
-                groupedFileCounts[folder] = groupedFileCounts.GetValueOrDefault(folder) + 1;
+                // One committed file is enough to make the folder committed, so HEAD is not asked about the rest.
+                var (fileCount, isCommitted) = folders.GetValueOrDefault(folder);
+                folders[folder] = (fileCount + 1, isCommitted || IsInHead(path));
             }
         }
 
-        failures.AddRange(groupedFileCounts.Select(static group => FailureEntry.Folder(group.Key, group.Value)));
+        foreach (var (folder, (fileCount, isCommitted)) in folders)
+        {
+            Add(FailureEntry.Folder(folder, fileCount), isCommitted);
+        }
 
-        var summary = failures.Count == 1
-            ? "1 tracked path matches ignore rules."
-            : string.Create(CultureInfo.InvariantCulture, $"{failures.Count} tracked paths match ignore rules.");
+        return (entries, committed);
 
-        return CheckResult.Failing(Rule, summary, failures, Fixes, ignored);
+        bool IsInHead(string path) => head?[path] is not null;
+
+        void Add(FailureEntry entry, bool isCommitted)
+        {
+            entries.Add(entry);
+            if (isCommitted)
+            {
+                committed.Add(entry);
+            }
+        }
     }
 }

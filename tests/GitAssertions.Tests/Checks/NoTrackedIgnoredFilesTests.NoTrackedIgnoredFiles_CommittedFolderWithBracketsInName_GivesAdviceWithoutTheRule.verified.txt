@@ -1,0 +1,11 @@
+﻿Rule: NoTrackedIgnoredFiles
+IsHealthy: False
+Files (1):
+  app/[id]/bin/run.txt
+Message:
+NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
+  app/[id]/bin/ (1 file)
+If it belongs in the repository, keep it: add a ! rule for it to .gitignore, below the rule that matches it.
+Or stop tracking it with git rm --cached, then commit. The next pull deletes it from everyone else's disk, so an agent may need a person to confirm it.
+Not included in the commands above because the path contains characters that are unsafe in a shell; handle it by hand:
+  app/[id]/bin/

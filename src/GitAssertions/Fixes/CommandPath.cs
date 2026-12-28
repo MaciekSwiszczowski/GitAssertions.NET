@@ -1,7 +1,7 @@
 using System.Buffers;
 using System.Text;
 
-namespace GitAssertions.Messages;
+namespace GitAssertions.Fixes;
 
 /// <summary>
 /// How a path is written in a fix command: which paths may go in (<see cref="IsShellSafe"/>), and in what form

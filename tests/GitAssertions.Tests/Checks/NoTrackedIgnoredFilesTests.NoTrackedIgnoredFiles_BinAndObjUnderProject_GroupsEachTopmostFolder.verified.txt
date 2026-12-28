@@ -8,5 +8,7 @@ Message:
 NoTrackedIgnoredFiles: 2 tracked paths match ignore rules.
   src/App/bin/ (2 files)
   src/App/obj/ (1 file)
-Fix (the files stay on disk), then commit:
-  git rm -r --cached -- :/src/App/bin/ :/src/App/obj/
+See which rule matches:
+  git check-ignore -v --no-index -- :/src/App/bin/ :/src/App/obj/
+If any of them belongs in the repository, keep it: add a ! rule for it to .gitignore, such as !/src/App/bin/, below the rule that matches it.
+Or stop tracking them with git rm --cached, then commit. The next pull deletes them from everyone else's disk, so an agent may need a person to confirm it.

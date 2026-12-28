@@ -91,7 +91,8 @@ public sealed class NoTrackedIgnoredFilesTests
 
     // Trigger: debug.log was committed, and a *.log rule was added to .gitignore afterwards.
     // Behavior: An ignore rule does not untrack a file Git already tracks, so the check fails, lists the file, and
-    //           offers git rm --cached, which leaves it on disk.
+    //           says how to find the rule and keep the file. It gives no command that stops tracking it, because the
+    //           next pull would delete it from everyone else's disk.
     // Assertion: The snapshot lists debug.log in Files and the one-path message, in the singular.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task NoTrackedIgnoredFiles_FileCommittedBeforeIgnoreRule_FailsAndListsIt()
@@ -132,7 +133,7 @@ public sealed class NoTrackedIgnoredFilesTests
     // Trigger: A developer committed debug.log, ignored *.log afterwards, and then deleted the file on disk without
     //          staging the delete.
     // Behavior: The index still holds the file, so git ls-files -i -c lists it, and the check fails.
-    // Assertion: The snapshot lists debug.log and the untrack command, with the count in the singular.
+    // Assertion: The snapshot lists debug.log and the check-ignore command, with the count in the singular.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task NoTrackedIgnoredFiles_IgnoredFileDeletedFromDisk_FailsAndListsIt()
     {
@@ -151,7 +152,7 @@ public sealed class NoTrackedIgnoredFilesTests
     // Trigger: Twelve build files under bin/ and secrets.json were committed before .gitignore listed bin/ and
     //          secrets.json.
     // Behavior: The check fails and prints exactly the spec's NoTrackedIgnoredFiles example: bin/ is one entry that
-    //           counts its files, secrets.json is its own entry, and one command untracks both.
+    //           counts its files, secrets.json is its own entry, and one command shows the rules that match both.
     // Assertion: The snapshot's message is the spec example character for character, and Files lists all thirteen
     //            files, not the folder.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
@@ -395,6 +396,8 @@ public sealed class NoTrackedIgnoredFilesTests
     //          ignores bin/ again, and tools/bin/run.txt is tracked.
     // Behavior: The deepest .gitignore has the last word, so the file is ignored, and the check fails and lists it.
     // Assertion: The snapshot lists tools/bin/run.txt in Files, and tools/bin/ (1 file) as the one entry.
+    //            Known gap: the rule !/tools/bin/ that the message names keeps nothing here. It would have to be !/bin/ in
+    //            tools/.gitignore, the file that git check-ignore names.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task NoTrackedIgnoredFiles_FolderBroughtBackThenIgnoredDeeper_FailsAndListsIt()
     {
@@ -431,6 +434,91 @@ public sealed class NoTrackedIgnoredFilesTests
 
         // Assert
         await CheckResultSnapshot.Verify(result);
+    }
+
+    // Trigger: src/Debug/ holds source code and is committed, and a [Dd]ebug/ rule matches it. An agent then forces .env
+    //          past its own rule with git add -f and does not commit it.
+    // Behavior: Nobody else has .env, so the message offers to untrack it. Untracking src/Debug/ would delete it from
+    //           everyone else's disk, so the message says how to keep the folder, and no command untracks it.
+    // Assertion: The snapshot is the spec's example of a staged file and a committed folder: git rm takes .env alone,
+    //            and git check-ignore takes src/Debug alone.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_CommittedFolderAndStagedFile_GivesEachItsOwnAdvice()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.AddFile("src/Debug/DebugSink.cs").Stage("src/Debug/DebugSink.cs").Commit("Add the debug sink");
+        IgnoreAfterTheFact(repo, "[Dd]ebug/", ".env");
+        repo.AddFile(".env").StageForced(".env");
+
+        // Act
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
+
+        // Assert
+        await CheckResultSnapshot.Verify(result);
+    }
+
+    // Trigger: src/Debug/ is committed although a [Dd]ebug/ rule matches it, and an agent forces a new file into it with
+    //          git add -f and does not commit it.
+    // Behavior: The folder is one entry, and a command would take all of it, the committed file too. So it counts as
+    //           committed, and no command untracks it.
+    // Assertion: The snapshot lists src/Debug/ (2 files) with the advice for a committed folder, and holds no git rm
+    //            command.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_FolderWithCommittedAndStagedFile_CountsAsCommitted()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.AddFile("src/Debug/DebugSink.cs").Stage("src/Debug/DebugSink.cs").Commit("Add the debug sink");
+        IgnoreAfterTheFact(repo, "[Dd]ebug/");
+        repo.AddFile("src/Debug/New.cs").StageForced("src/Debug/New.cs");
+
+        // Act
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
+
+        // Assert
+        await CheckResultSnapshot.Verify(result);
+    }
+
+    // Trigger: app/[id]/bin/, in a folder named as web frameworks name a route, is committed, and a bin/ rule matches it.
+    // Behavior: In a .gitignore, [id] matches one letter and not the folder of that name, so a rule with the path as it
+    //           is would keep nothing. The message says to add a rule, and does not write it.
+    // Assertion: The snapshot has the sentence without a rule in it, no command, and the note that names the folder.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_CommittedFolderWithBracketsInName_GivesAdviceWithoutTheRule()
+    {
+        // Arrange
+        // https://git-scm.com/docs/gitignore: the range notation, such as [a-zA-Z], matches one character in the range.
+        using var repo = TempRepo.Create();
+        repo.AddFile("app/[id]/bin/run.txt").Stage("app/[id]/bin/run.txt").Commit("Add a tool");
+        IgnoreAfterTheFact(repo, "bin/");
+
+        // Act
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
+
+        // Assert
+        await CheckResultSnapshot.Verify(result);
+    }
+
+    // Trigger: src/Debug/ holds source code and is committed, a [Dd]ebug/ rule matches it, and an agent follows the
+    //          message: it adds the rule that the message names to .gitignore, below the one that matches.
+    // Behavior: The folder is not ignored any more, and the check passes.
+    // Assertion: The shared healthy snapshot: a healthy result with no files.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_AdviceToKeepCommittedFolderFollowed_IsHealthy()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.AddFile("src/Debug/DebugSink.cs").Stage("src/Debug/DebugSink.cs").Commit("Add the debug sink");
+        IgnoreAfterTheFact(repo, "[Dd]ebug/");
+        var message = GitAssert.Open(repo.Root).NoTrackedIgnoredFiles().Message;
+        repo.AddGitIgnore(message.Split("keep it: add ")[1].Split(" to .gitignore")[0]);
+
+        // Act
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
+
+        // Assert
+        await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
     }
 
     // Trigger: notes.tmp was committed, and the rule *.tmp sits only in .git/info/exclude, this clone's own ignore file.

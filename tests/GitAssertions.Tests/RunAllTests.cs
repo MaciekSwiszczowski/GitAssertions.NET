@@ -1,3 +1,4 @@
+using GitAssertions.Fixes;
 using GitAssertions.Messages;
 using GitAssertions.Tests.Infrastructure;
 

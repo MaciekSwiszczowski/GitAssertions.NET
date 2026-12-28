@@ -153,8 +153,10 @@ Each check's "Fix" below is the suggestion printed in its failure message, not s
    - Fix: `git switch <expected-branch>`.
    - Tests: matching branch passes; other branch fails and shows both names; not configured means the check is skipped; detached HEAD fails with a clear message.
 9. **NoTrackedIgnoredFiles**: no tracked files that match ignore rules. Detect: ask `repo.Ignore.IsPathIgnored` about the tracked files that [one walk over the working tree](#one-walk-over-the-working-tree) does not list, and about the folders above them (see [Ignore rules](#ignore-rules)). The check reads every ignore source that `git ls-files -i -c --exclude-standard` reads: the repository's `.gitignore` files, `.git/info/exclude`, and the file named by `core.excludesFile`.
-   - Fix: `git rm --cached <file>` (the file stays on disk), then commit. No line offers to keep a file tracked by changing the ignore rules: the right edit depends on which rule matched, which libgit2 does not report.
-   - Tests: a repository with no commits passes; tracked file not ignored passes; file committed before the ignore rule was added fails; file force-added with `git add -f` fails; an ignored file deleted from disk only fails; bin/ and obj/ folder content fails and is grouped by folder; negated rule (`!keep.txt`) passes; file in a folder that a `!` rule brings back passes, with the rule in the same `.gitignore` or in a nested one, and fails when a deeper `.gitignore` ignores it again; with `bin/*` and `!bin/keep.txt`, a tracked `bin/keep.txt` passes and a tracked `bin/app.dll` fails as an entry of its own, not grouped, because the folder itself is not ignored.
+   - Fix: it depends on whether HEAD holds the file.
+     - A file that is only staged: `git rm --cached <file>` (the file stays on disk), then commit. Nobody else has it, so this harms nobody.
+     - A committed file: the message gives a command that shows which rule matches, because libgit2 does not report it. Then it says how to keep the file, with a `!` rule, and how to stop tracking it. Often the rule is wrong and not the file, such as `[Dd]ebug/` for the source folder `src/Debug/`. Stopping is said in words only, because the next pull deletes the file from everyone else's disk.
+   - Tests: a repository with no commits passes; tracked file not ignored passes; file committed before the ignore rule was added fails; file force-added with `git add -f` fails; an ignored file deleted from disk only fails; bin/ and obj/ folder content fails and is grouped by folder; negated rule (`!keep.txt`) passes; file in a folder that a `!` rule brings back passes, with the rule in the same `.gitignore` or in a nested one, and fails when a deeper `.gitignore` ignores it again; a file that is staged and not committed is offered `git rm --cached` (also with real Git, as a script), a committed one is not, and with both in one result each gets its own advice; a file whose name cannot go into a rule as it is gets the advice without the rule; following the advice to keep a folder makes the check pass; the offered `git check-ignore` names the rule of a folder that is gone from disk; with `bin/*` and `!bin/keep.txt`, a tracked `bin/keep.txt` passes and a tracked `bin/app.dll` fails as an entry of its own, not grouped, because the folder itself is not ignored.
 10. **MustBeIgnored**: every path that the option of that name lists is ignored. It runs only in `RunAll`, and only when the option lists a path. Detect: ask `repo.Ignore.IsPathIgnored` about the path and the folders above it (see [Ignore rules](#ignore-rules)).
    - The check looks at the result and not at the edit. So it finds a removed rule, a deleted `.gitignore` and a new `!` rule alike, goes on failing after the edit is committed, and accepts another rule that ignores the same path. The path does not have to exist, so CI, where the folder is missing, gives the same answer.
    - A path that ends with a slash is a folder, and the check asks about a made-up file in it. So `secrets/*` with `!secrets/readme.md` passes, and `secrets/*.key` alone fails. A known gap, accepted: `secrets/*` with `!secrets/key.txt` passes too, because the check cannot tell which exception is meant. It fails when the option lists `secrets/key.txt` as well, and the rule `secrets/` has no such gap, because in Git nothing brings back a file whose folder is ignored. A folder written without the slash is read as a file when it is not on disk, and the rule `secrets/` does not match a file.
@@ -249,7 +251,7 @@ Or <destructive alternative>, if it is not needed. <It> cannot be undone, so an 
 - **Paths in a command** start with `:/`, which git reads from the root of the repository in every folder ([pathspec](https://git-scm.com/docs/gitglossary#Documentation/gitglossary.txt-pathspec)): `:/src/a.cs`. The entries above the command have no `:/`. A path whose first character is `-`, `_`, `,`, `=`, or `@` starts with `:/:` instead, e.g. `:/:_config.yml`. Git takes such a character after `:/` for more pathspec magic and stops with `fatal: Unimplemented pathspec magic '_'`; the second colon ends the magic. In the templates below, `<paths>` stands for paths written this way.
 - **`Or ...:`** zero or more alternatives, each with its own command line, or a plain sentence when there is no single command (e.g. editing .gitignore).
 - **A destructive alternative is said in words, never given as a command.** An alternative that cannot be undone, because Git never stored what it destroys (deleting untracked files, discarding unstaged changes), is always a sentence of the form of the last line of the template above, and always the last of the fixes. It names no command, so nothing can be pasted, and an agent told to make the checks pass is not pointed at a command, or at a broader one such as `git clean -fd`. It warns, and it leaves the decision to a person.
-- **Paths per command:** a command takes the paths of the listed entries it is right for, in entry order. A command that is wrong for a kind of entry leaves those out, and a command with no path left is left out with its label line. Today every command takes every entry.
+- **Paths per command:** a command takes the paths of the listed entries it is right for, in entry order. A command that is wrong for a kind of entry leaves those out, and a command with no path left is left out with its label line. So in NoTrackedIgnoredFiles `git rm` takes the staged entries, and `git check-ignore` the committed ones.
 - **Sentences per entry:** a sentence that holds for only some kinds of entry is printed only when some entry is of such a kind (the discard sentence of NoUnstagedChanges).
 - **Quoting:** a path goes into a command only if it is *shell-safe* (see [Shell-safe paths](#shell-safe-paths)). A shell-safe path is wrapped in double quotes when it contains anything other than ASCII letters and digits, `.`, `_`, `-`, and `/`, e.g. `":/docs/my notes.md"` or `":/docs/café.md"`: the quotes go around the `:/` too. The `:/` itself needs none. Inside double quotes, the allowed characters are literal in bash, PowerShell, and cmd.
 - **Unsafe paths:** a path that isn't shell-safe is still listed as an entry, in escaped form, but is left out of every command. After the commands, the message adds `Not included in the commands above because the path contains characters that are unsafe in a shell; handle it by hand:` followed by each such path, escaped and indented two spaces. If no listed path is shell-safe, the command lines are omitted and only this note is printed (a sentence-only fix line, which holds no command, stays). The note names only a path that a command with paths would have taken, so a check whose fixes take no paths prints none.
@@ -394,15 +396,37 @@ Fix: run "git status" to see how to finish or abort it.
 
 ### NoTrackedIgnoredFiles
 
-When a folder is itself ignored and every tracked file under it is ignored, the folder is one entry, `<folder>/ (<k> files)` (`(1 file)` for one), and the command removes it recursively. The entry is the topmost such folder, so `src/App/bin/` stands for everything under it. A folder that holds a tracked file the check does not report is never grouped, so the command never untracks a file the message did not list. Other files are listed one by one. `<n>` counts entries, a folder as one; `Files` holds every individual file.
+When a folder is itself ignored and every tracked file under it is ignored, the folder is one entry, `<folder>/ (<k> files)` (`(1 file)` for one), and the commands take the folder. The entry is the topmost such folder, so `src/App/bin/` stands for everything under it. A folder that holds a tracked file the check does not report is never grouped, so the command never untracks a file the message did not list. Other files are listed one by one. `<n>` counts entries, a folder as one; `Files` holds every individual file.
 
 ```text
 NoTrackedIgnoredFiles: <n> tracked path(s) match ignore rules.
   <path>
   <folder>/ (<k> files)
 Fix (the files stay on disk), then commit:
-  git rm -r --cached -- <paths and folders>
+  git rm -r --cached -- <staged paths and folders>
+See which rule matches:
+  git check-ignore -v --no-index -- <committed paths and folders>
+If it belongs in the repository, keep it: add !/<path> to .gitignore, below that rule.
+Or stop tracking it with git rm --cached, then commit. The next pull deletes it from everyone else's disk, so an agent may need a person to confirm it.
 ```
+
+An entry is **committed** when HEAD holds the file, or at least one of the files that a folder stands for. Otherwise it is **staged**. The `Fix` block is for the staged entries, and everything after it for the committed ones; a part with no entry is left out.
+
+- `git check-ignore` only reads, so pasting it blindly is safe. It answers with the file, the line and the rule: `.gitignore:1:[Dd]ebug/`. It gets a folder with its last slash. Without it, git would not know that a folder gone from disk was one, and would name no rule for it, because a rule such as `bin/` matches only a folder.
+- With several committed entries, the last two lines are:
+
+  ```text
+  If any of them belongs in the repository, keep it: add a ! rule for it to .gitignore, such as !/<path>, below the rule that matches it.
+  Or stop tracking them with git rm --cached, then commit. The next pull deletes them from everyone else's disk, so an agent may need a person to confirm it.
+  ```
+
+  `<path>` is the first of them that is shell-safe, in ordinal order.
+- Only a [shell-safe](#shell-safe-paths) path is written as a rule, because such a path holds no character that means something else in a `.gitignore`. When there is none, the rule is left out: `add a ! rule for it to .gitignore, below the rule that matches it.`
+
+Not covered, both rare:
+
+- When the rule is in a deeper `.gitignore`, such as `tools/.gitignore`, a `!` rule in the root one does not win. It has to go into the deeper file, with the path written from there: `!/bin/`, not `!/tools/bin/`.
+- "Committed" means in HEAD. A file that a merge in progress brings in from the other branch counts as staged, and so does a committed file renamed to an ignored path.
 
 Example:
 
@@ -410,8 +434,24 @@ Example:
 NoTrackedIgnoredFiles: 2 tracked paths match ignore rules.
   bin/ (12 files)
   secrets.json
+See which rule matches:
+  git check-ignore -v --no-index -- :/bin/ :/secrets.json
+If any of them belongs in the repository, keep it: add a ! rule for it to .gitignore, such as !/bin/, below the rule that matches it.
+Or stop tracking them with git rm --cached, then commit. The next pull deletes them from everyone else's disk, so an agent may need a person to confirm it.
+```
+
+Example with a staged file and a committed folder:
+
+```text
+NoTrackedIgnoredFiles: 2 tracked paths match ignore rules.
+  .env
+  src/Debug/ (1 file)
 Fix (the files stay on disk), then commit:
-  git rm -r --cached -- :/bin/ :/secrets.json
+  git rm -r --cached -- :/.env
+See which rule matches:
+  git check-ignore -v --no-index -- :/src/Debug/
+If it belongs in the repository, keep it: add !/src/Debug/ to .gitignore, below that rule.
+Or stop tracking it with git rm --cached, then commit. The next pull deletes it from everyone else's disk, so an agent may need a person to confirm it.
 ```
 
 ### MustBeIgnored
@@ -512,7 +552,7 @@ A person or an agent may paste a `Fix:` command straight into a shell. File name
 - A path is **shell-safe** when every character is a Unicode letter or digit, a space, or one of `. _ - / + , = @`. Anything else makes the path unsafe, including `:`, `$`, backtick, `"`, `'`, `%`, `!`, `^`, `&`, `|`, `;`, `<`, `>`, `(`, `)`, `*`, `?`, `[`, `]`, `{`, `}`, `#`, `~`, and every control or format character (Unicode categories Cc and Cf, which include newline, tab, ESC, and bidirectional overrides).
 - Only shell-safe paths appear in commands (see [Common format](#common-format)). Unsafe paths are never quoted or escaped into a command, because no single escaping is correct for bash, PowerShell, and cmd at once.
 - **Escaped display:** wherever a path is printed outside a command (entries and the unsafe-path note), control and format characters are replaced with escapes: `\n`, `\r`, `\t`, and `\u{XXXX}` for the rest (hex code point). A literal backslash is printed as `\\`. This keeps one path on one line and stops terminal escape sequences from reaching logs.
-- The rest of each message is fixed text from the templates, so paths are the only untrusted input.
+- The rest of each message is fixed text from the templates, so paths are the only untrusted input. A sentence that names a path, as in [NoTrackedIgnoredFiles](#notrackedignoredfiles), names only a shell-safe one.
 
 Example with one safe and one unsafe untracked file (the second name contains `$(...)` and a newline):
 

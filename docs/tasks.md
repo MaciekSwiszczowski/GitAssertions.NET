@@ -508,8 +508,8 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
 - [x] **T9.20 Release GitAssertions.Testing 0.1.0 to the local folder feed.** The second package can be tried in the same way as the first (T8.17).
   - Its tag is `testing-v0.1.0`, beside the library's `v0.3.0`, because each package has a version of its own. It was packed with `dotnet pack src/GitAssertions.Testing -c Release -p:Version=0.1.0 -o <folder>`.
   - Proof: a project that builds its test histories with git restores 0.1.0 from its `nuget-local/`, runs every git command through `GitCli`, and its tests pass.
-- [ ] **T9.21 The message also offers to keep a committed file that matches an ignore rule.** The only command offered today deletes the file from everyone else's disk.
-  - **What is wrong.** `src/Debug/` holds source code and is committed, and `.gitignore` has the usual rule `[Dd]ebug/`. The check says:
+- [x] **T9.21 The message also offers to keep a committed file that matches an ignore rule.** The only command it offered deletes the file from everyone else's disk.
+  - **What was wrong.** `src/Debug/` holds source code and is committed, and `.gitignore` has the usual rule `[Dd]ebug/`. The check said:
 
     ```text
     NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
@@ -519,20 +519,25 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     ```
 
     The files stay on disk only for the person who runs this. Once it is committed, the next `git pull` deletes them for everyone else. And often the rule is wrong, not the file: 8 of 12 popular .NET repositories with a clean `git status` fail this check, and on Serilog the command would stop tracking a source file ([review](review-2026-12-25.md)).
-  - **What changes.** For a committed file, the message shows how to find the rule and how to keep the file, and says in words how to stop tracking it. Spec first (NoTrackedIgnoredFiles, which says today that no line offers to keep a file):
+  - **What changed.** For a committed file, the message shows how to find the rule and how to keep the file, and says in words how to stop tracking it (`NoTrackedIgnoredFilesFixes`):
 
     ```text
     NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
       src/Debug/ (1 file)
     See which rule matches:
-      git check-ignore -v --no-index -- :/src/Debug
+      git check-ignore -v --no-index -- :/src/Debug/
     If it belongs in the repository, keep it: add !/src/Debug/ to .gitignore, below that rule.
     Or stop tracking it with git rm --cached, then commit. The next pull deletes it from everyone else's disk, so an agent may need a person to confirm it.
     ```
 
-    - `git check-ignore` answers with the file, the line and the rule: `.gitignore:1:[Dd]ebug/`. It gets the folder without its last slash: with the slash, git named a blank line of a `.gitignore` that has CRLF line endings.
-    - A file that is staged and not committed yet keeps today's command, which harms nobody.
-  - **Proof.** Snapshot tests: a committed file, a committed folder, and a committed and a staged one together. The staged file by itself is a script, `Force_added_file_left_staged`: `git add -f .env` past a rule, and no commit. Both tests of a forced file commit it today, so neither would notice if the check began to wait for the commit, and the secret would be in the history by then. One more test follows the advice for `src/Debug/` and is healthy after it, which T9.22 made possible: libgit2 alone drops this `!` rule.
+    - `git check-ignore` answers with the file, the line and the rule: `.gitignore:1:[Dd]ebug/`. It gets the folder with its last slash, so that it names the rule also when the folder is gone from disk. The review wanted the slash left out, because git had named a blank line of a `.gitignore` with CRLF line endings. That did not happen again with git 2.56.0 or 2.34.1.
+    - A file that is staged and not committed yet keeps the old command, which harms nobody. A folder with a committed file in it counts as committed.
+    - With several committed entries, the message gives one rule as an example, so that the reader decides about each.
+  - **Not covered,** as the spec says: a rule in a deeper `.gitignore`, which a `!` rule in the root one does not beat, and a file that a merge brings in, or a committed one renamed to an ignored path, which count as staged.
+  - **Proof.** Snapshot tests: a committed file, a committed folder, a committed and a staged one together, a folder with both in it, and a name with brackets, which is not written as a rule.
+    - The staged file by itself is a script, `Force_added_file_left_staged`: `git add -f .env` past a rule, and no commit. The older tests of a forced file commit it, so none would notice if the check began to wait for the commit, and the secret would be in the history by then.
+    - One test follows the advice for `src/Debug/` and is healthy after it, which T9.22 made possible: libgit2 alone drops this `!` rule.
+    - Real git runs both commands as printed, in a subfolder, and names the rule of a folder that is gone from disk.
 - [x] **T9.22 Give dropped `!` rules back.** A tracked file in a folder that a `!` rule brings back is no longer reported by mistake, and a new file there is no longer missed.
   - **What was wrong.** These two rules ignore every `bin` folder but `tools/bin`:
 

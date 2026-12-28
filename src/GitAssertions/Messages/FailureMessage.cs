@@ -1,5 +1,7 @@
 using System.Globalization;
 
+using GitAssertions.Fixes;
+
 namespace GitAssertions.Messages;
 
 /// <summary>
@@ -26,9 +28,10 @@ namespace GitAssertions.Messages;
 /// <see cref="MessageLimit"/> characters. The format is defined, with examples, in docs/specification.md (Common
 /// format).
 /// <para>
-/// Paths are the only untrusted input; the rest of a message is fixed text. A file name can come from outside the
-/// repository's commits, such as a download, an unpacked archive, or generated output, and a person or an agent may
-/// paste a fix command into a shell. So:
+/// Paths are the only untrusted input; the rest of a message is fixed text, except that a sentence may name a
+/// shell-safe path (<see cref="NoTrackedIgnoredFilesFixes"/>). A file name can come from outside the repository's
+/// commits, such as a download, an unpacked archive, or generated output, and a person or an agent may paste a fix
+/// command into a shell. So:
 /// </para>
 /// <list type="bullet">
 /// <item>A path goes into a command only when it is shell-safe, which means safe to paste into bash, PowerShell and cmd

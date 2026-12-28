@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
 
+using GitAssertions.Fixes;
+
 namespace GitAssertions.Messages;
 
 /// <summary>

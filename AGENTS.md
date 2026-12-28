@@ -145,6 +145,8 @@ editing the test, and the guard would be gone without anyone deciding it (2026-1
 
 - the root: every public type, in the namespace `GitAssertions`, and `LineBreak`, which more than one folder uses;
 - `Checks`: one class for each check, and `AllChecks`, which runs them for `RunAll`;
+- `Fixes`: what a failing check advises, and how a command in it is written. A check whose advice outgrows its class
+  gets a `<Check>Fixes` class here;
 - `Messages`: what prints the message of a failing check, and the message of `RunAll`;
 - `WorkingTree`: what the checks read from a repository and its ignore rules.
 

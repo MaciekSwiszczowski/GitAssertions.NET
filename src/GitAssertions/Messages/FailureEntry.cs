@@ -46,7 +46,7 @@ internal sealed class FailureEntry
     /// <summary>
     /// A folder that stands for <paramref name="fileCount"/> files, printed <c>bin/ (12 files)</c> or
     /// <c>bin/ (1 file)</c>. <paramref name="folder"/> ends with a slash, and is the only path the commands take, so
-    /// one command untracks everything the count includes.
+    /// one command covers everything the count includes.
     /// </summary>
     public static FailureEntry Folder(string folder, int fileCount)
     {

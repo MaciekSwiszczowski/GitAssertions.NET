@@ -1,6 +1,7 @@
-using GitAssertions.Messages;
+using GitAssertions.Fixes;
+using GitAssertions.Tests.Messages;
 
-namespace GitAssertions.Tests.Messages;
+namespace GitAssertions.Tests.Fixes;
 
 /// <summary>
 /// Pins which paths may go into a fix command (<see cref="CommandPath.IsShellSafe"/>), and how they are written there
