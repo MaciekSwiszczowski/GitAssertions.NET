@@ -3,8 +3,10 @@ using GitAssertions.Tests.Infrastructure;
 namespace GitAssertions.Tests.Messages;
 
 /// <summary>
-/// Pins that a command offered by a failure message does its work in a subfolder of the repository. Each test takes the
-/// command out of a real message, runs it as printed with real git in <c>src</c>, and asks git what is left to fix.
+/// Pins that a command offered by a failure message does its work in a subfolder of the repository. Such a command,
+/// <c>git add -- :/src/a.cs</c> for example, is text that the reader of the message may paste into a terminal, open in
+/// any folder. Each test takes the command out of a real message, runs it as printed with real git in <c>src</c>, and
+/// asks git what is left to fix.
 /// </summary>
 /// <remarks>
 /// These are value tests, not snapshots: the check runs only to print the command, and the check tests pin its message.

@@ -5,9 +5,10 @@ using Meziantou.Framework;
 namespace GitAssertions.Tests.Infrastructure;
 
 /// <summary>
-/// A throwaway Git repository in its own folder under the temp path, holding one commit on <see cref="MainBranch"/>.
-/// The scenario helpers return the instance so a test can chain them. Dispose releases the repository handle and
-/// deletes the folder.
+/// A throwaway Git repository for a test, in its own folder under the temp path. <see cref="Create"/> makes it with one
+/// commit on <see cref="MainBranch"/>, and <see cref="CreateUnborn"/> with none. The scenario helpers, such as
+/// <see cref="Stage"/>, do what a person would do with git. They return the instance so a test can chain them:
+/// <c>repo.AddFile("a.txt").Stage("a.txt").Commit()</c>. Dispose releases the repository handle and deletes the folder.
 /// </summary>
 internal sealed class TempRepo : IDisposable
 {

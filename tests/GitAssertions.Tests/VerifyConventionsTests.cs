@@ -1,8 +1,9 @@
 namespace GitAssertions.Tests;
 
 /// <summary>
-/// Pins the repository settings Verify's snapshot files depend on: .gitattributes keeps them LF on checkout, and
-/// .editorconfig keeps an editor from adding a final newline, dropping the BOM, or trimming trailing whitespace.
+/// Pins the repository settings that the <c>.verified.txt</c> files depend on. Verify, the snapshot library of these
+/// tests, compares the results with those files. .gitattributes keeps them LF on checkout, and .editorconfig keeps an
+/// editor from adding a final newline, dropping the BOM, or trimming trailing whitespace.
 /// </summary>
 public sealed class VerifyConventionsTests
 {

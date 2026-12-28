@@ -7,9 +7,9 @@ namespace GitAssertions.Tests.Infrastructure;
 
 /// <summary>
 /// The snapshot every check test ends in. A <see cref="CheckResult"/>, or the <see cref="RunAllResult"/> of RunAll, is
-/// rendered as text (<see cref="SnapshotText"/>) and compared with a reviewed <c>.verified.txt</c> file beside the
-/// test class. One file pins the whole result, so a change to a message is one reviewed diff, not a hunt through
-/// string literals.
+/// rendered as text (<see cref="SnapshotText"/>). Verify, the snapshot library of these tests, compares it with a
+/// reviewed <c>.verified.txt</c> file beside the test class, the verified file. One file pins the whole result, so a
+/// change to a message is one reviewed diff, not a hunt through string literals.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">

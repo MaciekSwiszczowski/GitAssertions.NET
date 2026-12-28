@@ -11,8 +11,11 @@ namespace GitAssertions.Tests;
 /// <remarks>
 /// Two ways to break this are known. The checks open the repository a second time with an index file that does not
 /// exist, and that file must never come into being. And reading the status can rewrite the index, as <c>git status</c>
-/// does, to remember the new timestamp of a file whose content is the same. The control test proves that the
-/// repository here holds such a file: without one, the safety test would pass for nothing.
+/// does, to remember the new timestamp of a file whose content is the same.
+/// <para>
+/// The safety test runs the checks. The control test runs none: it lets real git rewrite the index, which proves that
+/// the repository here holds such a file. Without one, the safety test would pass for nothing.
+/// </para>
 /// <para>
 /// These are value tests, not snapshots: the safety test runs the checks only to drive the library, and asserts
 /// nothing about their results, which the check tests pin.

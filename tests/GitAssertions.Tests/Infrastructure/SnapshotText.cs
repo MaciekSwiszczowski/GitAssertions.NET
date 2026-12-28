@@ -4,8 +4,9 @@ using System.Text;
 namespace GitAssertions.Tests.Infrastructure;
 
 /// <summary>
-/// Prints a result as the text of a verified file: a <see cref="CheckResult"/>, a <see cref="RunAllResult"/>, or git's
-/// own answers above a script's result. A change here changes every verified file of that kind.
+/// Prints a result as the text of a verified file, the <c>.verified.txt</c> file that a snapshot test compares it with
+/// (<see cref="CheckResultSnapshot"/>). The result is a <see cref="CheckResult"/>, a <see cref="RunAllResult"/>, or
+/// git's own answers above a script's result. A change here changes every verified file of that kind.
 /// </summary>
 internal static class SnapshotText
 {

@@ -2,9 +2,10 @@ namespace GitAssertions.Tests.Infrastructure;
 
 /// <summary>
 /// Plays a script, a text file that builds a repository line by line with the real git CLI, so an end-to-end scenario
-/// reads as the commands a person would type. Every instruction but <c>git</c> runs in this process, so a script needs
-/// no shell and nothing installed on the build machine; real shell syntax (<c>&gt;</c>, <c>&gt;&gt;</c>, globbing) is
-/// not parsed, and <c>bin/*</c> is just a word. A line is one of:
+/// reads as the commands a person would type. <see cref="Scripts.ScriptTests"/> plays every script in its folder.
+/// Every instruction but <c>git</c> runs in this process, so a script needs no shell and nothing installed on the build
+/// machine; real shell syntax (<c>&gt;</c>, <c>&gt;&gt;</c>, globbing) is not parsed, and <c>bin/*</c> is just a word.
+/// A line is one of:
 /// <list type="bullet">
 /// <item><c>git &lt;arguments&gt;</c>: runs git in the folder (<see cref="GitCli.RunLineAsync"/>), with the arguments
 /// exactly as written. A failing command does not stop the script; the snapshot of the result says what is

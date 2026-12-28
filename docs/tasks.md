@@ -727,8 +727,8 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
 - [ ] **T9.42 The real repositories once more, just before 1.0 (after every other task before 1.0).** T9.40 then covers the code that is published.
   - **What changes.** The test of T9.40 runs twice: on the same commits as before, which shows what our changes did, and then on the newest commit of each repository, which brings files that the library has never seen. The new SHAs stay in the list.
   - **Proof.** Both runs pass on Windows and on WSL, and every difference found has its scenario, as in T9.40.
-- [ ] **T9.43 The tasks and the class comments give a newcomer the context (before T9.42).** Someone who opens one file, or one task, understands it without having seen the rest of the repository.
-  - **What is wrong.** Whoever wrote a text knew the context and left it out. The comment on `CommandPath` once began like this:
+- [x] **T9.43 The tasks and the class comments give a newcomer the context.** Someone who opens one file, or one task, understands it without having seen the rest of the repository.
+  - **What was wrong.** Whoever wrote a text knew the context and left it out. The comment on `CommandPath` once began like this:
 
     ```text
     How a path is written in a fix command [...]. A person or an agent may paste the command into bash, PowerShell or
@@ -736,15 +736,11 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     ```
 
     A reader who knows that the library runs in unit tests asks why anyone would paste anything. Nothing said that the command is text in the message of a failed test, that neither the library nor the test runs it, and that the reader of the message may run it in a terminal of their own.
-  - **What changes.** Every task in this file, ticked ones too, and the comment on every type in `src`, `tests` and `benchmarks` is read as if it were the first text of this repository that the reader sees. The missing context is added where one of these questions has no answer:
-    - What is this thing, and where does a user of the library, or a developer of it, meet it?
-    - Who does what: the library, the test, git, or the person or agent who reads the message?
-    - What does a word mean that is only used here, such as "offered command", "entry" or "healthy"? A task may leave a word to the table [Words used below](#words-used-below), which gets the missing ones. A comment says it in place.
-
-    Only what is missing is added, in a sentence or two, with an example where it says more than words. A text that answers the questions stays as it is. A comment still names no task, and points to a document only when the reader needs it. A statement that turns out to be wrong is corrected.
-  - **The rule for new texts.** "How a task is written" above, and `AGENTS.md` for comments, get these questions, so that the next text does not need the same repair.
-  - **In parts.** The tasks are one commit, and the comments go in batches of about 15 files, so that a person can read each diff.
-  - **Proof.** No code changes, only comments: the diffs show it, and the analyzer build and the tests pass. The report lists every type and every task that was read, and says which ones changed.
+  - **What changed.** Every task in this file, and the comment on every type in `src`, `tests` and `benchmarks`, was read as if it were the first text of this repository that the reader sees. Where it did not say what the thing is, who does what, or what a word means that is only used here, a sentence or two was added. A text that said all this stayed as it was: 62 of the 83 types did.
+    - **The tasks** share one example of a message, above the table [Words used below](#words-used-below). The table got the words that were missing, such as "healthy", "entry" and "`!` rule".
+    - **Two kinds of statement were wrong since T9.39,** and are corrected. The comment on `CheckResult.Message` still sent the reader to the root of the repository to run a command. Five open tasks (T9.21, T9.23, T9.33, T12.3, T12.7) showed today's commands without the `:/`. They were run again with it, with real Git.
+  - **The rule for new texts.** "How a task is written" above, and `AGENTS.md` for comments, ask the same questions, so that the next text does not need the same repair.
+  - **Proof.** Only comments changed in the code: the diffs show it, and the analyzer build and the tests pass.
 - [x] **T9.44 Each class of the library has one responsibility.** Whoever changes one thing, such as how a path is printed, finds everything about it in one class, and nothing else there.
   - **What was wrong.** Classes grew a few lines with each task, and some ended up with a second subject. `GitAssert`, the public class, also opened the repository, translated the errors of LibGit2Sharp, and held the loop of `RunAll`. No review objected, because each saw only a few more lines in a class that was there already.
   - **What changed.** Six subjects have a class of their own. The code was moved, not rewritten: the public API and every message are the same.

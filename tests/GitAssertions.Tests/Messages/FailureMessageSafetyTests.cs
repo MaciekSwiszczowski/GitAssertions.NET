@@ -3,8 +3,9 @@ using GitAssertions.Messages;
 namespace GitAssertions.Tests.Messages;
 
 /// <summary>
-/// Pins what a failure message does with an unsafe file name and with too much text. The rules are the same for every
-/// check:
+/// Pins what a failure message does with an unsafe file name and with too much text. A name such as
+/// <c>$(touch pwned).txt</c> is unsafe because the message offers commands with file names in them, and its reader may
+/// paste one into a shell. The rules are the same for every check:
 /// <list type="bullet">
 /// <item>A name with a shell character stays out of every command, and a note names it.</item>
 /// <item>A control or format character prints escaped, so an entry stays on one line.</item>
