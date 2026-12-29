@@ -941,7 +941,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
 
 Goal: `Open` and `RunAll` together take 32 ms instead of 81 on this repository, and 0.9 s instead of 17.9 on 100,000 files, with LibGit2Sharp's public API alone. Then stop. The [review](review-2026-12-25.md) has the numbers, and the ideas it measured and rejected, with the reasons: ReadyToRun, native calls of our own, `FrozenSet`, a cache between runs, a second thread.
 
-T11.3 to T11.5 and T11.11 make the library faster. T11.9 is about GitAssertions.Testing, the package that runs real Git for tests.
+T11.3 to T11.5, T11.11 and T11.12 make the library faster. T11.9 is about GitAssertions.Testing, the package that runs real Git for tests.
 
 - [x] **T11.1 A benchmark project.** Every later task can show its numbers before and after, measured in the same way.
   - **What changed.** `GitAssertions.Benchmarks`, with BenchmarkDotNet, measures `Open`, each check and `RunAll`, on generated repositories of 200 and of 10,000 tracked files. It is built with the solution, and run by hand and not in CI.
@@ -1120,6 +1120,24 @@ T11.3 to T11.5 and T11.11 make the library faster. T11.9 is about GitAssertions.
     - **One run of the first round does not count.** NoUntrackedFiles on 10,000 files took 381 after the change, first call, and 200 warm, while other programs kept the machine busy. The second round did not repeat it.
     - **Two checks allocate a little more** when called by themselves, because of the objects for the paths.
   - **What is left.** On 10,000 files, about 7 of the 9.1 MB are objects that LibGit2Sharp makes, and most of the time is libgit2 reading the disk. More work on strings would gain little.
+- [ ] **T11.12 The second walk goes only through the folders that a `!` rule brings back (after T9.52).** On a large repository with such a rule, `RunAll` takes less than half as long.
+  - **What is wrong.** The first walk runs without the `!` rules that libgit2 drops (T9.22, T11.4). When a dropped rule brings one ignored path back, the library walks the whole repository again, with the rules in memory, and then every question about a file is dearer. `dotnet/runtime` has such a rule, `!src/coreclr/debug`, so for one folder with 270 files the library goes through all 58,000 again. `RunAll` takes about 16 s there on two processor cores, and most of that is the second walk.
+  - **What changes.** `WorkingTreeWalk` keeps the files that the first walk found, and adds those of a second walk that goes only through what came back. libgit2 takes the paths to walk (`StatusOptions.PathSpec`), as plain names and not as patterns (`DisablePathSpecMatch`).
+    - That is enough, because without the dropped rules libgit2 ignores too much and never too little. So a file that the first walk missed can only be in something that it ignored.
+    - A rule that ends in a backslash or a tab breaks that (T9.52). A repository with one still gets the walk over everything.
+    - The spec (the walk, "Dropped `!` rules") says so.
+  - **Tried out** on the 21 clones of T9.40, in a scratch program, in ms. Four of them need a second walk, and both ways gave the same files on each. Other programs were running, so the times are rough:
+
+    | | Files | First walk | Second walk, everything | Second walk, only what came back |
+    |---|---|---|---|---|
+    | `dotnet/runtime` | 57,918 | 6,819 | 11,619 | 107 |
+    | `microsoft/vscode` | 21,771 | 2,529 | 2,875 | 6 |
+    | `python/cpython` | 5,783 | 511 | 553 | 15 |
+    | `dotnet/BenchmarkDotNet` | 1,575 | 233 | 197 | 5 |
+
+  - **Proof.**
+    - **The same answers.** No verified file changes, and `WorkingTreeWalkTests`, the random tests of ignore rules and the test on real repositories pass. New tests: a folder that comes back and still holds an ignored file, two folders that come back, and one whose name is a pattern, such as `[id]/`.
+    - **The benchmark**, before and after, on a repository where a `!` rule brings a folder back.
 
 ## Phase 12: Options and file names
 
