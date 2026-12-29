@@ -1,7 +1,7 @@
+using GitAssertions.Findings;
 using GitAssertions.Fixes;
-using GitAssertions.Messages;
 
-namespace GitAssertions.Tests.Messages;
+namespace GitAssertions.Tests.FailureMessages;
 
 /// <summary>
 /// Pins what a failure message does with an unsafe file name and with too much text. A name such as
@@ -134,7 +134,7 @@ public sealed class FailureMessageSafetyTests
         var result = CheckResult.Failing(
             Rule,
             Summary,
-            [FailureEntry.Path(new GitPath("$(touch pwned).txt")), FailureEntry.Path(new GitPath("a;b.txt"))],
+            [Finding.Of(new GitPath("$(touch pwned).txt")), Finding.Of(new GitPath("a;b.txt"))],
             [FixStep.WithPaths("Fix:", "git add"), FixStep.WithPaths("Or stop tracking them:", "git rm --cached")],
             [new GitPath("$(touch pwned).txt"), new GitPath("a;b.txt")]);
 
@@ -159,7 +159,7 @@ public sealed class FailureMessageSafetyTests
         var result = CheckResult.Failing(
             Rule,
             Summary,
-            [FailureEntry.Path(new GitPath("a;b.txt"))],
+            [Finding.Of(new GitPath("a;b.txt"))],
             [FixStep.WithCommand("Fix:", "git commit")],
             [new GitPath("a;b.txt")]);
 
@@ -182,7 +182,7 @@ public sealed class FailureMessageSafetyTests
         var result = CheckResult.Failing(
             Rule,
             Summary,
-            [FailureEntry.Folder(new GitPath("$(touch pwned)/"), 3), FailureEntry.Folder(new GitPath("bin/"), 12)],
+            [Finding.Folder(new GitPath("$(touch pwned)/"), 3), Finding.Folder(new GitPath("bin/"), 12)],
             [FixStep.WithPaths("Fix:", "git rm -r --cached")],
             [new GitPath("$(touch pwned)/a.txt"), new GitPath("bin/b.txt")]);
 
@@ -358,7 +358,7 @@ public sealed class FailureMessageSafetyTests
     {
         GitPath[] files = [.. paths.Select(static path => new GitPath(path))];
         return CheckResult.Failing(
-            Rule, Summary, [.. files.Select(FailureEntry.Path)], [FixStep.WithPaths("Fix:", "git add")], files);
+            Rule, Summary, [.. files.Select(Finding.Of)], [FixStep.WithPaths("Fix:", "git add")], files);
     }
 
     /// <summary>
@@ -394,6 +394,6 @@ public sealed class FailureMessageSafetyTests
             .. "abcdefghij".Select(static letter => new GitPath(new string('‮', 199) + letter)),
             new GitPath(new string('z', lastPathLength)),
         ];
-        return CheckResult.Failing(Rule, summary, [.. paths.Select(FailureEntry.Path)], [], paths);
+        return CheckResult.Failing(Rule, summary, [.. paths.Select(Finding.Of)], [], paths);
     }
 }

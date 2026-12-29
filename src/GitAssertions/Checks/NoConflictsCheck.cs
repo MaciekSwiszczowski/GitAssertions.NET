@@ -1,7 +1,7 @@
 using System.Globalization;
 
+using GitAssertions.Findings;
 using GitAssertions.Fixes;
-using GitAssertions.Messages;
 
 using LibGit2Sharp;
 
@@ -38,8 +38,8 @@ internal static class NoConflictsCheck
             ? "1 file has unresolved conflicts."
             : string.Create(CultureInfo.InvariantCulture, $"{paths.Length} files have unresolved conflicts.");
 
-        FailureEntry[] entries = [.. paths.Select(static path => FailureEntry.Change(EntryKind.Conflicted, path))];
-        return CheckResult.Failing(Rule, summary, entries, Fixes, paths);
+        Finding[] findings = [.. paths.Select(static path => Finding.Change(FindingKind.Conflicted, path))];
+        return CheckResult.Failing(Rule, summary, findings, Fixes, paths);
     }
 
     /// <summary>

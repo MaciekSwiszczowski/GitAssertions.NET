@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace GitAssertions.Messages;
+namespace GitAssertions.FailureMessages;
 
 /// <summary>
 /// Prints <see cref="RunAllResult.Message"/>, the one text about all checks of a run: how many failed, which were

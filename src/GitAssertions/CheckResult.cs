@@ -1,5 +1,6 @@
+using GitAssertions.FailureMessages;
+using GitAssertions.Findings;
 using GitAssertions.Fixes;
-using GitAssertions.Messages;
 
 namespace GitAssertions;
 
@@ -52,17 +53,17 @@ public sealed class CheckResult
 
     /// <summary>
     /// The result of a check that found something wrong. <paramref name="summary"/> is the rest of the first line,
-    /// with the count, such as <c>2 untracked files found.</c>. <see cref="FailureMessage"/> prints the entries and
+    /// with the count, such as <c>2 untracked files found.</c>. <see cref="FailureMessage"/> prints the findings and
     /// the fix blocks; <paramref name="files"/> becomes <see cref="Files"/>.
     /// </summary>
     internal static CheckResult Failing(
         string rule,
         string summary,
-        IReadOnlyList<FailureEntry> entries,
+        IReadOnlyList<Finding> findings,
         IReadOnlyList<FixStep> fixes,
         IReadOnlyList<GitPath> files)
     {
-        var message = FailureMessage.Format(rule, summary, entries, fixes);
+        var message = FailureMessage.Format(rule, summary, findings, fixes);
 
         // A sorted copy: the caller's list may change later, and a read-only list cannot be cast back and edited.
         IReadOnlyList<string> sorted = [.. files.Order(GitPath.Ordinal).Select(static file => file.Value)];

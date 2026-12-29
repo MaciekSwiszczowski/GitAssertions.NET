@@ -1,4 +1,4 @@
-using GitAssertions.Messages;
+using GitAssertions.FailureMessages;
 
 namespace GitAssertions;
 

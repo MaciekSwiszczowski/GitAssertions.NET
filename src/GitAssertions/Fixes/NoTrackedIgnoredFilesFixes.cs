@@ -1,11 +1,11 @@
-using GitAssertions.Messages;
+using GitAssertions.Findings;
 
 namespace GitAssertions.Fixes;
 
 /// <summary>
 /// The advice in the message of a failing <see cref="GitAssert.NoTrackedIgnoredFiles"/>, which found files that Git
 /// tracks although an ignore rule matches them. The reader of the message, a person or an agent, follows it; the library
-/// changes nothing. The advice depends on whether an entry, one file or folder that the message lists, is committed:
+/// changes nothing. The advice depends on whether a finding, which is one file or one folder, is committed:
 /// <list type="bullet">
 /// <item>Only staged, such as <c>.env</c> after <c>git add -f</c>: nobody else has the file, so the message offers the
 /// command that stops tracking it.</item>
@@ -17,17 +17,20 @@ namespace GitAssertions.Fixes;
 internal static class NoTrackedIgnoredFilesFixes
 {
     /// <summary>
-    /// The blocks of the message after its entries: first for the staged entries, then for the committed ones.
+    /// The blocks of the message after the list of what was found: first for the staged findings, then for the
+    /// committed ones.
     /// </summary>
-    /// <param name="committed">The entries that are committed. Every other entry of the message is only staged.</param>
-    public static IReadOnlyList<FixStep> For(IReadOnlySet<FailureEntry> committed)
+    /// <param name="committed">
+    /// The findings that are committed. Every other finding of the check is only staged.
+    /// </param>
+    public static IReadOnlyList<FixStep> For(IReadOnlySet<Finding> committed)
     {
         return
         [
             FixStep.WithPaths(
                 "Fix (the files stay on disk), then commit:",
                 "git rm -r --cached",
-                entry => !committed.Contains(entry)),
+                finding => !committed.Contains(finding)),
 
             // --no-index, because git check-ignore otherwise says nothing about a tracked file.
             FixStep.WithPaths(
@@ -47,13 +50,13 @@ internal static class NoTrackedIgnoredFilesFixes
 
     /// <summary>
     /// How to keep a committed file: with a <c>!</c> rule, which brings back what an earlier rule ignores. The sentence
-    /// writes the rule out for one entry, and for several it gives the first as an example, so that the reader decides
-    /// about each. Only a shell-safe path is written as a rule: it is safe to print, and it holds none of the characters
-    /// that mean something else in a .gitignore, such as <c>*</c> and <c>[</c>.
+    /// writes the rule out for one finding, and for several it gives the first as an example, so that the reader
+    /// decides about each. Only a shell-safe path is written as a rule: it is safe to print, and it holds none of the
+    /// characters that mean something else in a .gitignore, such as <c>*</c> and <c>[</c>.
     /// </summary>
-    private static string KeepSentence(IReadOnlySet<FailureEntry> committed)
+    private static string KeepSentence(IReadOnlySet<Finding> committed)
     {
-        var path = committed.Select(static entry => entry.EntryPath)
+        var path = committed.Select(static finding => finding.Path)
             .Where(CommandPath.IsShellSafe)
             .Order(GitPath.Ordinal)
             .Select(static path => path.Value)

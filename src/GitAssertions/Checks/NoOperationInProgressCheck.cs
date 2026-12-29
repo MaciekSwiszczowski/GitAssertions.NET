@@ -43,7 +43,7 @@ internal static class NoOperationInProgressCheck
             return CheckResult.Failing(
                 Rule,
                 "a bisect is in progress.",
-                entries: [],
+                findings: [],
                 [FixStep.WithCommand("Fix: to end it and return to where you started, run:", "git bisect reset")],
                 files: []);
         }
@@ -56,7 +56,7 @@ internal static class NoOperationInProgressCheck
             return CheckResult.Failing(
                 Rule,
                 $"a Git operation ({operation}) is in progress.",
-                entries: [],
+                findings: [],
                 [FixStep.TextOnly("Fix: run \"git status\" to see how to finish or abort it.")],
                 files: []);
         }
@@ -64,7 +64,7 @@ internal static class NoOperationInProgressCheck
         return CheckResult.Failing(
             Rule,
             $"a {command} is in progress.",
-            entries: [],
+            findings: [],
             [
                 FixStep.WithCommand(
                     "Fix: once any conflicts are resolved and staged, run:",

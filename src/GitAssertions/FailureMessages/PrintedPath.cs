@@ -1,9 +1,10 @@
 using System.Globalization;
 using System.Text;
 
+using GitAssertions.Findings;
 using GitAssertions.Fixes;
 
-namespace GitAssertions.Messages;
+namespace GitAssertions.FailureMessages;
 
 /// <summary>
 /// How a path is printed for a reader in the message of a failing check: in the list of files, and in the note about
@@ -41,6 +42,15 @@ internal static class PrintedPath
         }
 
         return text.ToString();
+    }
+
+    /// <summary>
+    /// The path of <paramref name="finding"/> as printed, or all of them when it has several:
+    /// <c>Notes.txt and notes.txt</c>.
+    /// </summary>
+    public static string FormatAll(Finding finding)
+    {
+        return string.Join(" and ", finding.OtherPaths.Prepend(finding.Path).Select(Format));
     }
 
     private static string Shorten(string path)

@@ -1,14 +1,15 @@
+using GitAssertions.Findings;
 using GitAssertions.Fixes;
 
-namespace GitAssertions.Messages;
+namespace GitAssertions.FailureMessages;
 
 /// <summary>
 /// Prints the part of a failing check's message that says what to do, from <c>Fix:</c> on. The check gives the steps
 /// (<see cref="FixStep"/>), and this class decides which of them are printed, and which paths go into a command:
 /// <list type="bullet">
-/// <item>A command takes the paths of the listed entries it is right for, which is every one unless the step says
+/// <item>A command takes the paths of the listed findings it is right for, which is every one unless the step says
 /// otherwise (<see cref="FixStep.AppliesTo"/>).</item>
-/// <item>A sentence is left out when it is right for none of the entries.</item>
+/// <item>A sentence is left out when it is right for none of the findings.</item>
 /// <item>A note at the end names each path a command had to leave out, when there is one.</item>
 /// </list>
 /// <para>
@@ -36,16 +37,16 @@ internal static class FixBlocks
         "handle it by hand:";
 
     /// <summary>The lines of the fix blocks and of the note, in the order of the message.</summary>
-    /// <param name="listed">The entries that the message lists, in that order. Only these go into commands.</param>
-    /// <param name="entries">Everything the check found.</param>
+    /// <param name="listed">The findings that the message lists, in that order. Only these go into commands.</param>
+    /// <param name="findings">Everything the check found.</param>
     /// <param name="fixes">The blocks, in the order of the message.</param>
     public static List<string> Format(
-        FailureEntry[] listed,
-        IReadOnlyList<FailureEntry> entries,
+        Finding[] listed,
+        IReadOnlyList<Finding> findings,
         IReadOnlyList<FixStep> fixes)
     {
         List<string> lines = [];
-        AddFixes(lines, listed, entries, fixes);
+        AddFixes(lines, listed, findings, fixes);
         AddUnsafePathNote(lines, listed, fixes);
         return lines;
     }
@@ -53,8 +54,8 @@ internal static class FixBlocks
     /// <summary>Adds the fix blocks, each a label and the commands under it, or only a sentence.</summary>
     private static void AddFixes(
         List<string> lines,
-        FailureEntry[] listed,
-        IReadOnlyList<FailureEntry> entries,
+        Finding[] listed,
+        IReadOnlyList<Finding> findings,
         IReadOnlyList<FixStep> fixes)
     {
         foreach (var fix in fixes)
@@ -73,9 +74,9 @@ internal static class FixBlocks
 
             if (!fix.TakesPaths)
             {
-                // A sentence made for some kinds of entry is printed when any entry is of such a kind. All entries
+                // A sentence made for some kinds of finding is printed when any finding is of such a kind. All of them
                 // count here, not only the 20 listed, because the sentence is about everything the check found.
-                if (fix.AppliesToAny(entries))
+                if (fix.AppliesToAny(findings))
                 {
                     lines.Add(fix.Label);
                     if (fix.Command is not null)
@@ -87,13 +88,13 @@ internal static class FixBlocks
                 continue;
             }
 
-            // A command takes the paths of the listed entries it is right for, and of those only the shell-safe ones.
+            // A command takes the paths of the listed findings it is right for, and of those only the shell-safe ones.
             // With none left it is not printed at all, label included: a label over no command would offer a fix that
             // does nothing.
             var commandPaths = string.Join(
                 ' ',
                 listed.Where(fix.AppliesTo)
-                    .Select(static entry => entry.EntryPath)
+                    .Select(static finding => finding.Path)
                     .Where(CommandPath.IsShellSafe)
                     .Select(CommandPath.Format));
             if (commandPaths.Length > 0)
@@ -106,21 +107,21 @@ internal static class FixBlocks
 
     /// <summary>
     /// Adds the note after the commands, which names each path that a command would have taken if it were shell-safe.
-    /// The path of an entry that no command is right for is not named, because the note says what is missing from the
+    /// The path of a finding that no command is right for is not named, because the note says what is missing from the
     /// commands above.
     /// </summary>
     private static void AddUnsafePathNote(
         List<string> lines,
-        IEnumerable<FailureEntry> listed,
+        IEnumerable<Finding> listed,
         IReadOnlyList<FixStep> fixes)
     {
         string[] unsafePaths =
         [
             .. listed
-                .Where(entry => fixes.Any(fix =>
-                    fix.CommandsFor is not null || (fix.TakesPaths && fix.AppliesTo(entry))))
-                .Where(static entry => !entry.OtherPaths.Prepend(entry.EntryPath).All(CommandPath.IsShellSafe))
-                .Select(static entry => FailureMessage.Indent + entry.PrintedPaths),
+                .Where(finding => fixes.Any(fix =>
+                    fix.CommandsFor is not null || (fix.TakesPaths && fix.AppliesTo(finding))))
+                .Where(static finding => !finding.OtherPaths.Prepend(finding.Path).All(CommandPath.IsShellSafe))
+                .Select(static finding => FailureMessage.Indent + PrintedPath.FormatAll(finding)),
         ];
 
         if (unsafePaths.Length > 0)

@@ -13,7 +13,6 @@ namespace GitAssertions.WorkingTree;
 internal sealed class TrackedNames
 {
     private readonly HashSet<GitPath> _files;
-
     private readonly HashSet<GitPath> _folders = [];
 
     /// <summary>
@@ -26,7 +25,7 @@ internal sealed class TrackedNames
     /// <param name="trackedPaths">The paths in the index. A conflicted file may be there more than once.</param>
     public TrackedNames(IEnumerable<GitPath> trackedPaths)
     {
-        _files = trackedPaths.ToHashSet();
+        _files = [.. trackedPaths];
         foreach (var file in _files)
         {
             // The folders above one that is there already are there too.
@@ -37,7 +36,8 @@ internal sealed class TrackedNames
             }
         }
 
-        _spellings = _files.Concat(_folders)
+        _spellings = _files
+            .Concat(_folders)
             .ToLookup(static name => name.WithoutSlash.Value, StringComparer.OrdinalIgnoreCase);
     }
 

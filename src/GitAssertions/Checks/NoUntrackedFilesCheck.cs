@@ -1,7 +1,7 @@
 using System.Globalization;
 
+using GitAssertions.Findings;
 using GitAssertions.Fixes;
-using GitAssertions.Messages;
 using GitAssertions.WorkingTree;
 
 namespace GitAssertions.Checks;
@@ -44,6 +44,6 @@ internal static class NoUntrackedFilesCheck
             ? "1 untracked file found."
             : string.Create(CultureInfo.InvariantCulture, $"{paths.Length} untracked files found.");
 
-        return CheckResult.Failing(Rule, summary, [.. paths.Select(FailureEntry.Path)], Fixes, paths);
+        return CheckResult.Failing(Rule, summary, [.. paths.Select(Finding.Of)], Fixes, paths);
     }
 }

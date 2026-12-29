@@ -1,10 +1,10 @@
-namespace GitAssertions.Messages;
+namespace GitAssertions.Findings;
 
 /// <summary>
-/// What happened to a file that the message of a failing check lists (<see cref="FailureEntry"/>). A check picks the
-/// kind, and may choose its advice by it. <see cref="FailureMessage"/> prints it in words: <c>modified: readme.txt</c>.
+/// What happened to the file of a <see cref="Finding"/>. A check picks the kind, and may choose its advice by it. The
+/// message of the failing check prints it in words, in front of the path: <c>modified: readme.txt</c>.
 /// </summary>
-internal enum EntryKind
+internal enum FindingKind
 {
     Modified,
 

@@ -1,7 +1,7 @@
+using GitAssertions.Findings;
 using GitAssertions.Fixes;
-using GitAssertions.Messages;
+using GitAssertions.Tests.FailureMessages;
 using GitAssertions.Tests.Fixes;
-using GitAssertions.Tests.Messages;
 
 namespace GitAssertions.Tests;
 
@@ -53,7 +53,7 @@ public sealed class CheckResultTests
     {
         // Act
         var result = CheckResult.Failing(
-            "SomeRule", "1 path found.", [FailureEntry.Path(new GitPath("a.txt"))], [FixStep.WithPaths("Fix:", "git add")],
+            "SomeRule", "1 path found.", [Finding.Of(new GitPath("a.txt"))], [FixStep.WithPaths("Fix:", "git add")],
             [new GitPath("a.txt")]);
 
         // Assert
@@ -79,7 +79,7 @@ public sealed class CheckResultTests
 
         // Act
         var result = CheckResult.Failing(
-            "SomeRule", "21 paths found.", [.. paths.Select(FailureEntry.Path)],
+            "SomeRule", "21 paths found.", [.. paths.Select(Finding.Of)],
             [FixStep.WithPaths("Fix:", "git add")], paths);
 
         // Assert
@@ -107,7 +107,7 @@ public sealed class CheckResultTests
 
         // Act
         var result = CheckResult.Failing(
-            "SomeRule", "20 paths found.", [.. paths.Select(FailureEntry.Path)],
+            "SomeRule", "20 paths found.", [.. paths.Select(Finding.Of)],
             [FixStep.WithPaths("Fix:", "git add")], paths);
 
         // Assert
@@ -127,7 +127,7 @@ public sealed class CheckResultTests
 
         // Act
         var result = CheckResult.Failing(
-            "SomeRule", "4 paths found.", [.. paths.Select(FailureEntry.Path)],
+            "SomeRule", "4 paths found.", [.. paths.Select(Finding.Of)],
             [FixStep.WithPaths("Fix:", "git add")], paths);
 
         // Assert
@@ -150,7 +150,7 @@ public sealed class CheckResultTests
     {
         // Arrange
         var result = CheckResult.Failing(
-            "SomeRule", "1 path found.", [FailureEntry.Path(new GitPath("a.txt"))],
+            "SomeRule", "1 path found.", [Finding.Of(new GitPath("a.txt"))],
             [FixStep.WithPaths("Fix:", "git add")], [new GitPath("a.txt")]);
         var files = (IList<string>)result.Files;
 

@@ -1,4 +1,4 @@
-using GitAssertions.Messages;
+using GitAssertions.Findings;
 using GitAssertions.WorkingTree;
 
 namespace GitAssertions.Fixes;
@@ -31,11 +31,11 @@ internal static class NoNameClashesFixes
     private const string LosesEdits =
         "This throws away unstaged edits to both, so an agent may need a person to confirm it:";
 
-    /// <summary>The blocks of the message after its entries.</summary>
-    /// <param name="clashes">Each entry of the message, with the clash it is about.</param>
+    /// <summary>The blocks of the message after the list of what was found.</summary>
+    /// <param name="clashes">Each finding of the check, with the clash it is about.</param>
     /// <param name="names">All tracked names, to find a file that can be moved.</param>
     public static IReadOnlyList<FixStep> For(
-        IReadOnlyDictionary<FailureEntry, NameClash> clashes,
+        IReadOnlyDictionary<Finding, NameClash> clashes,
         TrackedNames names)
     {
         return
@@ -43,18 +43,18 @@ internal static class NoNameClashesFixes
             FixStep.TextOnly("Windows, and macOS by default, take such names for one."),
             FixStep.WithCommandsFor(
                 $"Fix for two files: rename one of them, in the root of the repository. {LosesEdits}",
-                entry => RenameFile(clashes[entry])),
+                finding => RenameFile(clashes[finding])),
             FixStep.WithCommandsFor(
                 $"Fix for a file and a folder: rename the folder, in the root of the repository. {LosesEdits}",
-                entry => RenameFolder(clashes[entry])),
+                finding => RenameFolder(clashes[finding])),
             FixStep.TextOnly(
                 "Fix for two spellings of a folder: move the files of one to the other, one by one. " +
                 "Create a missing subfolder first. Never move a file to a name that is taken there, in any letter " +
                 "case: on Windows, Git replaces that file without a warning. Give it a new name instead.",
-                entry => clashes[entry].Files.Count == 0),
+                finding => clashes[finding].Files.Count == 0),
             FixStep.WithCommandsFor(
                 "For example, in the root of the repository:",
-                entry => MoveOneFile(clashes[entry], names)),
+                finding => MoveOneFile(clashes[finding], names)),
         ];
     }
 

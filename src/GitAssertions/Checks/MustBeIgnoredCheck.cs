@@ -1,7 +1,7 @@
 using System.Globalization;
 
+using GitAssertions.Findings;
 using GitAssertions.Fixes;
-using GitAssertions.Messages;
 using GitAssertions.WorkingTree;
 
 namespace GitAssertions.Checks;
@@ -50,6 +50,6 @@ internal static class MustBeIgnoredCheck
             ? "1 path is not ignored."
             : string.Create(CultureInfo.InvariantCulture, $"{notIgnored.Length} paths are not ignored.");
 
-        return CheckResult.Failing(Rule, summary, [.. notIgnored.Select(FailureEntry.Path)], Fixes, notIgnored);
+        return CheckResult.Failing(Rule, summary, [.. notIgnored.Select(Finding.Of)], Fixes, notIgnored);
     }
 }

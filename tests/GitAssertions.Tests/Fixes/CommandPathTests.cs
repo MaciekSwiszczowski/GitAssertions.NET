@@ -1,5 +1,5 @@
 using GitAssertions.Fixes;
-using GitAssertions.Tests.Messages;
+using GitAssertions.Tests.FailureMessages;
 
 namespace GitAssertions.Tests.Fixes;
 

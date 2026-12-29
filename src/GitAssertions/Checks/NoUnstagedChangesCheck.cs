@@ -1,7 +1,7 @@
 using System.Globalization;
 
+using GitAssertions.Findings;
 using GitAssertions.Fixes;
-using GitAssertions.Messages;
 using GitAssertions.WorkingTree;
 
 using LibGit2Sharp;
@@ -26,37 +26,38 @@ internal static class NoUnstagedChangesCheck
         FixStep.WithPaths("Fix:", "git add"),
 
         // Discarding edits cannot be undone, because Git never stored them. So it is said in words, last, and never
-        // given as a command. It is left out when every entry is an intent-to-add file: the index holds such a file
+        // given as a command. It is left out when every finding is an intent-to-add file: the index holds such a file
         // with no content, so discarding would empty it, and it would stay unstaged.
         FixStep.TextOnly(
             "Or discard the changes, if they are not needed. Discarding cannot be undone, " +
             "so an agent may need a person to confirm it.",
-            static entry => entry.Kind != EntryKind.IntentToAdd),
+            static finding => finding.Kind != FindingKind.IntentToAdd),
     ];
 
     public static CheckResult Run(Repository repository)
     {
-        FailureEntry[] entries =
+        Finding[] findings =
         [
             .. repository.RetrieveStatus(CreateStatusOptions())
-                .Select(entry => ToFailureEntry(repository, entry))
-                .OfType<FailureEntry>(),
+                .Select(entry => ToFinding(repository, entry))
+                .OfType<Finding>(),
         ];
 
-        if (entries.Length == 0)
+        if (findings.Length == 0)
         {
             return CheckResult.Healthy(Rule);
         }
 
-        var summary = entries.Length == 1
+        var summary = findings.Length == 1
             ? "1 file has unstaged changes."
-            : string.Create(CultureInfo.InvariantCulture, $"{entries.Length} files have unstaged changes.");
+            : string.Create(CultureInfo.InvariantCulture, $"{findings.Length} files have unstaged changes.");
 
-        return CheckResult.Failing(Rule, summary, entries, Fixes, [.. entries.Select(static entry => entry.EntryPath)]);
+        GitPath[] files = [.. findings.Select(static finding => finding.Path)];
+        return CheckResult.Failing(Rule, summary, findings, Fixes, files);
     }
 
     /// <summary>
-    /// The entry for an edit, a delete, or an intent-to-add file, and null for anything else this status reports:
+    /// The finding for an edit, a delete, or an intent-to-add file, and null for anything else this status reports:
     /// <list type="bullet">
     /// <item>a conflict, which <see cref="NoConflictsCheck"/> reports;</item>
     /// <item>a file replaced by one of another type, such as a symbolic link
@@ -64,17 +65,17 @@ internal static class NoUnstagedChangesCheck
     /// does.</item>
     /// </list>
     /// </summary>
-    private static FailureEntry? ToFailureEntry(Repository repository, StatusEntry entry)
+    private static Finding? ToFinding(Repository repository, StatusEntry entry)
     {
         var state = entry.State;
         var path = new GitPath(entry.FilePath);
         if (state.HasFlag(FileStatus.ModifiedInWorkdir))
         {
-            var kind = IntentToAdd.IsRecordedFor(repository, path) ? EntryKind.IntentToAdd : EntryKind.Modified;
-            return FailureEntry.Change(kind, path);
+            var kind = IntentToAdd.IsRecordedFor(repository, path) ? FindingKind.IntentToAdd : FindingKind.Modified;
+            return Finding.Change(kind, path);
         }
 
-        return state.HasFlag(FileStatus.DeletedFromWorkdir) ? FailureEntry.Change(EntryKind.Deleted, path) : null;
+        return state.HasFlag(FileStatus.DeletedFromWorkdir) ? Finding.Change(FindingKind.Deleted, path) : null;
     }
 
     /// <summary>

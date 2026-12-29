@@ -1,7 +1,7 @@
 using System.Globalization;
 
+using GitAssertions.Findings;
 using GitAssertions.Fixes;
-using GitAssertions.Messages;
 using GitAssertions.WorkingTree;
 
 namespace GitAssertions.Checks;
@@ -19,7 +19,7 @@ internal static class NoNameClashesCheck
     public static CheckResult Run(RepositoryContents contents)
     {
         var names = new TrackedNames(contents.TrackedPaths);
-        var clashes = names.FindClashes().ToDictionary(static clash => FailureEntry.Names(clash.Names));
+        var clashes = names.FindClashes().ToDictionary(static clash => Finding.Names(clash.Names));
         if (clashes.Count == 0)
         {
             return CheckResult.Healthy(Rule);

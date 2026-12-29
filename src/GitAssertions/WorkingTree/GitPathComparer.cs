@@ -26,19 +26,6 @@ internal sealed class GitPathComparer : IEqualityComparer<GitPath>
     /// Whether the two are one file to Git, which ignores the case of the letters A to Z only: <c>été.txt</c> is not
     /// the tracked file <c>Été.txt</c>, not even where the file system takes them for one file.
     /// </summary>
-    /// <remarks>
-    /// No method of .NET compares this way:
-    /// <list type="bullet">
-    /// <item>
-    /// <see cref="StringComparer.OrdinalIgnoreCase"/> ignores the case of every letter, so it would hide a file that
-    /// <c>git status</c> lists.
-    /// </item>
-    /// <item>
-    /// <c>Ascii.EqualsIgnoreCase</c> finds any two names with a letter such as <c>é</c> different, even <c>été.txt</c>
-    /// and <c>été.txt</c>, so a tracked file would be reported as untracked.
-    /// </item>
-    /// </list>
-    /// </remarks>
     public bool Equals(GitPath x, GitPath y)
     {
         var (name, otherName) = (x.Value, y.Value);

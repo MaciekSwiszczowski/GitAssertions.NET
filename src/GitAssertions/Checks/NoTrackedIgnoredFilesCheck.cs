@@ -1,7 +1,7 @@
 using System.Globalization;
 
+using GitAssertions.Findings;
 using GitAssertions.Fixes;
-using GitAssertions.Messages;
 using GitAssertions.WorkingTree;
 
 using LibGit2Sharp;
@@ -19,11 +19,11 @@ namespace GitAssertions.Checks;
 /// <item>A file a <c>!</c> rule brings back is not ignored, so it is not reported. Where libgit2 reads <c>!</c> rules
 /// differently from Git, the check makes up for it (<see cref="DroppedIgnoreRules"/>,
 /// <see cref="IgnoredFolders"/>).</item>
-/// <item>A folder that is itself ignored is one entry, which is one line of the failure message, with its file count:
+/// <item>A folder that is itself ignored is one finding, which is one line of the failure message, with its file count:
 /// <c>bin/ (12 files)</c>. A command that the message offers takes the whole folder. For <c>git rm -r --cached</c> that
 /// never untracks a file the message did not count, because every tracked file in an ignored folder is reported.</item>
 /// <item>With <c>bin/*</c> and <c>!bin/keep.txt</c> the folder is not ignored, only what is inside it, so its files are
-/// entries of their own.</item>
+/// findings of their own.</item>
 /// <item>What the message advises depends on whether the file is committed, so the check looks it up in HEAD
 /// (<see cref="NoTrackedIgnoredFilesFixes"/>).</item>
 /// </list>
@@ -63,27 +63,27 @@ internal static class NoTrackedIgnoredFilesCheck
             return CheckResult.Healthy(Rule);
         }
 
-        var (entries, committed) = Group(ignored, ignoredFolders, repository.Head.Tip);
-        var summary = entries.Count == 1
+        var (findings, committed) = Group(ignored, ignoredFolders, repository.Head.Tip);
+        var summary = findings.Count == 1
             ? "1 tracked path matches ignore rules."
-            : string.Create(CultureInfo.InvariantCulture, $"{entries.Count} tracked paths match ignore rules.");
+            : string.Create(CultureInfo.InvariantCulture, $"{findings.Count} tracked paths match ignore rules.");
 
-        return CheckResult.Failing(Rule, summary, entries, NoTrackedIgnoredFilesFixes.For(committed), ignored);
+        return CheckResult.Failing(Rule, summary, findings, NoTrackedIgnoredFilesFixes.For(committed), ignored);
     }
 
     /// <summary>
-    /// The entries for the ignored files: one for each topmost ignored folder, and one for each file in no such folder.
-    /// The second list holds those of them that are committed, which means that <paramref name="head"/> holds the file,
-    /// or at least one file of the folder. In a new repository there is no commit yet, so <paramref name="head"/> is
-    /// null and nothing is committed.
+    /// The findings for the ignored files: one for each topmost ignored folder, and one for each file in no such
+    /// folder. The second list holds those of them that are committed, which means that <paramref name="head"/> holds
+    /// the file, or at least one file of the folder. In a new repository there is no commit yet, so
+    /// <paramref name="head"/> is null and nothing is committed.
     /// </summary>
-    private static (List<FailureEntry> Entries, HashSet<FailureEntry> Committed) Group(
+    private static (List<Finding> Findings, HashSet<Finding> Committed) Group(
         GitPath[] ignored,
         IgnoredFolders ignoredFolders,
         Commit? head)
     {
-        List<FailureEntry> entries = [];
-        HashSet<FailureEntry> committed = [];
+        List<Finding> findings = [];
+        HashSet<Finding> committed = [];
         var folders = new Dictionary<GitPath, (int FileCount, bool IsCommitted)>();
         foreach (var path in ignored)
         {
@@ -95,25 +95,25 @@ internal static class NoTrackedIgnoredFilesCheck
             }
             else
             {
-                Add(FailureEntry.Path(path), IsInHead(path));
+                Add(Finding.Of(path), IsInHead(path));
             }
         }
 
         foreach (var (folder, (fileCount, isCommitted)) in folders)
         {
-            Add(FailureEntry.Folder(folder, fileCount), isCommitted);
+            Add(Finding.Folder(folder, fileCount), isCommitted);
         }
 
-        return (entries, committed);
+        return (findings, committed);
 
         bool IsInHead(GitPath path) => head?[path.Value] is not null;
 
-        void Add(FailureEntry entry, bool isCommitted)
+        void Add(Finding finding, bool isCommitted)
         {
-            entries.Add(entry);
+            findings.Add(finding);
             if (isCommitted)
             {
-                committed.Add(entry);
+                committed.Add(finding);
             }
         }
     }
