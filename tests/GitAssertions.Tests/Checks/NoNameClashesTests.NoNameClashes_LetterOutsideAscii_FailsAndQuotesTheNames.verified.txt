@@ -1,0 +1,12 @@
+﻿Rule: NoNameClashes
+IsHealthy: False
+Files (2):
+  É.txt
+  é.txt
+Message:
+NoNameClashes: 1 name is tracked in more than one letter case.
+  É.txt and é.txt
+Windows, and macOS by default, take such names for one.
+Fix for two files: rename one of them, in the root of the repository. This throws away unstaged edits to both, so an agent may need a person to confirm it:
+  git mv -- "É.txt" <new name>
+  git restore -- "é.txt" <new name>

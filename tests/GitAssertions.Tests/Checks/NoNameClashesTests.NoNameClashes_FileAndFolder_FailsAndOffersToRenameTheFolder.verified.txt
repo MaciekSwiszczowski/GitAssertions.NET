@@ -1,0 +1,13 @@
+﻿Rule: NoNameClashes
+IsHealthy: False
+Files (2):
+  Docs
+  docs/
+Message:
+NoNameClashes: 1 name is tracked in more than one letter case.
+  Docs and docs/
+Windows, and macOS by default, take such names for one.
+Fix for a file and a folder: rename the folder, in the root of the repository. This throws away unstaged edits to both, so an agent may need a person to confirm it:
+  git restore -- docs
+  git mv -- docs <new name>
+  git restore -- Docs <new name>

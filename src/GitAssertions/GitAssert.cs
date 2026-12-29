@@ -168,6 +168,27 @@ public sealed class GitAssert
     }
 
     /// <summary>
+    /// Checks that no two names Git tracks in one folder differ only in letter case. Linux keeps such names apart.
+    /// Windows, and macOS by default, take them for one, so a colleague there cannot work with them.
+    /// <list type="bullet">
+    /// <item>Two files, <c>Notes.txt</c> and <c>notes.txt</c>: on Windows one is missing, and Git shows a change that
+    /// nobody made.</item>
+    /// <item>A file <c>Docs</c> and a folder <c>docs/</c>: on Windows one of them is missing, and Git shows its files
+    /// as deleted.</item>
+    /// <item>One folder in two spellings, <c>Src/</c> and <c>src/</c>: on Windows the files of both are in one folder,
+    /// and Git says nothing. The failure lists the two spellings, and no file below them.</item>
+    /// </list>
+    /// The check reads only the names Git tracks, never the disk, so it gives the same answer on every system.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The repository cannot be read, for example because its folder was deleted after <see cref="Open"/>.
+    /// </exception>
+    public CheckResult NoNameClashes()
+    {
+        return Read(repository => NoNameClashesCheck.Run(new RepositoryContents(repository, _repoPath)));
+    }
+
+    /// <summary>
     /// Runs every check and reports every failure at once. The checks run one after another, in a fixed order, and each
     /// gives the answer it gives when it is called by itself. A failing check does not stop the checks after it, so one
     /// run names every broken rule. It is faster than calling the checks one by one, because it opens the repository

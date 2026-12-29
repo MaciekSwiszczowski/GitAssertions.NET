@@ -1,3 +1,5 @@
+using System.Text;
+
 using LibGit2Sharp;
 
 using Meziantou.Framework;
@@ -244,6 +246,21 @@ internal sealed class TempRepo : IDisposable
         Repo.Index.Add(Repo.Lookup<Blob>(Repo.Index[path].Id), path, Mode.ExecutableFile);
         Repo.Index.Write();
         return this;
+    }
+
+    /// <summary>
+    /// Puts files into the index without writing them to the disk, each with its own path as its content. So a scenario
+    /// can track two names that differ only in letter case, which a disk on Windows or macOS cannot hold. Real git does
+    /// it, because libgit2 replaces the one name by the other where <c>core.ignorecase</c> is set.
+    /// </summary>
+    public async Task TrackAsync(params string[] paths)
+    {
+        foreach (var path in paths)
+        {
+            using var content = new MemoryStream(Encoding.UTF8.GetBytes(path + Lf));
+            var blob = Repo.ObjectDatabase.CreateBlob(content);
+            await GitAsync("update-index", "--add", "--cacheinfo", $"100644,{blob.Sha},{path}");
+        }
     }
 
     /// <summary>

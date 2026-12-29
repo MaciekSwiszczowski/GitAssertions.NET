@@ -4,7 +4,7 @@
 git ls-files -i -c --exclude-standard:
 ---
 IsHealthy: False
-Results (5):
+Results (6):
   NoUntrackedFiles: IsHealthy False, Files (1):
     tmp/notes.txt
   NoUnstagedChanges: IsHealthy False, Files (1):
@@ -12,11 +12,12 @@ Results (5):
   NoConflicts: IsHealthy True, Files (0):
   NoOperationInProgress: IsHealthy True, Files (0):
   NoTrackedIgnoredFiles: IsHealthy True, Files (0):
+  NoNameClashes: IsHealthy True, Files (0):
 Failures (2):
   NoUntrackedFiles
   NoUnstagedChanges
 Message:
-2 of 5 Git checks failed.
+2 of 6 Git checks failed.
 
 NoUntrackedFiles: 1 untracked file found.
   tmp/notes.txt

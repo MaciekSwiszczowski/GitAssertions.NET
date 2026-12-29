@@ -1,0 +1,5 @@
+﻿Rule: NoNameClashes
+IsHealthy: True
+Files (0):
+Message:
+NoNameClashes: OK.

@@ -39,7 +39,7 @@ public sealed class RunAllResult
     public bool IsHealthy => Failures.Count == 0;
 
     /// <summary>
-    /// <c>All Git checks passed.</c> when healthy. Otherwise a header, such as <c>2 of 5 Git checks failed.</c>, then
+    /// <c>All Git checks passed.</c> when healthy. Otherwise a header, such as <c>2 of 6 Git checks failed.</c>, then
     /// the <see cref="CheckResult.Message"/> of each failing check, unchanged and in the order of
     /// <see cref="Results"/>, with a blank line before each. Fix commands are suggestions: read one before running it.
     /// <para>

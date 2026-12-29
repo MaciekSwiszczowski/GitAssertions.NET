@@ -958,7 +958,7 @@ Linux keeps `Notes.txt` and `notes.txt` as two files. Windows, and macOS by defa
     RunAllResult all = git.RunAll(new RunAllOptions { Skip = [GitCheck.NoNameClashes] });
     ```
 
-    - `GitCheck` is an enum with a member for every check, so a typo does not compile. `NoNameClashes` joins it with T12.2.
+    - `GitCheck` is an enum with a member for every check, so a typo does not compile. `NoNameClashes` joined it with T12.2.
     - `RunAll()` still runs every check, and a check that is called by itself always runs.
     - Other options can be added after 1.0 without breaking a caller (T13.5).
     - The message names the skipped checks, healthy or not, so a skip is never silent. `Results` leaves them out, and the header counts only the checks that ran.
@@ -966,7 +966,7 @@ Linux keeps `Notes.txt` and `notes.txt` as two files. Windows, and macOS by defa
     - A failure message never suggests skipping: an agent told to make the tests green would do that first. The README explains the option instead.
     - Spec first (Public API, RunAll message, Configuration).
   - **Proof.** Tests: one check skipped, with a healthy and with a failing result; every check skipped; and every check that `RunAll` runs has its enum member.
-- [ ] **T12.2 A check for names that differ only in letter case, NoNameClashes.** A developer on Linux learns in their own test run that a colleague on Windows cannot work with these files.
+- [x] **T12.2 A check for names that differ only in letter case, NoNameClashes.** A developer on Linux learns in their own test run that a colleague on Windows cannot work with these files.
   - **What is wrong.** On Linux both names exist, and `RunAll` is healthy. A Windows disk holds only one of them, and so does a macOS disk by default:
 
     | Tracked | What happens on Windows |
@@ -976,13 +976,16 @@ Linux keeps `Notes.txt` and `notes.txt` as two files. Windows, and macOS by defa
     | `src/a.txt` and `Src/b.txt`, one folder spelled in two ways | Both files are in one folder. Git says nothing, on any system. |
 
     It takes no odd command to get there: when two branches each add one spelling, Git merges them without a conflict.
-  - **What changes.** A new check fails for all three. Spec first.
+  - **What changed.** A new check, in `RunAll` by default, fails for all three.
     - The folder fails even when nobody uses Windows, because such names confuse people. It is rare: of 50 popular .NET repositories, two have such a folder, and none has two such files.
     - The check reads only the names in the index and never the disk, so every system gives the same answer. It compares them with `OrdinalIgnoreCase`. Two spellings of a folder are one entry, without the files below it.
-    - The Fix has to work on every system. These commands did, on Windows and Linux:
-      - For two files: `git mv -- Notes.txt <new name>`, then `git restore -- <new name> notes.txt`. The second throws away unstaged edits, so the message says so.
-      - For a folder: `git mv -- Src/b.txt src/`, file by file. Moving a whole subfolder, `git mv -- Src/sub src/`, fails on Windows.
-  - **Proof.** Snapshot tests: the three cases above, two names with a letter outside ASCII (`É.txt` and `é.txt`), and a healthy repository. A Windows disk cannot hold both names, so the tests add them with `git update-index --add --cacheinfo`.
+    - Names clash only inside one folder. So below two spellings of a folder nothing is compared: a file that both hold, `Src/a.txt` and `src/a.txt`, shows up as the two folders.
+    - The Fix works on every system, tried with git 2.56 on Windows and 2.34 on Linux. It runs in the root of the repository, because `git mv` takes no path that starts with `:/`.
+      - For two files: `git mv -- Notes.txt <new name>`, then `git restore -- notes.txt <new name>`. The second throws away unstaged edits, so the message says so. The new name comes last, because a shell then refuses the line when it is pasted unchanged.
+      - For a file and a folder, the folder is renamed, with `git restore -- docs` first: when Windows has the file `Docs` on the disk, `git mv` fails without it. Renaming the file instead could delete untracked files in the folder.
+      - For a folder: `git mv -- Src/b.txt src/`, file by file. Moving a whole subfolder, `git mv -- Src/sub src/`, fails on Windows. When `src/` has a file of that name already, `git mv` on Windows replaces it and says nothing, so the message warns, and never offers that command.
+    - A gap, accepted: on Windows, Git refuses to move a file from `É/` to `é/`. It loses nothing, and the command works on Linux.
+  - **Proof.** Snapshot tests: the three cases above, by themselves and together, two names with a letter outside ASCII (`É.txt` and `é.txt`), and healthy repositories. A Windows disk cannot hold both names, so the tests add them with `git update-index --add --cacheinfo`. `NameClashCommandsTests` runs the offered commands with real git, and no file loses its text. In a repository of 100,000 files the check takes about 0.3 s by itself.
 - [ ] **T12.3 No harmful command for clashing names (Windows and macOS, after T12.2).** Today the offered command can replace the text of one file with the text of another.
   - **What is wrong.** Your branch has `notes.txt`. On Windows you merge a branch that has `Notes.txt`, with another text. The disk now holds one file, with the text of `Notes.txt`, and the check says:
 

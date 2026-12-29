@@ -103,9 +103,24 @@ public sealed class ThisRepositoryTests
         return CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
     }
 
+    // Trigger: An agent working on this repository on Linux adds a file or a folder whose name differs from a
+    //          tracked one only in letter case.
+    // Behavior: The suite fails, on every system, and the failure names both spellings and how to rename one.
+    // Assertion: The shared healthy snapshot: a healthy result with no files. On a failure, the received file holds
+    //            the check's whole result.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public Task NoNameClashes_ThisRepository_IsHealthy()
+    {
+        // Act
+        var result = GitAssert.Open(RepositoryRoot).NoNameClashes();
+
+        // Assert
+        return CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoNameClashes), result);
+    }
+
     // Trigger: An agent working on this repository leaves it in a state that any one of the checks reports.
     // Behavior: The suite fails, and the failure names every broken rule at once, each with its files and fix commands.
-    // Assertion: The shared healthy snapshot: five healthy results, no failures, and the message
+    // Assertion: The shared healthy snapshot: six healthy results, no failures, and the message
     //            "All Git checks passed.". On a failure, the received file holds the whole result.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public Task RunAll_ThisRepository_IsHealthy()

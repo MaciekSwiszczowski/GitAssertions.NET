@@ -4,7 +4,7 @@ git ls-files -i -c --exclude-standard:
   bin/keep.txt
 ---
 IsHealthy: False
-Results (5):
+Results (6):
   NoUntrackedFiles: IsHealthy True, Files (0):
   NoUnstagedChanges: IsHealthy True, Files (0):
   NoConflicts: IsHealthy True, Files (0):
@@ -12,10 +12,11 @@ Results (5):
   NoTrackedIgnoredFiles: IsHealthy False, Files (2):
     bin/app.dll
     bin/keep.txt
+  NoNameClashes: IsHealthy True, Files (0):
 Failures (1):
   NoTrackedIgnoredFiles
 Message:
-1 of 5 Git checks failed.
+1 of 6 Git checks failed.
 
 NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
   bin/ (2 files)

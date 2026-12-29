@@ -1,5 +1,7 @@
 using System.Globalization;
 
+using GitAssertions.Fixes;
+
 namespace GitAssertions.Messages;
 
 /// <summary>
@@ -12,11 +14,16 @@ namespace GitAssertions.Messages;
 /// </summary>
 internal sealed class FailureEntry
 {
-    private FailureEntry(string? kind, string entryPath, string? detail = null)
+    private FailureEntry(
+        string? kind,
+        string entryPath,
+        string? detail = null,
+        IReadOnlyList<string>? otherPaths = null)
     {
         Kind = kind;
         EntryPath = entryPath;
         Detail = detail;
+        OtherPaths = otherPaths ?? [];
     }
 
     /// <summary>The kind of change, such as <c>modified</c>, or null for a check that reports only one kind.</summary>
@@ -24,6 +31,15 @@ internal sealed class FailureEntry
 
     /// <summary>The path the entry names, relative to the repository root.</summary>
     public string EntryPath { get; }
+
+    /// <summary>
+    /// The other paths of an entry about names that belong together, printed after the first one:
+    /// <c>Notes.txt and notes.txt</c>. Empty for every other entry.
+    /// </summary>
+    public IReadOnlyList<string> OtherPaths { get; }
+
+    /// <summary>The path as a message shows it outside a command, or all of them when the entry has several.</summary>
+    public string PrintedPaths => string.Join(" and ", OtherPaths.Prepend(EntryPath).Select(PrintedPath.Format));
 
     /// <summary>
     /// The text printed after the path for an entry that stands for several files, such as <c>(12 files)</c> after
@@ -41,6 +57,15 @@ internal sealed class FailureEntry
     public static FailureEntry Change(string kind, string path)
     {
         return new FailureEntry(kind, path);
+    }
+
+    /// <summary>
+    /// Two or more paths that are one finding together, printed <c>Notes.txt and notes.txt</c>. A command that takes
+    /// the paths of the entries would get only the first, so the fix is a <see cref="FixStep.WithCommandsFor"/>.
+    /// </summary>
+    public static FailureEntry Names(IReadOnlyList<string> paths)
+    {
+        return new FailureEntry(kind: null, paths[0], otherPaths: [.. paths.Skip(1)]);
     }
 
     /// <summary>

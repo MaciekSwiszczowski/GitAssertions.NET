@@ -3,12 +3,13 @@
 git ls-files -i -c --exclude-standard:
 ---
 IsHealthy: True
-Results (5):
+Results (6):
   NoUntrackedFiles: IsHealthy True, Files (0):
   NoUnstagedChanges: IsHealthy True, Files (0):
   NoConflicts: IsHealthy True, Files (0):
   NoOperationInProgress: IsHealthy True, Files (0):
   NoTrackedIgnoredFiles: IsHealthy True, Files (0):
+  NoNameClashes: IsHealthy True, Files (0):
 Failures (0):
 Message:
 All Git checks passed.

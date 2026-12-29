@@ -1,0 +1,25 @@
+﻿Rule: NoNameClashes
+IsHealthy: False
+Files (6):
+  Docs
+  Notes.txt
+  Src/
+  docs/
+  notes.txt
+  src/
+Message:
+NoNameClashes: 3 names are tracked in more than one letter case.
+  Docs and docs/
+  Notes.txt and notes.txt
+  Src/ and src/
+Windows, and macOS by default, take such names for one.
+Fix for two files: rename one of them, in the root of the repository. This throws away unstaged edits to both, so an agent may need a person to confirm it:
+  git mv -- Notes.txt <new name>
+  git restore -- notes.txt <new name>
+Fix for a file and a folder: rename the folder, in the root of the repository. This throws away unstaged edits to both, so an agent may need a person to confirm it:
+  git restore -- docs
+  git mv -- docs <new name>
+  git restore -- Docs <new name>
+Fix for two spellings of a folder: move the files of one to the other, one by one. Create a missing subfolder first. Never move a file to a name that is taken there, in any letter case: on Windows, Git replaces that file without a warning. Give it a new name instead.
+For example, in the root of the repository:
+  git mv -- Src/b.txt src/

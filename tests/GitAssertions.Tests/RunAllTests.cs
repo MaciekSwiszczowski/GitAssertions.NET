@@ -7,7 +7,7 @@ using LibGit2Sharp;
 namespace GitAssertions.Tests;
 
 /// <summary>
-/// Pins <see cref="GitAssert.RunAll()"/>. It runs the five checks one after another, and a failing check does not stop
+/// Pins <see cref="GitAssert.RunAll()"/>. It runs the six checks one after another, and a failing check does not stop
 /// the ones after it. It reports every result, healthy ones included, and the failing ones again in
 /// <see cref="RunAllResult.Failures"/> and in one message. <see cref="GitAssert.RunAll(RunAllOptions)"/> leaves out the
 /// checks it is told to skip, and the message names them.
@@ -31,7 +31,7 @@ public sealed class RunAllTests
 
     // Trigger: An agent finishes its work and leaves the repository exactly as it was committed.
     // Behavior: Every check passes, so RunAll is healthy and says so in one line.
-    // Assertion: The shared healthy snapshot: five healthy results in the spec's order, no failures, and the message
+    // Assertion: The shared healthy snapshot: six healthy results in the spec's order, no failures, and the message
     //            "All Git checks passed.".
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task RunAll_CleanRepository_IsHealthy()
@@ -49,7 +49,7 @@ public sealed class RunAllTests
     // Trigger: An agent works in a repository created with git init, before anything was committed.
     // Behavior: A repository with no commits has no HEAD commit and no index file yet, and every check passes, so
     //           RunAll is healthy and says so in one line.
-    // Assertion: The shared healthy snapshot: five healthy results in the spec's order, no failures, and the message
+    // Assertion: The shared healthy snapshot: six healthy results in the spec's order, no failures, and the message
     //            "All Git checks passed.".
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task RunAll_RepositoryWithNoCommits_IsHealthy()
@@ -65,10 +65,10 @@ public sealed class RunAllTests
     }
 
     // Trigger: An agent creates tmp/notes.txt and never adds it, and edits the tracked readme.txt and never stages it.
-    // Behavior: Two checks fail and the three after them still run and pass. RunAll lists the two failures and prints
+    // Behavior: Two checks fail and the four after them still run and pass. RunAll lists the two failures and prints
     //           the spec's RunAll example: a header, then each failing check's own message, unchanged.
-    // Assertion: The snapshot shows five results, NoUntrackedFiles and NoUnstagedChanges unhealthy with their files and
-    //            the other three healthy, the two failures, and the message of the spec's example, character for
+    // Assertion: The snapshot shows six results, NoUntrackedFiles and NoUnstagedChanges unhealthy with their files and
+    //            the other four healthy, the two failures, and the message of the spec's example, character for
     //            character.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task RunAll_UntrackedFileAndEditedFile_FailsTwoChecksAndPrintsSpecExample()
@@ -88,7 +88,7 @@ public sealed class RunAllTests
     //          tmp/notes.txt untracked, and nothing else.
     // Behavior: The check that would fail does not run, so RunAll is healthy, and its message still says what was
     //           skipped.
-    // Assertion: The snapshot shows a healthy result, four results without NoUntrackedFiles, no failures, and the
+    // Assertion: The snapshot shows a healthy result, five results without NoUntrackedFiles, no failures, and the
     //            message "All Git checks passed." with the line "Skipped: NoUntrackedFiles." below it.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task RunAll_FailingCheckSkipped_IsHealthyAndNamesTheSkippedCheck()
@@ -108,7 +108,7 @@ public sealed class RunAllTests
     //          readme.txt, and creates tmp/notes.txt and never adds it.
     // Behavior: Only the untracked file is reported. The header counts the checks that ran, and the line below it names
     //           the skipped one. Nothing in the message suggests skipping another.
-    // Assertion: The snapshot shows four results without NoUnstagedChanges, the one failure, and the message of the
+    // Assertion: The snapshot shows five results without NoUnstagedChanges, the one failure, and the message of the
     //            spec's example, character for character.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task RunAll_OneCheckSkippedAndAnotherFails_CountsTheChecksThatRanAndPrintsSpecExample()
@@ -129,7 +129,7 @@ public sealed class RunAllTests
     // Behavior: No check runs, so none fails and RunAll is healthy. The message does not claim that checks passed. It
     //           names each check once, in the order RunAll has.
     // Assertion: The snapshot shows a healthy result with no results and no failures, and the message "No Git checks
-    //            ran." with the five checks in the spec's order below it.
+    //            ran." with the six checks in the spec's order below it.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task RunAll_EveryCheckSkipped_IsHealthyAndSaysThatNoCheckRan()
     {
@@ -140,6 +140,7 @@ public sealed class RunAllTests
         {
             Skip =
             [
+                GitCheck.NoNameClashes,
                 GitCheck.NoTrackedIgnoredFiles,
                 GitCheck.NoConflicts,
                 GitCheck.NoUntrackedFiles,

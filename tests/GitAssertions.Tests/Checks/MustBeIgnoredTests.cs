@@ -41,7 +41,7 @@ public sealed class MustBeIgnoredTests
     //          it is on disk.
     // Behavior: MustBeIgnored fails first and says to ignore the folder again, and not to add its files. Its message
     //           stands above the one of NoUntrackedFiles, which offers to add key.txt.
-    // Assertion: The snapshot shows six results with MustBeIgnored first, two failures, and the message of the spec's
+    // Assertion: The snapshot shows seven results with MustBeIgnored first, two failures, and the message of the spec's
     //            example, character for character.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task MustBeIgnored_RuleRemovedAndFileOnDisk_FailsBeforeTheOthersAndPrintsSpecExample()
@@ -60,7 +60,7 @@ public sealed class MustBeIgnoredTests
     // Trigger: An agent removes the rule for secrets/, and then runs the offered git add and commits, so no other check
     //          has anything left to report.
     // Behavior: The check looks at the rules and not at the edit, so it goes on failing.
-    // Assertion: The snapshot shows six results, with MustBeIgnored as the only failure.
+    // Assertion: The snapshot shows seven results, with MustBeIgnored as the only failure.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task MustBeIgnored_RuleRemovedAndFileCommitted_IsTheOnlyFailure()
     {
@@ -128,7 +128,7 @@ public sealed class MustBeIgnoredTests
     // Trigger: A test skips every check that has a member in GitCheck, and lists .env, which no rule ignores.
     // Behavior: Skip does not reach MustBeIgnored: it runs because the option lists a path.
     // Assertion: The snapshot shows MustBeIgnored as the one result, failing, and the header "1 of 1 Git checks
-    //            failed." above the line that names the five skipped checks.
+    //            failed." above the line that names the six skipped checks.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task MustBeIgnored_EveryOtherCheckSkipped_StillRuns()
     {

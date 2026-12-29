@@ -1,0 +1,12 @@
+﻿Rule: NoNameClashes
+IsHealthy: False
+Files (2):
+  lib/Src/
+  lib/src/
+Message:
+NoNameClashes: 1 name is tracked in more than one letter case.
+  lib/Src/ and lib/src/
+Windows, and macOS by default, take such names for one.
+Fix for two spellings of a folder: move the files of one to the other, one by one. Create a missing subfolder first. Never move a file to a name that is taken there, in any letter case: on Windows, Git replaces that file without a warning. Give it a new name instead.
+For example, in the root of the repository:
+  git mv -- lib/Src/new/b.txt lib/src/new/

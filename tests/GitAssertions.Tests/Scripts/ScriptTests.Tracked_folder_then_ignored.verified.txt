@@ -5,7 +5,7 @@ git ls-files -i -c --exclude-standard:
   bin/Release/app.dll
 ---
 IsHealthy: False
-Results (5):
+Results (6):
   NoUntrackedFiles: IsHealthy True, Files (0):
   NoUnstagedChanges: IsHealthy True, Files (0):
   NoConflicts: IsHealthy True, Files (0):
@@ -14,10 +14,11 @@ Results (5):
     bin/Debug/app.dll
     bin/Debug/app.pdb
     bin/Release/app.dll
+  NoNameClashes: IsHealthy True, Files (0):
 Failures (1):
   NoTrackedIgnoredFiles
 Message:
-1 of 5 Git checks failed.
+1 of 6 Git checks failed.
 
 NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
   bin/ (3 files)

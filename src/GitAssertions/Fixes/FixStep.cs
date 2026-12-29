@@ -4,20 +4,26 @@ namespace GitAssertions.Fixes;
 
 /// <summary>
 /// One block of the fix part of a failure message: a label line, such as <c>Fix:</c> or <c>Or ignore them:</c>, and,
-/// unless the block is only a sentence, one command line under it. The command is only text: whoever reads the message
-/// may run it, and the library never does. <see cref="FailureMessage"/> prints the blocks in the order the check gives
-/// them.
+/// unless the block is only a sentence, one command line under it, or a few for each entry. The command is only text:
+/// whoever reads the message may run it, and the library never does. <see cref="FailureMessage"/> prints the blocks in
+/// the order the check gives them.
 /// </summary>
 internal sealed class FixStep
 {
     private readonly Func<FailureEntry, bool>? _appliesTo;
 
-    private FixStep(string label, string? command, bool takesPaths, Func<FailureEntry, bool>? appliesTo = null)
+    private FixStep(
+        string label,
+        string? command,
+        bool takesPaths,
+        Func<FailureEntry, bool>? appliesTo = null,
+        Func<FailureEntry, IReadOnlyList<string>>? commandsFor = null)
     {
         Label = label;
         Command = command;
         TakesPaths = takesPaths;
         _appliesTo = appliesTo;
+        CommandsFor = commandsFor;
     }
 
     /// <summary>The line before the command, or the whole block when there is no command.</summary>
@@ -28,6 +34,12 @@ internal sealed class FixStep
 
     /// <summary>True when the paths of the listed entries are appended to <see cref="Command"/>.</summary>
     public bool TakesPaths { get; }
+
+    /// <summary>
+    /// The whole command lines for one entry, for a step whose commands differ from entry to entry; null for every
+    /// other step.
+    /// </summary>
+    public Func<FailureEntry, IReadOnlyList<string>>? CommandsFor { get; }
 
     /// <summary>
     /// True when the step is right for <paramref name="entry"/>, so its path goes into <see cref="Command"/>. That is
@@ -63,6 +75,20 @@ internal sealed class FixStep
     public static FixStep WithPaths(string label, string command, Func<FailureEntry, bool>? appliesTo = null)
     {
         return new FixStep(label, command, takesPaths: true, appliesTo);
+    }
+
+    /// <summary>
+    /// Commands of their own for each listed entry, printed under one label, because one command cannot take the paths
+    /// of all of them: <c>git mv</c> renames one file at a time.
+    /// </summary>
+    /// <param name="label">The line before the commands.</param>
+    /// <param name="commandsFor">
+    /// The command lines for an entry, whole and ready to print, so only with shell-safe paths; none when the step is
+    /// not right for the entry. When no listed entry has any, the label is left out of the message too.
+    /// </param>
+    public static FixStep WithCommandsFor(string label, Func<FailureEntry, IReadOnlyList<string>> commandsFor)
+    {
+        return new FixStep(label, command: null, takesPaths: false, commandsFor: commandsFor);
     }
 
     /// <summary>A command printed as given, with no paths: <c>git commit</c>, <c>git merge --abort</c>.</summary>

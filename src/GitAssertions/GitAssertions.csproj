@@ -16,7 +16,7 @@
     <PackageId>GitAssertions</PackageId>
     <Authors>Maciej Swiszczowski</Authors>
     <Copyright>Copyright (c) 2026 Maciej Swiszczowski</Copyright>
-    <Description>xUnit-friendly checks that fail when an AI agent, or anyone, leaves a Git repository in a broken state: untracked files, unstaged changes, merge conflicts, an unfinished merge or rebase, or tracked files that should be ignored. Read-only, and every failure message lists the offending paths and a Fix command.</Description>
+    <Description>xUnit-friendly checks that fail when an AI agent, or anyone, leaves a Git repository in a broken state: untracked files, unstaged changes, merge conflicts, an unfinished merge or rebase, tracked files that should be ignored, or names that differ only in letter case. Read-only, and every failure message lists the offending paths and a Fix command.</Description>
     <PackageTags>git;testing;assertions;xunit;repository;agents</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>

@@ -38,6 +38,7 @@ internal static class BothWays
             git.NoConflicts(),
             git.NoOperationInProgress(),
             git.NoTrackedIgnoredFiles(),
+            git.NoNameClashes(),
         ];
 
         // A check that is missing in the list above fails here.

@@ -27,8 +27,8 @@ public sealed class CheckResult
     /// <summary>
     /// <c>&lt;Rule&gt;: OK.</c> when healthy. Otherwise the rule line, the offending entries, one line for each file or
     /// folder (at most 20), and how to fix them, usually a <c>Fix:</c> command, which works in every folder of the
-    /// repository. Neither the library nor the test runs it. Fix commands are suggestions for whoever reads the
-    /// message: read one before running it.
+    /// repository unless its label names the root. Neither the library nor the test runs it. Fix commands are
+    /// suggestions for whoever reads the message: read one before running it.
     /// <para>
     /// A path is printed escaped, such as <c>\n</c> for a line break, and shortened when it is longer than 200
     /// characters. It goes into a command only when it is safe to paste into a shell, and a note after the commands

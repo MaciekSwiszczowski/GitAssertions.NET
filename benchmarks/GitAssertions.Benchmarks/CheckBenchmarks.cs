@@ -89,6 +89,12 @@ public class CheckBenchmarks
     }
 
     [Benchmark]
+    public CheckResult NoNameClashes()
+    {
+        return _git.NoNameClashes();
+    }
+
+    [Benchmark]
     public RunAllResult RunAll()
     {
         return _git.RunAll();

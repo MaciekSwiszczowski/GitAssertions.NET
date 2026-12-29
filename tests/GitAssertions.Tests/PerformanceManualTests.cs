@@ -41,7 +41,7 @@ public sealed class PerformanceManualTests(PerformanceRepositories repositories,
     : IClassFixture<PerformanceRepositories>
 {
     /// <summary>
-    /// The five checks, in the order <see cref="GitAssert.RunAll()"/> has.
+    /// The six checks, in the order <see cref="GitAssert.RunAll()"/> has.
     /// </summary>
     private static readonly (string Name, Func<GitAssert, CheckResult> Run)[] Checks =
     [
@@ -50,6 +50,7 @@ public sealed class PerformanceManualTests(PerformanceRepositories repositories,
         (nameof(GitAssert.NoConflicts), static git => git.NoConflicts()),
         (nameof(GitAssert.NoOperationInProgress), static git => git.NoOperationInProgress()),
         (nameof(GitAssert.NoTrackedIgnoredFiles), static git => git.NoTrackedIgnoredFiles()),
+        (nameof(GitAssert.NoNameClashes), static git => git.NoNameClashes()),
     ];
 
     /// <summary>
@@ -71,16 +72,16 @@ public sealed class PerformanceManualTests(PerformanceRepositories repositories,
     /// </summary>
     private const double MaxRatioToNoUnstagedChanges = 6;
 
-    /// <summary>Room for all six to take <see cref="Limit"/> each.</summary>
-    private const int TimeoutMilliseconds = 6 * TestTimeouts.DefaultMilliseconds;
+    /// <summary>Room for all seven to take <see cref="Limit"/> each.</summary>
+    private const int TimeoutMilliseconds = 7 * TestTimeouts.DefaultMilliseconds;
 
-    /// <summary>30 minutes for the worst case. It only ends a hang: the six take a few minutes on a laptop.</summary>
+    /// <summary>30 minutes for the worst case. It only ends a hang: the seven take a few minutes on a laptop.</summary>
     private const int WorstCaseTimeoutMilliseconds = 30 * 60 * 1_000;
 
     // Trigger: A developer runs the checks in a monorepo of 100,000 tracked files, all committed.
     // Behavior: Each check, and RunAll, answers well before a test's usual deadline, and none of them pays for each
     //           file much more than the others do.
-    // Assertion: None of the six takes longer than 10 s, and NoTrackedIgnoredFiles takes at most 6 times as long as
+    // Assertion: None of the seven takes longer than 10 s, and NoTrackedIgnoredFiles takes at most 6 times as long as
     //            NoUnstagedChanges.
     [Fact(Explicit = true, Timeout = TimeoutMilliseconds)]
     [Trait("Category", TestCategories.Performance)]
@@ -99,7 +100,7 @@ public sealed class PerformanceManualTests(PerformanceRepositories repositories,
     //          runs the checks before any git command has refreshed the index.
     // Behavior: libgit2 has to read every file to see that none changed, and the checks write nothing, so each check
     //           pays for that again. Each still answers before a test's usual deadline.
-    // Assertion: None of the six takes longer than 30 s.
+    // Assertion: None of the seven takes longer than 30 s.
     [Fact(Explicit = true, Timeout = TimeoutMilliseconds)]
     [Trait("Category", TestCategories.Performance)]
     public void EachCheck_CopiedRepositoryWithStaleIndex_FinishesWithinLimit()
@@ -114,7 +115,7 @@ public sealed class PerformanceManualTests(PerformanceRepositories repositories,
     // Trigger: A developer runs the checks in a small repository after `npm install` filled an ignored node_modules with
     //          50,000 files.
     // Behavior: The ignored folder is not walked file by file, so it costs next to nothing.
-    // Assertion: None of the six takes longer than 30 s.
+    // Assertion: None of the seven takes longer than 30 s.
     [Fact(Explicit = true, Timeout = TimeoutMilliseconds)]
     [Trait("Category", TestCategories.Performance)]
     public void EachCheck_FiftyThousandFilesInIgnoredFolder_FinishesWithinLimit()
@@ -130,8 +131,8 @@ public sealed class PerformanceManualTests(PerformanceRepositories repositories,
     //          files also have a ! rule.
     // Behavior: No folder is ignored as a whole here, so the walk over the disk lists each ignored file on its own. The
     //           checks do not ask libgit2 about each of them again to see whether the ! rule brings it back.
-    // Assertion: None of the six takes longer than 30 s, and NoUntrackedFiles and NoTrackedIgnoredFiles take at most 6
-    //            times as long as NoUnstagedChanges.
+    // Assertion: None of the seven takes longer than 30 s, and NoUntrackedFiles and NoTrackedIgnoredFiles take at most
+    //            6 times as long as NoUnstagedChanges.
     [Fact(Explicit = true, Timeout = TimeoutMilliseconds)]
     [Trait("Category", TestCategories.Performance)]
     public void EachCheck_TenThousandIgnoredFilesBesideTrackedOnes_FinishesWithinLimit()
@@ -149,7 +150,7 @@ public sealed class PerformanceManualTests(PerformanceRepositories repositories,
 
     // Trigger: An agent rewrites all 10,000 files of a repository, creates 10,000 more, and stages nothing.
     // Behavior: The checks fail, and building a message about that many files does not make them slow.
-    // Assertion: None of the six takes longer than 30 s.
+    // Assertion: None of the seven takes longer than 30 s.
     [Fact(Explicit = true, Timeout = TimeoutMilliseconds)]
     [Trait("Category", TestCategories.Performance)]
     public void EachCheck_TenThousandUntrackedAndTenThousandModified_FinishesWithinLimit()
@@ -165,7 +166,7 @@ public sealed class PerformanceManualTests(PerformanceRepositories repositories,
     //          runs the checks before any git command has refreshed the index.
     // Behavior: libgit2 has to read every file to see that none changed. That takes minutes, but the answer is right: a
     //           copy has no changes, so no file is reported as modified. The times are in the output, without a limit.
-    // Assertion: RunAll is healthy, as RunAll.IsHealthy.verified.txt holds it: five healthy checks and no files.
+    // Assertion: RunAll is healthy, as RunAll.IsHealthy.verified.txt holds it: six healthy checks and no files.
     [Fact(Explicit = true, Timeout = WorstCaseTimeoutMilliseconds)]
     [Trait("Category", TestCategories.PerformanceExtreme)]
     public Task RunAll_LargeCopiedRepositoryWithStaleIndex_IsHealthy()
@@ -178,8 +179,8 @@ public sealed class PerformanceManualTests(PerformanceRepositories repositories,
     }
 
     /// <summary>
-    /// Runs the five checks on the repository, one after another, and then <see cref="GitAssert.RunAll()"/>, whose
-    /// result it returns beside the six times.
+    /// Runs the six checks on the repository, one after another, and then <see cref="GitAssert.RunAll()"/>, whose
+    /// result it returns beside the seven times.
     /// </summary>
     private (List<(string Name, TimeSpan Elapsed)> Times, RunAllResult Result) MeasureEachCheck(string root)
     {

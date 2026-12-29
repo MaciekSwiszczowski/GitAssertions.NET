@@ -13,7 +13,8 @@ namespace GitAssertions.Fixes;
 /// </para>
 /// <para>
 /// The library cannot know which terminal that is: bash, PowerShell or cmd, open in any folder of the repository. So the
-/// path must mean the same in all of them. The rules are in docs/specification.md (Common format, Shell-safe paths).
+/// path must mean the same in all of them. A command that git runs only in the root of the repository has a label that
+/// says so. The rules are in docs/specification.md (Common format, Shell-safe paths).
 /// </para>
 /// </summary>
 internal static class CommandPath
@@ -92,5 +93,15 @@ internal static class CommandPath
     {
         var prefix = PathspecMagicCharacters.Contains(path[0]) ? FromRootPrefixBeforePunctuation : FromRootPrefix;
         return path.AsSpan().ContainsAnyExcept(BareCharacters) ? $"\"{prefix}{path}\"" : prefix + path;
+    }
+
+    /// <summary>
+    /// A shell-safe path for a command that has to run in the root of the repository, because it refuses the prefix of
+    /// <see cref="Format"/>, as <c>git mv</c> does. It is quoted in the same way: <c>src/a.cs</c> stays as it is, and
+    /// <c>docs/my notes.md</c> becomes <c>"docs/my notes.md"</c>.
+    /// </summary>
+    public static string FormatForRoot(string path)
+    {
+        return path.AsSpan().ContainsAnyExcept(BareCharacters) ? $"\"{path}\"" : path;
     }
 }

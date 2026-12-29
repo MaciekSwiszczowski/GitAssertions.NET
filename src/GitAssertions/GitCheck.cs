@@ -23,4 +23,7 @@ public enum GitCheck
 
     /// <summary>The check <see cref="GitAssert.NoTrackedIgnoredFiles"/>.</summary>
     NoTrackedIgnoredFiles,
+
+    /// <summary>The check <see cref="GitAssert.NoNameClashes"/>.</summary>
+    NoNameClashes,
 }

@@ -1,10 +1,10 @@
 # GitAssertions.NET
 
-A small .NET library of xUnit-friendly checks that fail when an AI agent (or anyone) leaves a Git repository in a broken state: untracked files, unstaged changes, merge conflicts, an unfinished merge or rebase, or tracked files that should be ignored.
+A small .NET library of xUnit-friendly checks that fail when an AI agent (or anyone) leaves a Git repository in a broken state: untracked files, unstaged changes, merge conflicts, an unfinished merge or rebase, tracked files that should be ignored, or names that differ only in letter case.
 
 - Namespace: `GitAssertions`
 - Read-only: it only inspects the repository and never changes it.
-- Every failure message lists the offending paths and gives a ready-to-paste `Fix:` command, which works in every folder of the repository. Deleting untracked files and discarding edits cannot be undone, so the message says so in words and gives no command for them.
+- Every failure message lists the offending paths and gives a ready-to-paste `Fix:` command, which works in every folder of the repository, or says that it is for the root. Deleting untracked files and discarding edits cannot be undone, so the message says so in words and gives no command for them. One fix of `NoNameClashes` cannot do without `git restore`, and the line above it says that it throws away unstaged edits.
 - Git access is powered internally by LibGit2Sharp; the public API exposes only the library's own types.
 
 See [docs/specification.md](https://github.com/MaciekSwiszczowski/GitAssertions.NET/blob/main/docs/specification.md) for the design and [docs/tasks.md](https://github.com/MaciekSwiszczowski/GitAssertions.NET/blob/main/docs/tasks.md) for the task list.
@@ -57,12 +57,13 @@ public class RepositoryTests
 | `NoConflicts` | a file still has an unresolved conflict from a merge, pull, rebase, cherry-pick, revert, or stash pop: Git keeps its conflicting versions, and refuses to commit, until the file is resolved and staged with `git add`. Binary files and files one side deleted are included, although they hold no conflict markers. | conflicts resolved and staged, even when conflict markers were left in the file (see below) |
 | `NoOperationInProgress` | a merge, rebase, cherry-pick, or revert (of one commit or several) is stopped halfway, usually on a conflict but also without one (a merge stopped before its commit, a rebase stopped at an `edit` step), and was neither finished with `--continue` nor given up with `--abort`. The message names the operation and both commands, and lists no file. A bisect left open fails too, and `git bisect reset` ends it. Any other operation libgit2 reports, such as `git am`, gets a generic message that names it as libgit2 does and points to `git status`. | a repository with no operation in progress |
 | `NoTrackedIgnoredFiles` | a tracked file matches an ignore rule from a `.gitignore` file, `.git/info/exclude`, or `core.excludesFile`: a rule hides only untracked files, so a file committed before its rule, or forced in with `git add -f`, stays tracked. A folder that is itself ignored, with every tracked file in it ignored, such as `bin/`, is one entry with its file count; any other file is listed on its own. | untracked ignored files, tracked files no rule matches, files a `!` rule brings back |
+| `NoNameClashes` | two names in one folder that Git tracks differ only in letter case: two files (`Notes.txt` and `notes.txt`), a file and a folder (`Docs` and `docs/`), or one folder in two spellings (`Src/` and `src/`). Linux keeps them apart; Windows, and macOS by default, take them for one, so a file is missing there. The check reads only what Git tracks, so it fails on Linux too. | the same name in two different folders |
 
-`RunAll()` runs the five checks above one after another and returns a `RunAllResult`:
+`RunAll()` runs the six checks above one after another and returns a `RunAllResult`:
 
 - `Results`: one `CheckResult` per check, healthy ones included, in the order of the table.
 - `Failures`: the results that failed. `IsHealthy` is true only when there are none.
-- `Message`: `All Git checks passed.`, or a header such as `2 of 5 Git checks failed.` followed by each failing check's own message, unchanged, so one run names every broken rule.
+- `Message`: `All Git checks passed.`, or a header such as `2 of 6 Git checks failed.` followed by each failing check's own message, unchanged, so one run names every broken rule.
 - `TrackedFileCount`: how many files Git tracks. A file with an unresolved conflict counts once, and untracked files do not count.
 - `Duration`: how long the whole call took.
 
@@ -74,7 +75,7 @@ output.WriteLine($"{all.TrackedFileCount} files, {all.Duration.TotalMilliseconds
 
 `output` is xUnit's `ITestOutputHelper` here.
 
-A failing check does not stop `RunAll`. A check that throws does: `RunAll` throws that check's exception, and the checks after it do not run, because a repository one check cannot read usually fails the others too. Each check gives the answer it gives when you call it by itself, but `RunAll` is faster than the five calls: it opens the repository once, and does the work the checks have in common once.
+A failing check does not stop `RunAll`. A check that throws does: `RunAll` throws that check's exception, and the checks after it do not run, because a repository one check cannot read usually fails the others too. Each check gives the answer it gives when you call it by itself, but `RunAll` is faster than the six calls: it opens the repository once, and does the work the checks have in common once.
 
 To leave checks out of `RunAll`, list them in its options. `GitCheck` has a member for every check in the table:
 
@@ -82,7 +83,7 @@ To leave checks out of `RunAll`, list them in its options. `GitCheck` has a memb
 RunAllResult all = git.RunAll(new RunAllOptions { Skip = [GitCheck.NoUnstagedChanges] });
 ```
 
-A skipped check does not run, is not in `Results`, and does not count in the header. `Message` names it on a line of its own, `Skipped: NoUnstagedChanges.`, also when every other check passed, so a skip is never silent. No failure message suggests this option, because an agent told to make the tests pass would skip the check instead of fixing the repository. A check you call by itself always runs.
+A skipped check does not run, is not in `Results`, and does not count in the header. `Message` names it on a line of its own, `Skipped: NoUnstagedChanges.`, also when every other check passed, so a skip is never silent. No failure message suggests this option, because an agent told to make the tests pass would skip the check instead of fixing the repository. A check you call by itself always runs. A team that works only on Linux may want to skip `NoNameClashes`.
 
 To keep a `.gitignore` rule from getting lost, for example in an agent's edit, list the paths that Git must go on ignoring:
 

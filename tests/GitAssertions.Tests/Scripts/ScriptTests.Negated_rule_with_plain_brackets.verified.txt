@@ -3,17 +3,18 @@
 git ls-files -i -c --exclude-standard:
 ---
 IsHealthy: False
-Results (5):
+Results (6):
   NoUntrackedFiles: IsHealthy False, Files (1):
     app/[id]/page.txt
   NoUnstagedChanges: IsHealthy True, Files (0):
   NoConflicts: IsHealthy True, Files (0):
   NoOperationInProgress: IsHealthy True, Files (0):
   NoTrackedIgnoredFiles: IsHealthy True, Files (0):
+  NoNameClashes: IsHealthy True, Files (0):
 Failures (1):
   NoUntrackedFiles
 Message:
-1 of 5 Git checks failed.
+1 of 6 Git checks failed.
 
 NoUntrackedFiles: 1 untracked file found.
   app/[id]/page.txt

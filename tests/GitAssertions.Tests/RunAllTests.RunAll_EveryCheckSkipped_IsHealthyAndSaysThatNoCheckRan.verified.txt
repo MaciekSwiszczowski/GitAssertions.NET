@@ -3,4 +3,4 @@ Results (0):
 Failures (0):
 Message:
 No Git checks ran.
-Skipped: NoUntrackedFiles, NoUnstagedChanges, NoConflicts, NoOperationInProgress, NoTrackedIgnoredFiles.
+Skipped: NoUntrackedFiles, NoUnstagedChanges, NoConflicts, NoOperationInProgress, NoTrackedIgnoredFiles, NoNameClashes.

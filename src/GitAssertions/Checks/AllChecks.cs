@@ -19,6 +19,7 @@ internal static class AllChecks
         (GitCheck.NoConflicts, static contents => NoConflictsCheck.Run(contents.Repository)),
         (GitCheck.NoOperationInProgress, static contents => NoOperationInProgressCheck.Run(contents.Repository)),
         (GitCheck.NoTrackedIgnoredFiles, NoTrackedIgnoredFilesCheck.Run),
+        (GitCheck.NoNameClashes, NoNameClashesCheck.Run),
     ];
 
     /// <summary>

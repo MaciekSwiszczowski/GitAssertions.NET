@@ -1,0 +1,13 @@
+﻿Rule: NoNameClashes
+IsHealthy: False
+Files (3):
+  NOTES.txt
+  Notes.txt
+  notes.txt
+Message:
+NoNameClashes: 1 name is tracked in more than one letter case.
+  NOTES.txt and Notes.txt and notes.txt
+Windows, and macOS by default, take such names for one.
+Fix for two files: rename one of them, in the root of the repository. This throws away unstaged edits to both, so an agent may need a person to confirm it:
+  git mv -- NOTES.txt <new name>
+  git restore -- Notes.txt <new name>

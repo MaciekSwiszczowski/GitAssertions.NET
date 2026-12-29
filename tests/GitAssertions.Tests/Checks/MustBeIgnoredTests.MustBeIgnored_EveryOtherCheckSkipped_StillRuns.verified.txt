@@ -6,7 +6,7 @@ Failures (1):
   MustBeIgnored
 Message:
 1 of 1 Git checks failed.
-Skipped: NoUntrackedFiles, NoUnstagedChanges, NoConflicts, NoOperationInProgress, NoTrackedIgnoredFiles.
+Skipped: NoUntrackedFiles, NoUnstagedChanges, NoConflicts, NoOperationInProgress, NoTrackedIgnoredFiles, NoNameClashes.
 
 MustBeIgnored: 1 path is not ignored.
   .env

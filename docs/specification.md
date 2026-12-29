@@ -11,6 +11,7 @@ The library is **read-only**. It inspects the repository and reports what it fin
 Version 1 (v1) was a two-day build done with agents, released as 0.1; it is not 1.0, the first release on nuget.org. The phases after it in [tasks.md](tasks.md) add integration tests with real Git, accurate messages, security, a test package, the tasks before 1.0, and nice-to-have features, and tasks.md tracks which are done. Version 0.3, the release of the test package, is kept in a local folder feed, not on nuget.org (see [Packaging](#packaging)).
 
 - **Version 1:** NoUntrackedFiles, NoUnstagedChanges, NoConflicts, NoOperationInProgress, NoTrackedIgnoredFiles, and a plain RunAll with no options (no check can be turned off).
+- **Added since:** the options of `RunAll` with MustBeIgnored, and NoNameClashes.
 - **Later:** a name of its own in NoOperationInProgress for the rarest operation left (`git am`), a `typechange` entry kind for NoUnstagedChanges (a tracked file replaced by another type, such as a symlink), NoMixedStaging (a narrower check than NoUnstagedChanges, which also reports a file changed again after it was staged; its own method, left out of the default `RunAll` so no file prints twice), NotDetachedHead, OnExpectedBranch, NoStaleIndexLock, more configuration (allow-lists, expected branch), and publishing the package on nuget.org, which waits for 1.0 (see [Packaging](#packaging)).
 
 Test scenarios that depend on a later feature (allow-listed paths) are marked *(later)* below.
@@ -165,6 +166,18 @@ Each check's "Fix" below is the suggestion printed in its failure message, not s
    - Fix: ignore the path again. The message gives no command, because the right edit depends on what changed.
    - Tests: passes with the rule in place and nothing on disk, with the rule written in another way, and with one file of the folder brought back; fails when the rule is removed, also when the folder is not on disk and when its files are committed already; fails when a `!` rule brings the path back, also one that libgit2 drops; fails with every other check skipped; two paths are listed in one result; a blank path throws.
 
+11. **NoNameClashes**: no names in one folder that differ only in letter case. Linux keeps them apart. Windows, and macOS by default, take them for one. Detect: compare the names in the index, and those of the folders above them, with `OrdinalIgnoreCase`.
+   - Three kinds fail:
+     - Two files, `Notes.txt` and `notes.txt`. On Windows one of them is missing, and Git shows a change that nobody made.
+     - A file `Docs` and a folder `docs/`. On Windows one of them is missing, and Git shows its files as deleted.
+     - One folder in two spellings, `Src/` and `src/`. On Windows the files of both are in one folder, and Git says nothing on any system. This fails even when nobody uses Windows, because such names confuse people.
+   - The check reads the index alone, never the disk or `core.ignorecase`, so every system gives the same answer, and the developer on Linux who adds such a name sees it. It ignores the case of every letter, as Windows does, and not only of A to Z, as Git does.
+   - It is in `RunAll` by default, because whoever makes the mistake on Linux sees nothing wrong and would never switch it on. A team without Windows and macOS can skip it.
+   - All spellings of one name are one entry. Below two spellings of a folder nothing is compared or listed, so `Src/a.txt` and `src/a.txt` show up as the two folders. `Files` holds every spelling, a folder with a slash at the end.
+   - A conflicted file is in the index up to three times in one spelling, which is no clash.
+   - Fix: rename a file or a folder, or move the files of one folder to the other (see [its message](#nonameclashes)).
+   - Tests: a repository with no commits passes; the same name in two folders passes, whatever its case; a conflicted file passes; two files, a file and a folder, two spellings of a folder, and all three at once fail; two names with a letter outside ASCII fail; three spellings are one entry; a file that both spellings of a folder hold is not offered `git mv`; a file whose subfolder is missing in the other spelling is not the example; a name that is not shell-safe is listed without a command; the offered commands, run with real Git, end the clash and lose no file.
+
 Cross-cutting tests: `RunAll` reports every failing check at once (two broken rules give two `Failures` and two message blocks in `Message`, and the checks after them still run); a clean repo makes `RunAll` healthy, and so does a repository with no commits; `RunAll` does not repeat each check's own scenarios, apart from that one; a skipped check does not run and the message names it, with the checks that ran healthy, with one of them failing, and with every check skipped; every check that `GitAssert` has a method for has a `GitCheck` member, and that member skips that check; a check gives the same answer by itself and in `RunAll`, on every repository that the tests of the checks and the scripts build; no check adds a file to `.git` or removes one; no repo handle outlives a check (the temp folder can be deleted on Windows right after a check, with nothing disposed); a path that isn't a repository throws a clear error.
 
 ### Ignore rules
@@ -247,10 +260,10 @@ Or <destructive alternative>, if it is not needed. <It> cannot be undone, so an 
 - **First line:** the rule name, a colon, and a one-sentence summary with the count, e.g. `NoUnstagedChanges: 2 files have unstaged changes.` Use the singular form for one item (`1 file has`).
 - **Entries:** one per line, indented two spaces. Paths are relative to the repository root and use `/` separators. Where a check reports a kind of change, the entry is `<kind>: <path>`. Entries are sorted ordinally by their whole line, so the entries of one kind stay together (`deleted: old.txt` comes before `modified: readme.txt`), and commands list the paths in entry order.
 - **Limit:** at most 20 entries. When there are more, the 21st line is `  ...and <n> more. Run the check again after fixing these.` `CheckResult.Files` still holds every offending path. Path length and total message size are capped too (see [Output limits](#output-limits)).
-- **`Fix:`** one command line, indented two spaces, that fixes exactly the listed entries, in whichever folder of the working tree it is run. Paths are separated from options with `--`.
+- **`Fix:`** one command line, indented two spaces, that fixes exactly the listed entries, in whichever folder of the working tree it is run. NoNameClashes is the exception: it needs a few lines for each entry, and `git mv` works only in the root, so the label says so. Paths are separated from options with `--`.
 - **Paths in a command** start with `:/`, which git reads from the root of the repository in every folder ([pathspec](https://git-scm.com/docs/gitglossary#Documentation/gitglossary.txt-pathspec)): `:/src/a.cs`. The entries above the command have no `:/`. A path whose first character is `-`, `_`, `,`, `=`, or `@` starts with `:/:` instead, e.g. `:/:_config.yml`. Git takes such a character after `:/` for more pathspec magic and stops with `fatal: Unimplemented pathspec magic '_'`; the second colon ends the magic. In the templates below, `<paths>` stands for paths written this way.
 - **`Or ...:`** zero or more alternatives, each with its own command line, or a plain sentence when there is no single command (e.g. editing .gitignore).
-- **A destructive alternative is said in words, never given as a command.** An alternative that cannot be undone, because Git never stored what it destroys (deleting untracked files, discarding unstaged changes), is always a sentence of the form of the last line of the template above, and always the last of the fixes. It names no command, so nothing can be pasted, and an agent told to make the checks pass is not pointed at a command, or at a broader one such as `git clean -fd`. It warns, and it leaves the decision to a person.
+- **A destructive alternative is said in words, never given as a command.** An alternative that cannot be undone, because Git never stored what it destroys (deleting untracked files, discarding unstaged changes), is always a sentence of the form of the last line of the template above, and always the last of the fixes. It names no command, so nothing can be pasted, and an agent told to make the checks pass is not pointed at a command, or at a broader one such as `git clean -fd`. It warns, and it leaves the decision to a person. NoNameClashes is the exception: its `git restore` is part of the only fix that works on every system, and the label above it says what is lost.
 - **Paths per command:** a command takes the paths of the listed entries it is right for, in entry order. A command that is wrong for a kind of entry leaves those out, and a command with no path left is left out with its label line. So in NoTrackedIgnoredFiles `git rm` takes the staged entries, and `git check-ignore` the committed ones.
 - **Sentences per entry:** a sentence that holds for only some kinds of entry is printed only when some entry is of such a kind (the discard sentence of NoUnstagedChanges).
 - **Quoting:** a path goes into a command only if it is *shell-safe* (see [Shell-safe paths](#shell-safe-paths)). A shell-safe path is wrapped in double quotes when it contains anything other than ASCII letters and digits, `.`, `_`, `-`, and `/`, e.g. `":/docs/my notes.md"` or `":/docs/café.md"`: the quotes go around the `:/` too. The `:/` itself needs none. Inside double quotes, the allowed characters are literal in bash, PowerShell, and cmd.
@@ -468,7 +481,7 @@ The paths are those of the option, as written there. The last sentence is there 
 Example, in the message of `RunAll`:
 
 ```text
-2 of 6 Git checks failed.
+2 of 7 Git checks failed.
 
 MustBeIgnored: 1 path is not ignored.
   secrets/
@@ -483,11 +496,49 @@ Or ignore them: add the paths to .gitignore. Do this for any file with a passwor
 Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
 ```
 
+### NoNameClashes
+
+An entry is all spellings of one name, joined by ` and `, a folder with a slash at the end. `<n>` counts entries. Each kind of entry has a block of its own, which is left out when there is no such entry. The two rename blocks repeat their commands for every listed entry of their kind.
+
+```text
+NoNameClashes: <n> name(s) is/are tracked in more than one letter case.
+  <spelling> and <spelling>
+Windows, and macOS by default, take such names for one.
+<the blocks of the example below>
+```
+
+Example, with an entry of each kind:
+
+```text
+NoNameClashes: 3 names are tracked in more than one letter case.
+  Docs and docs/
+  Notes.txt and notes.txt
+  Src/ and src/
+Windows, and macOS by default, take such names for one.
+Fix for two files: rename one of them, in the root of the repository. This throws away unstaged edits to both, so an agent may need a person to confirm it:
+  git mv -- Notes.txt <new name>
+  git restore -- notes.txt <new name>
+Fix for a file and a folder: rename the folder, in the root of the repository. This throws away unstaged edits to both, so an agent may need a person to confirm it:
+  git restore -- docs
+  git mv -- docs <new name>
+  git restore -- Docs <new name>
+Fix for two spellings of a folder: move the files of one to the other, one by one. Create a missing subfolder first. Never move a file to a name that is taken there, in any letter case: on Windows, Git replaces that file without a warning. Give it a new name instead.
+For example, in the root of the repository:
+  git mv -- Src/b.txt src/
+```
+
+- `<new name>` is printed as it is, because only the reader can choose the name. It is always the last word of a command, and bash, PowerShell and cmd refuse such a line when it is pasted unchanged. With a word after it, the `>` could overwrite that file.
+- The paths have no `:/` in front, because `git mv` refuses it. So the commands are for the root of the repository.
+- **Two files.** On Windows, `git mv` takes along the one file on the disk, which may hold the text of the other. `git restore` writes both again from the index. With three spellings the commands are for the first two, and the next run is about the rest.
+- **A file and a folder.** The first `git restore` puts the folder on the disk, in case Windows has the file there: `git mv` fails without it. The folder is renamed and not the file, because restoring the file over the folder could delete untracked files in it.
+- **Two spellings of a folder.** The files go one by one, because `git mv -- Src/sub src/` fails on Windows. The example moves a file to the spelling that holds the most files, or to the last one in ordinal order when they hold the same number. It takes the first file whose name is not taken there, and whose subfolder is there already, because `git mv` creates none. When no file is like that, the two lines of the example are left out. On Windows, `git mv -- Src/a.txt src/` would replace a tracked `src/a.txt` and print nothing.
+- A known gap, accepted: on Windows, Git refuses to move a file between two spellings of a folder that differ in a letter outside A to Z, such as `É/` and `é/` (`destination exists`). It changes nothing then, and the command works on Linux.
+
 ### RunAll message
 
 When every check is healthy, `Message` is `All Git checks passed.`
 
-Otherwise it is a header line followed by the `Message` of each failing check, in `Results` order, separated by a blank line. `<n>` is the number of checks that ran, 5 when none is skipped, and one more with `MustBeIgnored`:
+Otherwise it is a header line followed by the `Message` of each failing check, in `Results` order, separated by a blank line. `<n>` is the number of checks that ran, 6 when none is skipped, and one more with `MustBeIgnored`:
 
 ```text
 <f> of <n> Git checks failed.
@@ -500,7 +551,7 @@ Otherwise it is a header line followed by the `Message` of each failing check, i
 Example:
 
 ```text
-2 of 5 Git checks failed.
+2 of 6 Git checks failed.
 
 NoUntrackedFiles: 1 untracked file found.
   tmp/notes.txt
@@ -524,7 +575,7 @@ Skipped: NoConflicts, NoOperationInProgress.
 ```
 
 ```text
-1 of 4 Git checks failed.
+1 of 5 Git checks failed.
 Skipped: NoUnstagedChanges.
 
 NoUntrackedFiles: 1 untracked file found.
@@ -572,7 +623,7 @@ Not included in the commands above because the path contains characters that are
 
 - At most 20 entries per check (see [Common format](#common-format)).
 - A path longer than 200 characters is shortened, in entries and in the unsafe-path note, to its first 100 and last 60 characters joined by `...`, and it is treated as unsafe, so it never appears in a command. The shortening comes first and the escaping after it, so a cut never splits an escape; a cut that would split a surrogate pair (a character such as an emoji, two UTF-16 units) drops the left-over half.
-- A single check's `Message` is at most 16,000 characters. If a message would exceed that (which the other limits should prevent), it is cut at the last full line that fits and ends with `  ...message truncated.` A `RunAll` message is therefore at most six check messages plus its header and the line that names the skipped checks.
+- A single check's `Message` is at most 16,000 characters. If a message would exceed that (which the other limits should prevent), it is cut at the last full line that fits and ends with `  ...message truncated.` A `RunAll` message is therefore at most seven check messages plus its header and the line that names the skipped checks.
 - `CheckResult.Files` is not truncated; it holds the raw paths for programmatic use.
 
 ### Untrusted repositories and libgit2
