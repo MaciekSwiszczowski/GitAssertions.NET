@@ -30,6 +30,11 @@
       next one. https://github.com/VerifyTests/Verify/blob/main/docs/maintenance-fee.md
     -->
     <PackageVersion Include="Verify.XunitV3" Version="[32.0.0]" />
+    <!--
+      Property tests: it makes the random input, and after a failure looks for the smallest input that fails too. It
+      brings no other package.
+    -->
+    <PackageVersion Include="CsCheck" Version="5.0.2" />
     <!-- A disposable temp folder whose delete handles read-only files and links; used by the TempRepo test fixture. -->
     <PackageVersion Include="Meziantou.Framework.TemporaryDirectory" Version="3.0.22" />
     <!--

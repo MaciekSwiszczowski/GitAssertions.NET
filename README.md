@@ -143,6 +143,18 @@ Integration tests run the real `git` CLI to set up what libgit2 cannot (`TempRep
 dotnet test --project tests/GitAssertions.Tests -- --explicit only --filter-class "*RandomIgnoreRulesManualTests"
 ```
 
+Property tests say what must hold for any input, and [CsCheck](https://github.com/AnthonyLloyd/CsCheck) makes the input, a new one in every run. `TrackedNamesTests` and `WorkingTreeWalkTests` compare a shortcut of the library with the longer way that needs none, and a plain run includes them. When one fails, CsCheck looks for the smallest input that still fails, and the message holds that input and a seed. The next run can pass, because it tries other input, but the test is not flaky: it found an error, which can be older than your change. The seed repeats the failure, until somebody changes how the test makes its input:
+
+```
+dotnet test --project tests/GitAssertions.Tests -e CsCheck_Seed=<seed> -- --filter-class "*WorkingTreeWalkTests"
+```
+
+`MistypedIgnoreRulesManualTests` is a property test too, with git as the judge: for a minute it tries ignore rules with a typing error. It runs by hand, and it fails until the library reads a rule such as `bin\/` as Git does:
+
+```
+dotnet test --project tests/GitAssertions.Tests -- --explicit only --filter-class "*MistypedIgnoreRulesManualTests"
+```
+
 `RealRepositoriesManualTests` runs the checks on 21 popular public repositories and compares them with git: on the fresh clone, and after 50 random changes for each seed. It downloads several GB and keeps the machine busy, so it runs only by hand, one repository after another, at low priority. Name a folder for the downloads, on a drive with 20 GB free. They stay there for the next run, and the folder `reports` beside them gets a file for each run. The whole result for each fresh clone, and for a changed one on which git disagrees, is in the log of `GitAssertions.Logging`. In PowerShell, with seeds 1 to 10 instead of 1 to 3:
 
 ```

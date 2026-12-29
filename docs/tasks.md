@@ -859,7 +859,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     | `.gitignore` | Git | The library |
     |---|---|---|
     | `secrets\` with a CRLF line break, or as the last line without a line break; `secrets\/` | ignores nothing | takes `secrets/` for ignored: NoUntrackedFiles does not report the key, and `MustBeIgnored` accepts `secrets/` |
-    | `secrets/` and a tab | ignores nothing | the same |
+    | `secrets/` and a tab, a vertical tab or a form feed | ignores nothing | the same |
     | `secrets\` with an LF line break, and `logs/` on the next line | ignores `logs/` only | loses the rule `logs/` |
 
     In the last case the message offers to add a file that Git ignores:
@@ -872,21 +872,70 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
       git add -- :/logs/app.log :/secrets/key.txt
     ```
 
-    NoTrackedIgnoredFiles is wrong in the same way, and a `!` rule that ends so is misread too.
+    NoTrackedIgnoredFiles is wrong in the same way, and a `!` rule that ends so is misread too. With `secrets/*`, and then `!secrets/**` and a vertical tab, Git still ignores the folder. The library takes it back, so it offers to add `secrets/key.txt`, and does not report a tracked file in `secrets/`. The test on real repositories (T9.40) found this in Polly, after one of its random changes had put a vertical tab at the end of `!eng/**`.
   - **What changes.** Spec first: "Ignore rules" gets this as a third difference between libgit2 and Git. When a tracked `.gitignore` holds such a rule, `DroppedIgnoreRules` adds rules in memory:
     - First a `!` rule for each path that libgit2 takes for ignored by mistake. Then every other rule of every `.gitignore`, in Git's order, and not only those from the first `!` rule on. The broken rule itself is never added, because in memory it would swallow the next one.
     - Two shortcuts rely on libgit2 ignoring too much and never too little, which is not true here: the first walk in `WorkingTreeWalk`, and the first question in `NoTrackedIgnoredFilesCheck`. Both are skipped then. A repository without such a rule keeps them, and its speed.
     - `secrets\\`, where the first backslash makes the second one plain, and a backslash before a space at the end are valid rules, and stay as they are.
   - **Left as it is.** Such a rule in `.git/info/exclude`, in the file `core.excludesFile` names, or in a `.gitignore` that is not in the index yet is still misread, as with the dropped `!` rules.
-  - **Proof.** A script scenario for each row of the table, and snapshot tests of `MustBeIgnored` for the same rules.
+  - **Proof.** A script scenario for each row of the table, one for the `!` rule with a vertical tab, and snapshot tests of `MustBeIgnored` for the same rules. `MistypedIgnoreRulesManualTests`, which finds the error today, passes, and loses its `Pending` trait.
 - [ ] **T9.53 The random test of ignore rules covers broken rules and `MustBeIgnored` (after T9.52).** The tests catch it when the library and Git read a mistyped rule differently, or when `MustBeIgnored` gives another answer than Git.
   - **What is wrong.** `RandomIgnoreRulesTests` writes random `.gitignore` files and compares the checks with real Git. It did not find the error of T9.52, for two reasons: it never writes a rule that ends in a backslash or a tab, and it compares only NoUntrackedFiles and NoTrackedIgnoredFiles.
   - **What changes.**
-    - `RandomIgnoreRules` sometimes ends a rule in `\`, `\/` or a tab, and sometimes leaves out the last line break of a file.
+    - A plain run tries rules with a typing error too, such as `\`, `\/` or a tab at the end. Only `MistypedIgnoreRulesManualTests` tries them so far, by hand. Some files have no line break at the end.
     - `RandomIgnoreRulesComparison` also lists the paths of its tree in `MustBeIgnored`, and compares the result with `git check-ignore --no-index`. For a folder it asks git about a made-up file in it, as the check does.
     - The spec and the README, which describe the test, say so.
   - **Why no fuzzing tool,** such as SharpFuzz. It finds inputs that crash the code. The errors here are wrong answers, which only a comparison with Git shows.
   - **Proof.** The test fails without the change of T9.52 and passes with it, and so does the long run by hand, `RandomIgnoreRulesManualTests`.
+- [ ] **T9.54 A new file in the root is found when a rule ignores every folder.** Today NoUntrackedFiles passes although `git status` lists the file, so it can be forgotten in a commit.
+  - **What is wrong.** Someone wants Git to ignore every folder but one, and writes this into the `.gitignore` in the root:
+
+    ```text
+    */
+    !src/
+    ```
+
+    A rule with a slash at its end is about folders only, so a new file `new.txt` in the root is not ignored. Git and the library then differ:
+
+    | | Answer |
+    |---|---|
+    | `git status --porcelain` | `?? new.txt` |
+    | The library | `NoUntrackedFiles: OK.` |
+
+    libgit2 takes the root itself for a folder that `*/` ignores, and with it every file directly in it. The same happens with `**/`, `/*/` and `/**/`. Files in subfolders are reported correctly, and so are tracked files that a rule ignores.
+  - **What changes.** Spec first: "Ignore rules" gets this as one more difference between libgit2 and Git. When the root `.gitignore` holds such a rule, the library asks libgit2 by path about each file directly in the root that the walk left out. Asked by path, libgit2 does not match a folder rule with a file in the root. This is read from its code and not tried out yet. A repository without such a rule keeps its speed.
+  - **Proof.** A script scenario for `*/` with `!src/`, and snapshot tests for the other three forms. `IgnoreRuleSetGenerator` leaves such rules out today (`IgnoresEveryFolder`). That exception goes, and `WorkingTreeWalkTests` still passes. The tree of the random tests, `IgnoreRulesTree`, gets an untracked file in the root. `RandomIgnoreRulesTests` then fails without the change and passes with it, because its rules hold such a rule already.
+- [ ] **T9.55 The random tests of ignore rules try more kinds of names and files (after T9.52, T9.53 and T9.54).** They can then find a difference from Git that needs a name, a file or a mix of rules that they never write today.
+  - **What is wrong.** The random tests write rules into the `.gitignore` files of one small repository, the `IgnoreRulesTree`, and compare the checks with Git, or a fast way with a slow one. The rules change with each try, but always speak about the same 14 folders and three file names. More time then brings little: a full minute of `WorkingTreeWalkTests`, 6,023 sets of rules, found nothing that its usual 4 seconds had not.
+
+    A gap in the tree also hides errors. The tests with Git as the judge write a rule such as `*/` into the root file in 2 of the 40 sets of a plain run, and in 78 of the 2,000 of the long run. They never found T9.54, because no untracked file lies in the root of the tree. With one there, the rule `*/` alone is enough to fail.
+  - **What changes.** Only test code.
+    - **More in the tree.** It stays one fixed tree, written once:
+
+      | New | Example | Why |
+      |---|---|---|
+      | A tracked and an untracked file in every folder; seven of the 14 have no untracked one today | `tools/new.txt` | An error shows only where a file is there to be missed. The root gets its file in T9.54 |
+      | A file with the name of a folder elsewhere | the file `src/build` beside the folder `build/` | libgit2 has code of its own for a folder rule that meets such a file |
+      | A name that starts with another name | `src/bin2/`, `src-gen/` | A rule for `src/bin/` must not reach it |
+      | A name that needs a backslash in a rule | `#notes/`, `!keep/` | Without one, the line is a comment or a `!` rule |
+      | A space in a name, or at its start | `my dir/`, ` lead/` | Only a space at the end of a rule is left out |
+      | A letter outside ASCII | `ł/`, `é/`, with rules for `Ł/` and `É/` | Git ignores case for ASCII letters only |
+      | A name that starts with a dot | `.env`, `.vs/` | `.*` matches it, and `.gitignore` too |
+      | A `.gitignore` that is tracked but deleted from disk, and one four folders deep | `src/deep/one/two/.gitignore` | The order of the files decides which rule wins |
+
+    - **More in the rules.** `IgnoreRuleSetGenerator` also writes ranges such as `[a-c]in/` and `[!a]in/`, comments, empty lines, and a byte order mark at the start of a file. Some sets have rules in `.git/info/exclude` too, which a `!` rule in a `.gitignore` takes back.
+    - **One long run, by hand.** `MistypedIgnoreRulesManualTests` searches for a minute, or for as long as `-e CsCheck_Time=600` says, and its timeout leaves room for ten minutes. A minute was about 630 sets of rules with the tree of today. The README has the command. The run keeps the machine busy, so an agent asks before it starts one.
+    - **One difference hides the next.** CsCheck reports only the smallest set that fails. So each difference found is left out of the generator, with a "Known defect" comment, before the run goes on. The fix takes the exception out again.
+  - **Why no random tree.** Whether Git ignores a path depends on the rules, the path and the folders above it, and not on the files beside it. So one tree with more names tries as much as many small ones. It needs no `git add` for each try, and a failure prints only the rules.
+  - **What to expect.** 32 single cases of the names and rules above were tried by hand on Windows, and the checks gave Git's answer for each. What is new is their mix, with `!` rules and with each other.
+  - **Left as it is.**
+    - `RandomIgnoreRules` keeps writing its own rules, from a fixed seed. Its test tries the same rules in every run, so when it turns red, the last change is the cause. It gets the new names, because it cuts its rules from the same tree.
+    - Known differences stay out: `!` rules and typing errors in `.git/info/exclude`, a `.gitignore` that is not in the index, and one folder spelled in two ways (T13.18). So do names that Windows cannot hold, such as `a*b`, so that a seed gives the same rules on every system.
+    - Links, submodules and repositories inside the repository have tasks of their own (T9.23, T9.38, T13.17).
+  - **Proof.**
+    - For each new kind of name and rule, an error is planted in the library that only this kind can show, and a random test turns red.
+    - The long run ends without a difference on Windows and on WSL. Each difference found on the way has a script scenario or a C# test, and a task of its own unless the fix is a line or two.
+    - A plain run takes no longer than before: `WorkingTreeWalkTests` still searches for 4 seconds.
 
 ## Phase 11: Performance
 
@@ -1305,3 +1354,31 @@ A new check here stays out of `RunAll()`, because after 1.0 it would turn a gree
     - one folder spelled in two ways, with the two rules as above, and swapped;
     - a `.GitIgnore`, on Windows and on Linux;
     - on Linux, two folders that differ only in case, each with a `.gitignore` of its own. This one passes already, because `Distinct` keeps both folders, and that must stay so.
+- [ ] **T13.19 `RunAll` can leave out the folders where nothing changed.** On a large repository a test then answers sooner, and a team that shares a repository with others is not stopped by their files.
+  - **What is wrong.** `RunAll` always goes through the whole repository, also when one file changed. It walks every folder for untracked files, and compares every tracked file with the disk. On a small repository nobody notices. On two processor cores it took about 5 s on `microsoft/vscode` (22,000 files) and 16 s on `dotnet/runtime` (58,000 files). Part of the time on the second has another cause: a second walk over all files, for one folder that a `!` rule brings back.
+  - **What changes.** A draft, to be worked out before the code. Spec first.
+    - An owner can name the folders to check:
+
+      ```csharp
+      RunAllResult all = git.RunAll(new RunAllOptions { Folders = ["src/Billing/", "tests/Billing/"] });
+      ```
+
+    - Without the option, `RunAll` finds the folders with changed files by itself and leaves out the rest. This is the goal, and the hard part: nothing in Git's data says where an unstaged or untracked file is. That takes a look at the disk, which is the work to be saved. What can be known without it:
+
+      | Source | What it finds | What it misses |
+      |---|---|---|
+      | The index compared with the last commit | folders with staged changes | a folder where nothing is staged |
+      | The commits of the branch compared with `main` | folders the branch worked on | a file left in any other folder |
+      | The time of last change of each folder | folders where a file was added or deleted | a file that was edited in place |
+
+      So each source can overlook the forgotten file that the library is there to find. It becomes the default only if it finds every file that `git status` lists. Otherwise the owner has to ask for it.
+    - Only NoUntrackedFiles, NoUnstagedChanges and NoTrackedIgnoredFiles are limited. The others stay as they are, because they read little and concern the whole repository: a conflict or an unfinished merge blocks every commit, a name can clash in a folder above, and `MustBeIgnored` names its own paths.
+    - The rules in the `.gitignore` files above a folder still count in it.
+    - The message names the folders that were checked, also when all is healthy, as it names the skipped checks. A folder that does not exist is an error, or a typing mistake would check nothing and pass.
+  - **Proof.** Snapshot tests: an untracked, an unstaged and an ignored tracked file, each inside and outside the named folders; a rule in the root that ignores a file in a named folder; a folder that does not exist. The benchmark project shows the time with and without the option. For the default, the test on real repositories (T9.40) finds no difference from git.
+- [ ] **T13.20 A rule that starts with a vertical tab or a form feed does not hang the tests.** Today NoUntrackedFiles never returns, and a test run waits until someone stops it.
+  - **What is wrong.** A vertical tab and a form feed are control characters that most editors do not show. One can get into a `.gitignore` with pasted text. Git reads it as part of the name, so the rule matches nothing useful. libgit2 goes round in an endless loop at a line that starts with one. The loop is in native code, so not even the timeout of a test stops it. This is rare: no real repository with such a line is known.
+  - **What changes.** To be worked out before the code.
+    - Report it to libgit2, with the smallest file that shows it. The real fix belongs there.
+    - Until a fixed libgit2 ships in LibGit2Sharp, the library can look for such a line before libgit2 reads the file, and throw an error that names the file and the line. It has to look at every `.gitignore` on disk, tracked or not, so measure first what that costs.
+  - **Proof.** A test for each of the two characters gets the error instead of a hang. `IgnoreRuleSetGenerator` leaves both out of its typing errors today. Once libgit2 is fixed they go in, and `MistypedIgnoreRulesManualTests` ends in time.

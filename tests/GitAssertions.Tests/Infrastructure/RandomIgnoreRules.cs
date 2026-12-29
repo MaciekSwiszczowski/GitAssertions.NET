@@ -1,86 +1,35 @@
 namespace GitAssertions.Tests.Infrastructure;
 
 /// <summary>
-/// Random ignore rules over a small fixed tree of tracked, untracked and deleted files, for a test that lets git judge
-/// how the checks read them (<see cref="RandomIgnoreRulesComparison"/>). All rules of one set are cut from one path,
-/// because rules chosen independently rarely meet. The same seed gives the same sets on every machine.
+/// Random ignore rules for the files of the <see cref="IgnoreRulesTree"/>, for a test that lets git judge how the checks
+/// read them (<see cref="RandomIgnoreRulesComparison"/>). All rules of one set are cut from one path, because rules
+/// chosen independently rarely meet. The same seed gives the same sets on every machine.
 /// </summary>
 /// <remarks>
-/// The names are chosen for what they can break: <c>BIN</c> meets <c>bin</c> only where Git ignores case, <c>[id]</c> is
-/// a wildcard unless it is escaped, and <c>(app)/.gitignore</c> sorts before the <c>.gitignore</c> of its parent folder,
-/// although it must win over it.
+/// <see cref="IgnoreRuleSetGenerator"/> makes rules of the same kind for the property tests, which try other rules in
+/// every run.
 /// </remarks>
-internal sealed class RandomIgnoreRules(TempRepo repo, int seed)
+internal sealed class RandomIgnoreRules(int seed)
 {
     private const int MaxRulesPerFile = 3;
-
-    private static readonly string[] Folders =
-    [
-        "", "bin/", "lib/", "src/", "src/bin/", "src/bin/keep/", "src/keep/", "src/(app)/", "src/(app)/bin/", "src/[id]/",
-        "src/[id]/bin/", "tools/", "tools/BIN/", "tools/BIN/sub/",
-    ];
-
-    private static readonly string[] Files = ["a.txt", "keep.log", "README"];
-
-    private static readonly string[] FoldersWithRules = ["", "src/", "src/(app)/", "src/[id]/", "src/bin/", "tools/"];
-
-    private static readonly string[] Untracked =
-        ["src/bin/keep", "src/(app)/bin", "src/[id]/a.txt", "src/keep.log", "tools/BIN/sub", "bin/README", "lib/a.txt"];
-
-    private static readonly string[] Deleted = ["src/keep/README", "src/[id]/bin/README", "lib/keep.log"];
 
     /// <summary>Lines that Git reads as no rule at all, or as a rule that matches nothing.</summary>
     private static readonly string[] LinesWithoutEffect = ["", "  ", "# bin/", "/", "!", "!/"];
 
     private readonly Random _random = new(seed);
 
-    /// <summary>
-    /// Writes the tree into the repository, every <c>.gitignore</c> tracked, and leaves some files untracked and some
-    /// tracked ones deleted.
-    /// </summary>
-    public async Task CreateTreeAsync()
+    /// <summary>The next set of rules.</summary>
+    public IgnoreRuleSet Next()
     {
-        foreach (var path in Folders.SelectMany(static folder => Files.Select(file => folder + file)))
-        {
-            repo.AddFile(path);
-        }
-
-        foreach (var folder in FoldersWithRules)
-        {
-            repo.AddFile($"{folder}.gitignore", string.Empty);
-        }
-
-        await repo.GitAsync("add", "--all");
-
-        // Without --literal-pathspecs, git takes [id] for a wildcard here too: https://git-scm.com/docs/git
-        await repo.GitAsync(["--literal-pathspecs", "rm", "-r", "--quiet", "--cached", "--", .. Untracked]);
-        foreach (var path in Deleted)
-        {
-            repo.Delete(path);
-        }
-    }
-
-    /// <summary>
-    /// Writes the next set of rules into the <c>.gitignore</c> files, and returns it for a failure message.
-    /// </summary>
-    public string WriteNextSet()
-    {
-        var target = Pick(Folders[1..]) + Pick(Files);
+        var target = Pick(IgnoreRulesTree.Folders[1..]) + Pick(IgnoreRulesTree.Files);
         var lineBreak = _random.Next(2) == 0 ? Lf : CrLf;
         var byteOrderMark = _random.Next(4) == 0 ? "\uFEFF" : string.Empty; // Git skips one at the start of the file
-        List<string> written = [];
-        foreach (var folder in FoldersWithRules)
+        return new IgnoreRuleSet(folder =>
         {
             var path = target.StartsWith(folder, StringComparison.Ordinal) ? target[folder.Length..] : target;
-            string[] lines = [.. Enumerable.Range(0, _random.Next(MaxRulesPerFile + 1)).Select(_ => NextLine(path))];
-            repo.AddFile($"{folder}.gitignore", byteOrderMark + string.Concat(lines.Select(line => line + lineBreak)));
-            if (lines.Length > 0)
-            {
-                written.Add($"{folder}.gitignore: {string.Join(" | ", lines)}");
-            }
-        }
-
-        return string.Join("; ", written);
+            var lines = Enumerable.Range(0, _random.Next(MaxRulesPerFile + 1)).Select(_ => NextLine(path) + lineBreak);
+            return byteOrderMark + string.Concat(lines);
+        });
     }
 
     /// <summary>A rule cut from <paramref name="path"/>, such as <c>src/bin/</c>, <c>bin</c> or <c>!/src/b*</c>.</summary>
