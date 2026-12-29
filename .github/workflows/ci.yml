@@ -59,7 +59,7 @@ jobs:
         run: dotnet test --configuration ${{ env.CONFIGURATION }} --no-build
 
   # A change that breaks packing fails here, on every run, before a release needs it.
-  # - One system is enough: neither package holds a platform-specific file.
+  # - One system is enough: no package holds a platform-specific file.
   # - It packs Release, as a release does. The version is a placeholder: a release gives its own (-p:Version=0.3.0), so
   #   no file holds a release number.
   # - The packages are not kept. The build only has to succeed, and warnings are errors, so a bad metadata field
@@ -79,3 +79,6 @@ jobs:
 
       - name: Pack GitAssertions.Testing
         run: dotnet pack src/GitAssertions.Testing --configuration Release -p:Version=0.0.0-ci --output ${{ runner.temp }}/packages
+
+      - name: Pack GitAssertions.Logging
+        run: dotnet pack src/GitAssertions.Logging --configuration Release -p:Version=0.0.0-ci --output ${{ runner.temp }}/packages

@@ -75,6 +75,8 @@ output.WriteLine($"{all.TrackedFileCount} files, {all.Duration.TotalMilliseconds
 
 `output` is xUnit's `ITestOutputHelper` here.
 
+A second package, `GitAssertions.Logging`, does write one. `LoggedGitAssert.RunAll(repoPath)` returns the same result, and adds the run to a daily log in your local app data, with the branch, the memory, and any exception. Every repository on the machine shares the log, and a file is kept for 62 days. See [its README](https://github.com/MaciekSwiszczowski/GitAssertions.NET/blob/main/src/GitAssertions.Logging/README.md).
+
 A failing check does not stop `RunAll`. A check that throws does: `RunAll` throws that check's exception, and the checks after it do not run, because a repository one check cannot read usually fails the others too. Each check gives the answer it gives when you call it by itself, but `RunAll` is faster than the six calls: it opens the repository once, and does the work the checks have in common once.
 
 To leave checks out of `RunAll`, list them in its options. `GitCheck` has a member for every check in the table:
@@ -141,9 +143,9 @@ Integration tests run the real `git` CLI to set up what libgit2 cannot (`TempRep
 dotnet test --project tests/GitAssertions.Tests -- --explicit only --filter-class "*RandomIgnoreRulesManualTests"
 ```
 
-Every explicit test is in a class whose name ends in `ManualTests`. Stryker.NET handles explicit tests wrongly, so a run of it leaves these classes out: `--test-case-filter "FullyQualifiedName!~ManualTests"`.
+Every explicit test is in a class whose name ends in `ManualTests`. Stryker.NET handles explicit tests wrongly, so a run of it leaves these classes out: `--test-case-filter "FullyQualifiedName!~ManualTests"`. It does not run on `GitAssertions.Logging` either, a small helper with a few tests.
 
-Two test projects: `GitAssertions.Tests` builds throwaway repositories and cuts libgit2 off from your Git config, so its results repeat on every machine. `GitAssertions.Architecture.Tests` holds rules about this repository: it runs the checks on this repository itself and reads your Git config as `git status` does. Stage your changes before you run it: it fails on an untracked file or an unstaged change.
+Two test projects: `GitAssertions.Tests` builds throwaway repositories and cuts libgit2 off from your Git config, so its results repeat on every machine. `GitAssertions.Architecture.Tests` holds rules about this repository: it runs the checks on this repository itself, writes that run to the log of `GitAssertions.Logging`, and reads your Git config as `git status` does. Stage your changes before you run it: it fails on an untracked file or an unstaged change.
 
 Speed is measured by hand, never on CI, with nothing else running. Both tools generate their repositories under the temp folder with the real `git`, and delete them at the end:
 

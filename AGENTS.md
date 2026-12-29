@@ -159,8 +159,21 @@ their own tests, and `Scripts` the script scenarios.
   stay in one folder, where they share its `<Check>.IsHealthy.verified.txt`.
 - An explicit test goes into a class of its own whose name ends in `ManualTests`. Stryker.NET handles explicit tests
   wrongly, and a run of it leaves them out by that name (README, Build).
+- The tests of the package `GitAssertions.Logging` go into the folder `Logging`.
 - No folder named `Helpers`, `Common`, or `Utils`: it says nothing about what belongs in it. No folder named
   `Repository` either: its namespace would hide LibGit2Sharp's `Repository` class.
+
+## GitAssertions.Logging stays small: few tests, no Stryker.NET
+
+`GitAssertions.Logging` is a helper that writes a log for whoever tests the library.
+
+- Never run Stryker.NET on it: a run mutates `GitAssertions` and `GitAssertions.Testing` only.
+- Its tests (`LoggedGitAssertTests`) stay few. Add one for a bug that lost or broke entries, not for coverage.
+- The other tests of this repository do not use it. They break small repositories on purpose, and would bury the runs
+  that a person looks for in the log. `ThisRepositoryTests` and a test on real repositories do.
+
+**Why:** a mistake in it costs a log entry, never a wrong answer about a repository, so the time is better spent on the
+checks. The user decided this on 2026-12-29.
 
 ## The comment on a type gives a newcomer the context
 

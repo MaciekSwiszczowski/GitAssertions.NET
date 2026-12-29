@@ -10,6 +10,10 @@
     <!-- The library's only runtime dependency; the tests also use it directly to set up scenarios. -->
     <PackageVersion Include="LibGit2Sharp" Version="0.32.0" />
   </ItemGroup>
+  <ItemGroup Label="Logging">
+    <!-- Writes the run log of GitAssertions.Logging. It brings Serilog, in the version it was released with. -->
+    <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
+  </ItemGroup>
   <ItemGroup Label="Test">
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- Kept beside Microsoft.Testing.Platform for IDE test discovery. -->

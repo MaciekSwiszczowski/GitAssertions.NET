@@ -696,7 +696,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
   - **Proof.** `OfferedCommandsTests` runs the command of each kind, for untracked, unstaged and ignored files, with real Git in a subfolder, on names that begin with a letter, a digit, and each punctuation character a command takes. Git then has nothing left to list.
 - [ ] **T9.40 The checks give git's answer on real repositories.** A test runs them on about 20 public repositories and lets git judge, which finds the cases that nobody thought of.
   - **What is wrong.** Our tests build small repositories, each around a case that someone knew. The [review](review-2026-12-25.md) ran the checks on 12 popular repositories by hand, and that is how T9.21 and T9.22 were found. Since then T9.22, T11.4 and T11.5 changed how the checks read the ignore rules and the disk, and nothing has repeated that run.
-  - **What it needs first.** T9.21, T9.38, T9.39, T12.2 and T12.6, because each changes what a check says about an ordinary clone. T9.23, T9.24 and T9.32 can wait: a clone has no worktree inside it and no merge that stopped, so this test cannot reach them.
+  - **What it needs first.** T9.21, T9.38, T9.39, T12.2 and T12.6, because each changes what a check says about an ordinary clone, and T9.49, which keeps every run. T9.23, T9.24 and T9.32 can wait: a clone has no worktree inside it and no merge that stopped, so this test cannot reach them.
   - **What changes.** An explicit test, `RealRepositoriesTests`, with one row for each repository and a category of its own, `RealRepositories`. It runs by hand and never on CI, because it downloads a lot. The README (Build) says how to run it.
     - **The list** names each repository by its URL and a full commit SHA, so a second run reads the same files, and says why it is there. BenchmarkDotNet, EF Core, Polly and Serilog are in it, because the review found something in each. The others are chosen until the list has all of these: `!` rules in nested `.gitignore` files, tracked files that a rule matches, `.gitattributes` with line endings, submodules, symbolic links, names outside ASCII, a folder spelled in two ways, more than 50,000 files, and a few repositories that are not .NET.
     - **The download** is one commit without its history, `git fetch --depth 1 <url> <sha>`. It stays in a folder under the temp folder, so a second run needs no network. Each row starts with `git reset --hard` and `git clean -ffdx` there. Nothing in a repository is built or run.
@@ -717,6 +717,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     - **Git has no answer** for NoNameClashes and for the check of T12.6. On a fresh clone the second one must be healthy. Whatever NoNameClashes finds is looked at once by a person, and then stands in the list as expected.
     - **A failing check is no failure of the test.** Many popular repositories track files that a rule matches. Only a different answer than git's is one. The features of T9.26 are known to differ, so the list names them for the repositories that use them, and any other difference fails.
     - The output has a line for each repository, with the number of files and the time of `RunAll` (T9.36), so a repository that is far too slow shows too.
+    - `RunAll` goes through `LoggedGitAssert` (T9.49), so a run that crashes, or is slower than the last one, can be looked at later. The log has only what the library said. Where git says something else, the output of the test shows it.
   - **What a difference becomes.** A small scenario that shows it, as a script or a C# test, so CI guards it from then on. The fix is a task of its own, unless it is a line or two.
   - **Proof.** The test passes on Windows and on WSL, and this task then has the number of repositories, the differences found, and what became of each. And the test can fail: with the repair of T9.22 switched off, BenchmarkDotNet must turn red.
 - [ ] **T9.41 Release 0.4.0 to the local folder feed.** The projects that test the library get everything since 0.3.0, and new checks meet real work long before 1.0.
@@ -727,7 +728,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     3. T9.38, T12.2, then T12.6. They make `RunAll` fail where it passed, so a false alarm has to show up now.
     4. T9.40, on the commit that is released.
     5. T9.24, T9.32 and T9.23. T9.40 cannot reach them, only daily work can.
-  - **What changes.** As in T8.17: the release commit is tagged `v0.4.0` and packed with `dotnet pack src/GitAssertions -c Release -p:Version=0.4.0 -o <folder>`. GitAssertions.Testing is released with it (T11.9).
+  - **What changes.** As in T8.17: the release commit is tagged `v0.4.0` and packed with `dotnet pack src/GitAssertions -c Release -p:Version=0.4.0 -o <folder>`. GitAssertions.Testing is released with it (T11.9), and so is GitAssertions.Logging (T9.49), under the same version, 0.4.0.
   - **Proof.** A project that tests the library restores 0.4.0 from its `nuget-local/`, on a developer's machine and on CI, and its tests pass or fail for a reason that is true.
 - [ ] **T9.42 The real repositories once more, just before 1.0 (after every other task before 1.0).** T9.40 then covers the code that is published.
   - **What changes.** The test of T9.40 runs twice: on the same commits as before, which shows what our changes did, and then on the newest commit of each repository, which brings files that the library has never seen. The new SHAs stay in the list.
@@ -781,6 +782,25 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
   - **Stryker.** It ran on the 24 library files changed since T9.37, not on everything. One mutant of 382 survived, in the code that handles such a folder name, and the new test catches it.
   - **Explicit tests.** Stryker's test runner handles them wrongly (T9.34), so they are in classes of their own whose names end in `ManualTests`, and a filter leaves those classes out. It no longer needs a copy of the repository.
   - **Responsibility.** No class took on a second one.
+- [x] **T9.49 Every logged run can be looked at weeks later (before T9.40).** Whoever tests the library reads in one file what it said, how long it took and whether it crashed, for every repository on the machine, and notices what a single green test hides.
+  - **What is wrong.** The result of `RunAll` is gone when the test ends. A run that took ten times as long as the day before, or one that threw once and passed on the next try, leaves nothing to look at. T9.36 gave the result its numbers, but each test has to write them down itself.
+  - **What changes.** A third package, `GitAssertions.Logging`, with one class. It opens the repository, runs the checks, writes the log, and returns the same `RunAllResult`:
+
+    ```csharp
+    RunAllResult all = LoggedGitAssert.RunAll(repoPath);
+    ```
+
+    - **One log for each user**, whatever repository or test process writes to it: `GitAssertions/runs-<date>.log` in the user's local app data. There is a new file every day, and one is kept for 62 days. [Serilog](https://github.com/serilog/serilog-sinks-file) does that. Its own limit of 31 files is switched off, or a month would be all there is.
+    - **Two entries for each run**, `started` and `finished`, with the same `RunId`. A crash in libgit2, which is native code, ends the whole process, and no `catch` runs. Then `started` stands alone. So it does after a hang, or when someone stops the tests.
+    - **An exception** gives a `failed` entry instead of `finished`, and still reaches the test.
+    - **What an entry holds:** the repository, the branch, the report, the files of each failing check, the time, the memory, the number of tracked files, and the version of the library, without which two runs a month apart cannot be compared.
+    - **The memory** is what the run allocated on its own thread (`GC.GetAllocatedBytesForCurrentThread`). The other methods of `GC` count the whole process: with four other runs beside it, the same run read as 543 KB with this one, and as anything from 2,603 to 3,511 KB with `GC.GetTotalAllocatedBytes`. None of them sees the memory of libgit2.
+    - **Indented JSON**, with the report as a list of lines, so a person can read it as it is.
+    - **A log that cannot be written fails no test.**
+  - **Why a package of its own.** The library stays without a log and without Serilog, for everyone who wants neither.
+  - **Why not a method that takes the result,** such as `Logged(git.RunAll())`. C# runs `RunAll` before it enters that method. So an exception never gets there, and neither does the time or the memory before the run.
+  - **Who uses it here.** `ThisRepositoryTests` for its `RunAll`, and T9.40 for each of its repositories. The other tests do not: they break small repositories on purpose, hundreds in each run, and would bury everything else.
+  - **Proof.** Four value tests, each with a log folder of its own: a failing run, one that throws, a log that cannot be written, and many runs at once in one file. They stay few, and Stryker.NET does not run on the package: a mistake in it costs a log entry, never a wrong answer about a repository. And after a run of the test suite, the log of the machine has the two entries of `ThisRepositoryTests`.
 
 ## Phase 11: Performance
 

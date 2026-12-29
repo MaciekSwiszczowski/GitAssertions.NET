@@ -11,6 +11,7 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/GitAssertions/GitAssertions.csproj" />
+    <Project Path="src/GitAssertions.Logging/GitAssertions.Logging.csproj" />
     <Project Path="src/GitAssertions.Testing/GitAssertions.Testing.csproj" />
   </Folder>
   <Folder Name="/tests/">

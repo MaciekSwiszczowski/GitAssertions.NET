@@ -31,6 +31,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\GitAssertions\GitAssertions.csproj" />
+    <ProjectReference Include="..\..\src\GitAssertions.Logging\GitAssertions.Logging.csproj" />
   </ItemGroup>
 
   <!--

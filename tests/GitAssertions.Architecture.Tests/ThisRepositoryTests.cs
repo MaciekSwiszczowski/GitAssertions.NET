@@ -1,5 +1,6 @@
 using System.Reflection;
 
+using GitAssertions.Logging;
 using GitAssertions.Tests;
 using GitAssertions.Tests.Infrastructure;
 
@@ -17,6 +18,10 @@ namespace GitAssertions.Architecture.Tests;
 /// <para>
 /// The same goes for a developer's global ignore file: a file only that file ignores is ignored here too, and CI, which
 /// has no such file, reports it.
+/// </para>
+/// <para>
+/// RunAll goes through <see cref="LoggedGitAssert"/>, which returns the same result and writes the run to the log of
+/// this machine, <c>GitAssertions/runs-&lt;date&gt;.log</c> in the user's local app data.
 /// </para>
 /// </remarks>
 public sealed class ThisRepositoryTests
@@ -126,7 +131,7 @@ public sealed class ThisRepositoryTests
     public Task RunAll_ThisRepository_IsHealthy()
     {
         // Act
-        var result = GitAssert.Open(RepositoryRoot).RunAll();
+        var result = LoggedGitAssert.RunAll(RepositoryRoot);
 
         // Assert
         return CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.RunAll), result);

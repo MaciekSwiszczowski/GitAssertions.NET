@@ -11,7 +11,7 @@ The library is **read-only**. It inspects the repository and reports what it fin
 Version 1 (v1) was a two-day build done with agents, released as 0.1; it is not 1.0, the first release on nuget.org. The phases after it in [tasks.md](tasks.md) add integration tests with real Git, accurate messages, security, a test package, the tasks before 1.0, and nice-to-have features, and tasks.md tracks which are done. Version 0.3, the release of the test package, is kept in a local folder feed, not on nuget.org (see [Packaging](#packaging)).
 
 - **Version 1:** NoUntrackedFiles, NoUnstagedChanges, NoConflicts, NoOperationInProgress, NoTrackedIgnoredFiles, and a plain RunAll with no options (no check can be turned off).
-- **Added since:** the options of `RunAll` with MustBeIgnored, and NoNameClashes.
+- **Added since:** the options of `RunAll` with MustBeIgnored, NoNameClashes, and a [log of every run](#run-log) in a package of its own.
 - **Later:** a name of its own in NoOperationInProgress for the rarest operation left (`git am`), a `typechange` entry kind for NoUnstagedChanges (a tracked file replaced by another type, such as a symlink), NoMixedStaging (a narrower check than NoUnstagedChanges, which also reports a file changed again after it was staged; its own method, left out of the default `RunAll` so no file prints twice), NotDetachedHead, OnExpectedBranch, NoStaleIndexLock, more configuration (allow-lists, expected branch), and publishing the package on nuget.org, which waits for 1.0 (see [Packaging](#packaging)).
 
 Test scenarios that depend on a later feature (allow-listed paths) are marked *(later)* below.
@@ -38,7 +38,7 @@ Test scenarios that depend on a later feature (allow-listed paths) are marked *(
 
 ## Packaging
 
-The library is one NuGet package, `GitAssertions`, made from `src/GitAssertions/GitAssertions.csproj`. The git CLI runner of its tests is a second package, [GitAssertions.Testing](#gitassertionstesting).
+The library is one NuGet package, `GitAssertions`, made from `src/GitAssertions/GitAssertions.csproj`. The git CLI runner of its tests is a second package, [GitAssertions.Testing](#gitassertionstesting), and a log of every run a third, [GitAssertions.Logging](#gitassertionslogging).
 
 - **Target.** `net11.0`, so a project that installs the package targets .NET 11 or later. .NET 11 is supported until November 2028, as long as .NET 10, the LTS release (https://learn.microsoft.com/dotnet/core/releases-and-support). LibGit2Sharp 0.32.0 ships `net8.0` assemblies, so it sets no limit.
 - **Metadata.** In the `.csproj`: the ID `GitAssertions`, a description, the tags, the MIT license expression (as in `LICENSE`), the repository URL, and `README.md` as the package readme. The package holds no other file of the repository, so the README links to the spec, the task list, and the license by absolute GitHub URL, never by relative path. The version is not in any file: it is given when packing (`-p:Version=0.3.0`), so no file holds a release number.
@@ -75,8 +75,16 @@ A second package, `GitAssertions.Testing`, made from `src/GitAssertions.Testing/
 - **Public API.** `GitCli.RunAsync` runs git with a list of arguments and returns what git wrote to standard output, and throws when git fails; `GitCli.RunLineAsync` runs one argument line as written and returns a `GitRun` (the exit code and both outputs) without throwing on a failing command. Each call takes a `GitSignature` (a name, an email and a date), which git uses as the author and the committer of any commit the call makes, and the caller's cancellation token. `RunAsync` takes a timeout too, 15 seconds by default.
 - **Which git runs.** The `git` on `PATH`, which must be 2.32 or later. On Windows that is usually a small launcher, `Git\cmd\git.exe`, which starts the real git and waits for it, so every call pays for two processes. There `GitCli` asks that git for its [`--exec-path`](https://git-scm.com/docs/git#Documentation/git.txt---exec-pathltpathgt) once in each process, and starts the `git.exe` in that folder from then on. It is the same git, and sets up the same environment as the launcher, except that a `bin` folder in the user's home comes before git's own folders on `PATH`. The real git sets it up only when `MSYSTEM` is not set, so `GitCli` removes an inherited one. When the exec path holds no `git.exe`, and on Linux and macOS, `GitCli` starts the `git` on `PATH`.
 - **Dependencies.** CliWrap only. Neither LibGit2Sharp, so a history built with git stays independent of the libgit2 that reads it, nor a test framework: the caller passes its own cancellation token.
-- **Target, metadata, documentation, symbols, and CI** as for `GitAssertions`, with a README of its own, `src/GitAssertions.Testing/README.md`. The `pack` job packs both packages.
+- **Target, metadata, documentation, symbols, and CI** as for `GitAssertions`, with a README of its own, `src/GitAssertions.Testing/README.md`. The `pack` job packs it too.
 - **Release.** Its version is its own, starting at 0.1.0, packed from a release commit with `dotnet pack src/GitAssertions.Testing -c Release -p:Version=0.1.0 -o <folder>`, once per version, as above. A consumer commits its `.nupkg` in `nuget-local/` beside `GitAssertions`'s, and names it in the same `packageSource` of its `nuget.config` with a second line, `<package pattern="GitAssertions.Testing" />`: a pattern without a `*` matches one ID only.
+
+### GitAssertions.Logging
+
+A third package, `GitAssertions.Logging`, made from `src/GitAssertions.Logging/GitAssertions.Logging.csproj`, runs `RunAll` and writes every run to a log on the machine (see [Run log](#run-log)). It is a package of its own so that `GitAssertions` depends on no logger and writes nothing.
+
+- **Dependencies.** `GitAssertions`, LibGit2Sharp, which reads the branch, and Serilog.Sinks.File, which writes the file and brings Serilog. A project that uses Serilog too gets one shared version. Its own logger is left alone: the package never touches the static `Log.Logger`.
+- **Target, metadata, documentation, symbols, and CI** as for `GitAssertions`, with a README of its own, `src/GitAssertions.Logging/README.md`. The `pack` job packs it too.
+- **Release.** Together with `GitAssertions` and under the same version, `dotnet pack src/GitAssertions.Logging -c Release -p:Version=0.4.0 -o <folder>`: the version given when packing is also the version of `GitAssertions` that the package asks for. A consumer names it in its `nuget.config` with a line of its own, `<package pattern="GitAssertions.Logging" />`.
 
 ## Public API
 
@@ -99,7 +107,7 @@ A second package, `GitAssertions.Testing`, made from `src/GitAssertions.Testing/
   - `Message`: as defined under [RunAll message](#runall-message); two broken rules produce two message blocks.
   - `TrackedFileCount`: an `int`, the number of paths in the index. A conflicted file has up to three entries there and counts once. Untracked files are not in the number, and a skipped check does not change it. It is not the number of files checked, because each check looks at a different set.
   - `Duration`: a `TimeSpan`, the time of the whole call, with opening and closing the repository.
-- With the last two a test can log every run, healthy ones too, and show that the checks looked at the repository and what they cost. The library writes no log itself. `Message` holds neither number: it is the text of a failure, and a time in it would make every run differ. A `CheckResult` has neither: in `RunAll` the checks share work, so the first one that needs it would seem slow.
+- With the last two a test can log every run, healthy ones too, and show that the checks looked at the repository and what they cost. The library writes no log itself; [GitAssertions.Logging](#run-log) does. `Message` holds neither number: it is the text of a failure, and a time in it would make every run differ. A `CheckResult` has neither: in `RunAll` the checks share work, so the first one that needs it would seem slow.
 - A failing check does not stop `RunAll`: the checks after it still run. A check that throws does: `RunAll` throws the same exception, and the checks after it do not run. Stopping is deliberate: a repository that one check cannot read usually fails the others too, so going on would only repeat the error, and each check could first spend its own time failing, which on a large or broken working tree is slow.
 - `git.RunAll(RunAllOptions options)` does the same, but leaves out the checks that `Skip` lists:
 
@@ -122,6 +130,35 @@ A second package, `GitAssertions.Testing`, made from `src/GitAssertions.Testing/
   - Its result is the first in `Results`, so its message comes before the one of NoUntrackedFiles, which offers to add the files that nothing ignores any more.
   - It has no method of its own and no `GitCheck` member: an owner who does not want it leaves the option empty. `Skip` does not change it.
 - Later: options for allow-lists and the expected branch.
+
+## Run log
+
+`LoggedGitAssert.RunAll(repoPath)`, in the package [GitAssertions.Logging](#gitassertionslogging), does what `GitAssert.Open(repoPath).RunAll()` does, and writes the run to a log. A second overload takes `RunAllOptions`. It returns the same `RunAllResult` and throws the same exceptions.
+
+- **Where.** `GitAssertions/runs-<yyyyMMdd>.log` in the user's local app data: `%LOCALAPPDATA%` on Windows, `~/.local/share` on Linux, `~/Library/Application Support` on macOS. There is no option for the folder: one place for every repository is the point. WSL has a home of its own, so its runs are in a log of their own.
+- **How long.** A new file every day, by the local date. A file is deleted 62 days after its day, when the next run writes to the log.
+- **Many at once.** Tests in one process, and test processes beside each other, write to the same file, one entry at a time. The file is locked with a named mutex, which on Linux and macOS reaches only the processes of one shell session, so entries of two terminals there can collide.
+- **Entries.** Each run writes `started` before it opens the repository, and `finished` or `failed` at the end, with the same `RunId`. An entry is on disk as soon as it is written. So a `started` with no second entry means that the process ended during the run, by a crash in native code or because someone stopped it, or that the run hangs. A null or blank `repoPath`, or null options, throws before the run starts and writes nothing.
+
+  | Field | What it holds | In |
+  |---|---|---|
+  | `Time` | When the entry was written, local time with its offset | all |
+  | `Event` | `started`, `finished`, or `failed` | all |
+  | `RunId` | Eight characters that the entries of one run share | all |
+  | `Repo` | The full path of the repository, with no slash at the end | all |
+  | `Branch` | The branch that is checked out, `detached at <sha>` without one, or `unknown: <why>` when it cannot be read | `finished`, `failed` |
+  | `Healthy` | `RunAllResult.IsHealthy` | `finished` |
+  | `DurationMs` | The time of `Open` and `RunAll` together | `finished`, `failed` |
+  | `AllocatedKB` | The managed memory that both allocated, freed or not. It is counted for the thread of the run, so tests beside it do not change it. The native memory of libgit2 is not in it. | `finished`, `failed` |
+  | `TrackedFiles` | `RunAllResult.TrackedFileCount` | `finished` |
+  | `Version` | The version of `GitAssertions`, with the commit it was built from | all |
+  | `Files` | For each failing check its `CheckResult.Files`, never shortened | `finished` |
+  | `Report` | `RunAllResult.Message`, as a list of its lines | `finished` |
+  | `Exception` | The exception with its stack trace, as a list of its lines | `failed` |
+
+- **Format.** Indented JSON objects, one after another. That is no single JSON document: a program reads the file as a sequence of values, in .NET with `AllowMultipleValues` of `JsonReaderOptions`. `Report` and `Exception` are lists so that a person can read them: in one string, every line break would be a `\n`.
+- **It never decides a test.** When the log cannot be written, such as on a full disk, the run goes on and returns its result, and nothing says that the entry is missing.
+- **What it reveals.** Paths and file names, as the messages do (see [Information in messages](#information-in-messages)), and never the content of a file. The log stays on the machine.
 
 ## Checks
 

@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>GitAssertions.Logging</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    The third NuGet package: runs RunAll and writes every run to a log on the machine. It is a package of its own so
+    that GitAssertions depends on no logger and writes nothing.
+
+    Its version is that of GitAssertions, and both are packed from the same commit (`-p:Version=0.4.0`): the version
+    given when packing also becomes the version of GitAssertions this package depends on. Metadata, documentation and
+    SourceLink are set as in GitAssertions.csproj.
+  -->
+  <PropertyGroup>
+    <PackageId>GitAssertions.Logging</PackageId>
+    <Authors>Maciej Swiszczowski</Authors>
+    <Copyright>Copyright (c) 2026 Maciej Swiszczowski</Copyright>
+    <Description>Runs every GitAssertions check on a Git repository and writes the run to one daily log in the user's local app data: the report, the files, the branch, the time, the memory, and any exception. Every repository and every test process on the machine shares the log, and a file is kept for 62 days.</Description>
+    <PackageTags>git;testing;assertions;logging;serilog</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/MaciekSwiszczowski/GitAssertions.NET</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/MaciekSwiszczowski/GitAssertions.NET</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <ContinuousIntegrationBuild Condition="'$(Configuration)' == 'Release'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Update="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibGit2Sharp" />
+    <PackageReference Include="Serilog.Sinks.File" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GitAssertions\GitAssertions.csproj" />
+  </ItemGroup>
+
+  <!-- The tests give each run a log folder of its own: internal plus InternalsVisibleTo is the seam. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="GitAssertions.Tests" />
+  </ItemGroup>
+
+</Project>
