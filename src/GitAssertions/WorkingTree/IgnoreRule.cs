@@ -1,3 +1,6 @@
+using System.Buffers;
+using System.Text;
+
 namespace GitAssertions.WorkingTree;
 
 /// <summary>
@@ -21,12 +24,10 @@ namespace GitAssertions.WorkingTree;
 internal sealed record IgnoreRule(string Pattern, bool IsNegated, bool IsMisread = false)
 {
     /// <summary>The characters with a meaning of their own in a rule, which a folder's name can hold too.</summary>
-    private const string SpecialCharacters = @"\*?[";
-
-    private string PatternWithoutSpaces => Pattern.TrimEnd(' ');
+    private static readonly SearchValues<char> SpecialCharacters = SearchValues.Create(@"\*?[");
 
     /// <summary>The rule in a line of the file; null for a comment, and for a line that matches nothing.</summary>
-    public static IgnoreRule? Parse(string line)
+    public static IgnoreRule? Parse(ReadOnlySpan<char> line)
     {
         // A file saved as UTF-16 has a NUL in every line. Git reads no rule from it, and in memory a NUL would end the
         // rules of every file after this one.
@@ -42,11 +43,10 @@ internal sealed record IgnoreRule(string Pattern, bool IsNegated, bool IsMisread
         if (MistypedPattern.ReadByLibGit2(pattern) is { } misread)
         {
             // Not null for an empty one: a "\" alone on its line still makes libgit2 lose the rule in the next line.
-            return new IgnoreRule(misread.TrimEnd(' ') is "/" ? string.Empty : misread, isNegated, IsMisread: true);
+            return new IgnoreRule(MatchesNothing(misread) ? string.Empty : misread, isNegated, IsMisread: true);
         }
 
-        var rule = new IgnoreRule(pattern, isNegated);
-        return rule.PatternWithoutSpaces is "" or "/" ? null : rule;
+        return MatchesNothing(pattern) ? null : new IgnoreRule(pattern.ToString(), isNegated);
     }
 
     /// <summary>
@@ -61,9 +61,17 @@ internal sealed record IgnoreRule(string Pattern, bool IsNegated, bool IsMisread
         }
 
         // A slash before the end ties a rule to the folder of its file. Without one, it matches at any depth below it.
-        var isTied = PatternWithoutSpaces.AsSpan()[..^1].Contains('/');
-        var belowFolder = isTied ? Pattern[(Pattern.StartsWith('/') ? 1 : 0)..] : $"**/{Pattern}";
-        return this with { Pattern = $"/{Escape(folder)}{belowFolder}" };
+        var pattern = Pattern.AsSpan();
+        var isTied = pattern.TrimEnd(' ')[..^1].Contains('/');
+        var anyDepth = isTied ? string.Empty : "**/";
+        var belowFolder = pattern.StartsWith('/') ? pattern[1..] : pattern;
+        return this with { Pattern = $"/{Escape(folder)}{anyDepth}{belowFolder}" };
+    }
+
+    /// <summary>Whether the pattern is blank, or a slash alone.</summary>
+    private static bool MatchesNothing(ReadOnlySpan<char> pattern)
+    {
+        return pattern.TrimEnd(' ') is "" or "/";
     }
 
     /// <summary>
@@ -71,7 +79,17 @@ internal sealed record IgnoreRule(string Pattern, bool IsNegated, bool IsMisread
     /// </summary>
     private static string Escape(GitPath folder)
     {
-        return string.Concat(folder.Value.Select(static character =>
-            SpecialCharacters.Contains(character, StringComparison.Ordinal) ? $@"\{character}" : $"{character}"));
+        var pattern = new StringBuilder(folder.Length);
+        foreach (var character in folder.AsSpan())
+        {
+            if (SpecialCharacters.Contains(character))
+            {
+                pattern.Append('\\');
+            }
+
+            pattern.Append(character);
+        }
+
+        return pattern.ToString();
     }
 }

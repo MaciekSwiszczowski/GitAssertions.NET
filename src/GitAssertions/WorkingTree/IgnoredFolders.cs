@@ -14,7 +14,11 @@ namespace GitAssertions.WorkingTree;
 /// </remarks>
 internal sealed class IgnoredFolders(Repository repository)
 {
-    private readonly Dictionary<GitPath, bool> _known = [];
+    /// <summary>
+    /// The folders that were asked about, under their paths: the folder when a rule ignores it, and null when none
+    /// does.
+    /// </summary>
+    private readonly Dictionary<string, GitPath?> _known = new(StringComparer.Ordinal);
 
     /// <summary>Whether a rule ignores <paramref name="path"/>, by itself or with a folder above it.</summary>
     public bool IsIgnored(GitPath path)
@@ -28,18 +32,20 @@ internal sealed class IgnoredFolders(Repository repository)
     /// </summary>
     public GitPath? TopmostAbove(GitPath path)
     {
-        foreach (var folder in path.Folders())
+        var known = _known.GetAlternateLookup<ReadOnlySpan<char>>();
+        foreach (var folderPath in path.FolderPaths())
         {
-            if (!_known.TryGetValue(folder, out var isIgnored))
+            if (!known.TryGetValue(folderPath.Span, out var ignored))
             {
                 // The trailing slash tells libgit2 that this is a folder, even when it is gone from the working tree.
-                isIgnored = repository.Ignore.IsPathIgnored(folder.Value);
-                _known[folder] = isIgnored;
+                var folder = folderPath.ToString();
+                ignored = repository.Ignore.IsPathIgnored(folder) ? new GitPath(folder) : null;
+                _known.Add(folder, ignored);
             }
 
-            if (isIgnored)
+            if (ignored is not null)
             {
-                return folder;
+                return ignored;
             }
         }
 

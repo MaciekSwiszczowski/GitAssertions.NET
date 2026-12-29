@@ -44,6 +44,7 @@ public sealed class MustBeIgnoredTests
     // Assertion: The shared healthy snapshot of the check.
     [Theory(Timeout = TestTimeouts.DefaultMilliseconds)]
     [InlineData($@"logs\{Lf}secrets/")]
+    [InlineData($@"  \{Lf}secrets/")]
     [InlineData($"secrets/*{Lf}!secrets/**\v")]
     public async Task MustBeIgnored_MistypedRuleBesideTheRule_IsHealthy(string rules)
     {

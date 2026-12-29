@@ -34,7 +34,7 @@ internal static class PrintedPath
     /// </summary>
     public static string Format(GitPath path)
     {
-        var shown = path.Length > LongestWholePath ? Shorten(path.Value) : path.Value;
+        var shown = path.Length > LongestWholePath ? Shorten(path.AsSpan()) : path.Value;
         var text = new StringBuilder(shown.Length);
         foreach (var rune in shown.AsSpan().EnumerateRunes())
         {
@@ -53,10 +53,10 @@ internal static class PrintedPath
         return string.Join(" and ", finding.OtherPaths.Prepend(finding.Path).Select(Format));
     }
 
-    private static string Shorten(string path)
+    private static string Shorten(ReadOnlySpan<char> path)
     {
-        var head = path.AsSpan(0, ShortenedHeadLength);
-        var tail = path.AsSpan(path.Length - ShortenedTailLength);
+        var head = path[..ShortenedHeadLength];
+        var tail = path[^ShortenedTailLength..];
 
         // The cut may fall inside a surrogate pair, a character outside the Basic Multilingual Plane such as an emoji;
         // the half that is left over would print as a broken character, so it goes.

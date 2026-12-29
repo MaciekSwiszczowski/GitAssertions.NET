@@ -48,4 +48,27 @@ public sealed class GitPathComparerTests
         // Assert
         result.ShouldBeFalse();
     }
+
+    // Trigger: A repository holds a submodule in lib/, and a check asks which paths belong to it.
+    // Behavior: Every path below the folder does, and the folder itself. Letter case counts only where Git says so.
+    // Assertion: The answer in each row; no for a name that only starts like the folder, and for a folder above it.
+    [Theory(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [InlineData("lib/src/a.c", false, true)]
+    [InlineData("lib/", false, true)]
+    [InlineData("library/a.c", false, false)]
+    [InlineData("li", false, false)]
+    [InlineData("Lib/a.c", false, false)]
+    [InlineData("Lib/a.c", true, true)]
+    public void IsIn_Folder_TakesWhatIsBelowIt(string path, bool ignoresCase, bool isInFolder)
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.Repo.Config.Set("core.ignorecase", ignoresCase);
+
+        // Act
+        var result = GitPathComparer.For(repo.Repo).IsIn(new GitPath(path), new GitPath("lib/"));
+
+        // Assert
+        result.ShouldBe(isInFolder);
+    }
 }

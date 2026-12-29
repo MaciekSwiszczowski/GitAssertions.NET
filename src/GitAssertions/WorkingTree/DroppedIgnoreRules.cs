@@ -51,7 +51,7 @@ internal sealed class DroppedIgnoreRules
         // A wildcard in a name needs no care, because libgit2 drops no rule that has one.
         _negatedNames = rules
             .Where(static rule => rule.IsNegated)
-            .Select(static rule => LastName(rule.Pattern))
+            .Select(static rule => LastName(rule.Pattern).ToString())
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
@@ -128,17 +128,18 @@ internal sealed class DroppedIgnoreRules
     /// </summary>
     public bool MayBringBack(GitPath path)
     {
-        return _negatedNames.Contains(LastName(path.Value));
+        return _negatedNames.GetAlternateLookup<ReadOnlySpan<char>>().Contains(LastName(path.AsSpan()));
     }
 
     /// <summary>
     /// The last name in the pattern of a rule or in a path, without what a rule may write differently: the backslashes
     /// that make a character plain, and the spaces at the end.
     /// </summary>
-    private static string LastName(string patternOrPath)
+    private static ReadOnlySpan<char> LastName(ReadOnlySpan<char> patternOrPath)
     {
-        var trimmed = patternOrPath.TrimEnd(' ', '/');
-        return trimmed[(trimmed.LastIndexOf('/') + 1)..].Replace(@"\", string.Empty, StringComparison.Ordinal);
+        var trimmed = patternOrPath.TrimEnd(" /");
+        var name = trimmed[(trimmed.LastIndexOf('/') + 1)..];
+        return name.Contains('\\') ? name.ToString().Replace(@"\", string.Empty, StringComparison.Ordinal) : name;
     }
 
     /// <summary>
@@ -154,21 +155,30 @@ internal sealed class DroppedIgnoreRules
     /// The rules in <paramref name="file"/>, a <c>.gitignore</c> on disk, in their order. None when it cannot be read,
     /// such as one deleted from the working tree: Git and libgit2 take no rule from it either, and go on.
     /// </summary>
-    private static IEnumerable<IgnoreRule> ReadRules(string file)
+    private static List<IgnoreRule> ReadRules(string file)
     {
+        List<IgnoreRule> rules = [];
         try
         {
             // Not File.ReadLines, which recognizes UTF-16, and would find rules where Git finds none.
-            return Encoding.UTF8.GetString(File.ReadAllBytes(file))
-                .TrimStart('\uFEFF')
-                .Split(LineBreak.Lf)
-                .Select(static line => line.EndsWith(LineBreak.Cr, StringComparison.Ordinal) ? line[..^1] : line)
-                .Select(IgnoreRule.Parse)
-                .OfType<IgnoreRule>();
+            var text = Encoding.UTF8.GetString(File.ReadAllBytes(file)).AsSpan().TrimStart('\uFEFF');
+
+            // Not EnumerateLines, which ends a line at a form feed too, among others. Git ends it at a line feed only.
+            foreach (var range in text.Split(LineBreak.Lf))
+            {
+                var line = text[range];
+                var hasCr = line.EndsWith(LineBreak.Cr, StringComparison.Ordinal);
+                if (IgnoreRule.Parse(hasCr ? line[..^1] : line) is { } rule)
+                {
+                    rules.Add(rule);
+                }
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return [];
+            // The list is still empty: only reading the file throws.
         }
+
+        return rules;
     }
 }

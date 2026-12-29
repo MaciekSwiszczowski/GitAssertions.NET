@@ -7,19 +7,20 @@ namespace GitAssertions.Tests;
 public sealed class GitPathTests
 {
     // Trigger: A check asks which folders a path is in, for a file, for a folder and for a file in the root.
-    // Behavior: It gets every folder on the way down, the topmost first. A folder counts itself, as the last one.
+    // Behavior: It gets the path of every folder on the way down, from the root of the repository, the topmost first. A
+    //           folder counts itself, as the last one.
     // Assertion: The folders in each row, each with a slash at the end.
     [Theory]
     [InlineData("bin/Debug/app.dll", new[] { "bin/", "bin/Debug/" })]
     [InlineData("bin/Debug/", new[] { "bin/", "bin/Debug/" })]
     [InlineData("readme.txt", new string[0])]
-    public void Folders_OfAnyPath_ListsThemFromTheTop(string path, string[] folders)
+    public void FolderPaths_OfAnyPath_ListsThemFromTheTop(string path, string[] folders)
     {
         // Act
-        var result = new GitPath(path).Folders();
+        var result = new GitPath(path).FolderPaths();
 
         // Assert
-        result.Select(static folder => folder.Value).ShouldBe(folders);
+        result.Select(static folder => folder.ToString()).ShouldBe(folders);
     }
 
     // Trigger: A check asks for the folder that holds a file or a folder.

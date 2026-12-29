@@ -12,6 +12,9 @@ internal static class UntrackedFiles
         var tracked = new HashSet<GitPath>(contents.IndexEntries.Count, comparer);
         tracked.UnionWith(contents.IndexEntries.Select(WorkingTreeWalk.PathInWalk));
 
+        // Only a submodule has a trailing slash in the set.
+        GitPath[] submodules = [.. tracked.Where(static path => path.IsFolder)];
+
         // Known gap on Linux, not fixed: two names that are not valid UTF-8 and differ only in the invalid bytes read
         // as the same name. When Git tracks one of them, the other is not reported.
         GitPath[] untracked =
@@ -27,15 +30,15 @@ internal static class UntrackedFiles
             : untracked;
 
         // The folder of a submodule that was never fetched is a plain folder to the walk. To Git, everything in it
-        // belongs to the submodule. Only a submodule has a trailing slash in the set.
+        // belongs to the submodule.
         bool IsInSubmodule(GitPath path)
         {
-            return path.Folders().Any(tracked.Contains);
+            return submodules.Any(submodule => comparer.IsIn(path, submodule));
         }
 
         bool HoldsTrackedFile(GitPath path)
         {
-            return path.IsFolder && tracked.Any(file => file.Folders().Contains(path, comparer));
+            return path.IsFolder && tracked.Any(file => comparer.IsIn(file, path));
         }
     }
 

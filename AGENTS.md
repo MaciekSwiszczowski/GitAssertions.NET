@@ -291,6 +291,35 @@ make it capture, so it can never quietly start allocating a closure. The rule is
 `.editorconfig`, but the SDK build does not run it (checked on SDK 11.0.100): only Rider's inspection reports it. So
 the build will not catch a miss, and it stays a review step.
 
+## Read text as a span, and make a string only to keep it
+
+- A method that only reads text takes a `ReadOnlySpan<char>`. Its caller passes a string as it is, because the
+  conversion is implicit and free. Inside, slice the span: no `Substring`, and no `AsSpan()` in every line.
+- Make a string only of what is kept: a field, a key, a finding, or an argument of LibGit2Sharp, which takes strings.
+- Look up a part of a text in a set or a dictionary of strings with `GetAlternateLookup<ReadOnlySpan<char>>()`. It
+  copies nothing (`IgnoredFolders`).
+- A method with `yield`, or a lambda, cannot hold a span. Pass a `ReadOnlyMemory<char>` there, as
+  `GitPath.FolderPaths` does. Never store one in place of a string: `AsSpan()` on a string costs nothing, and two
+  memories are equal only when they are the same place in memory, so a set of them does not compare the text.
+- **Name the comparison wherever the argument is a string:** `StringComparison.Ordinal` or `OrdinalIgnoreCase` in a
+  call, a `StringComparer` in a set or a dictionary of strings. Without one, `StartsWith`, `EndsWith` and `IndexOf` go
+  by the culture of the machine.
+- **Search for one `char` on a span, without a comparison.** It always goes by the character code. Do not add a
+  `StringComparison` to a `char`: `EndsWith('/', StringComparison.Ordinal)`, and the same of `LastIndexOf` and of
+  `IndexOf` with a start, exist only in .NET 11, and the library must stay easy to build for .NET 10.
+- Split a `.gitignore`, or what git prints, with `Split(LineBreak.Lf)`, never with `EnumerateLines()`, which ends a line
+  at a form feed and other characters too. Git ends it at a line feed only.
+
+```csharp
+public static IgnoreRule? Parse(string line)              // a string for each line, and one more for each "!" rule
+public static IgnoreRule? Parse(ReadOnlySpan<char> line)  // a string only for a line that is a rule
+```
+
+**Why:** the code went back and forth between strings and spans: a method took a string, turned it into a span several
+times, and cut new strings from it to compare them once. The user found it in `MistypedPattern` and `GitPath` on
+2026-12-29. It is a rule about clear code first: most of what `RunAll` allocates comes from LibGit2Sharp, so claim a
+gain in speed only with the benchmarks.
+
 ## Write line breaks with the constants, never as `"\n"`
 
 Never write `"\n"`, `'\n'`, or `"\r\n"` in C# code. Pick by what the text is for:

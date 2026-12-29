@@ -31,7 +31,7 @@ public sealed class IgnoreRuleTests
     }
 
     // Trigger: A rule ends in a backslash with nothing after it, also behind a plain backslash, before a slash with
-    //          spaces after it, or alone on its line.
+    //          spaces after it, alone on its line, or after nothing but spaces.
     // Behavior: Git matches nothing with it, and libgit2 leaves the last backslash out.
     // Assertion: The rule is misread, and its pattern is what libgit2 reads; empty where that matches nothing either.
     [Theory]
@@ -40,6 +40,7 @@ public sealed class IgnoreRuleTests
     [InlineData(@"secrets\/  ", "secrets/  ")]
     [InlineData(@"\", "")]
     [InlineData(@"\/", "")]
+    [InlineData(@"  \", "")]
     public void Parse_BackslashAtTheEnd_IsMisread(string line, string readByLibGit2)
     {
         // Act

@@ -111,7 +111,9 @@ internal static class NoNameClashesFixes
                 .SelectMany(static files => files)
                 .Where(names.HasOneSpelling)
                 .Where(CommandPath.IsShellSafe)
-                .Select(file => (File: file, To: new GitPath(target + file.Value[target.Length..]).Parent))
+                .Select(file => (
+                    File: file,
+                    To: new GitPath(string.Concat(target, file.AsSpan()[target.Length..])).Parent))
                 .Where(move => names.HasFolder(move.To))
                 .Select(static move =>
                     $"git mv -- {CommandPath.FormatForRoot(move.File)} {CommandPath.FormatForRoot(move.To)}")
