@@ -18,12 +18,13 @@ internal static class NoNameClashesCheck
 
     public static CheckResult Run(RepositoryContents contents)
     {
-        var names = new TrackedNames(contents.TrackedPaths);
-        var clashes = names.FindClashes().ToDictionary(static clash => Finding.Names(clash.Names));
-        if (clashes.Count == 0)
+        if (!TrackedNames.HaveClash(contents.TrackedPaths))
         {
             return CheckResult.Healthy(Rule);
         }
+
+        var names = new TrackedNames(contents.TrackedPaths);
+        var clashes = names.FindClashes().ToDictionary(static clash => Finding.Names(clash.Names));
 
         var summary = clashes.Count == 1
             ? "1 name is tracked in more than one letter case."

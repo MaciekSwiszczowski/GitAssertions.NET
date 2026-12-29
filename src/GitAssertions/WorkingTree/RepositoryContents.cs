@@ -22,10 +22,13 @@ internal sealed class RepositoryContents(Repository repository, string repoPath)
     /// <summary>The path of each of the <see cref="IndexEntries"/>.</summary>
     // Stryker disable once Assignment: without the cache the paths are only read again.
     public IReadOnlyList<GitPath> TrackedPaths =>
-        field ??= [.. IndexEntries.Select(static entry => new GitPath(entry.Path))];
+        field ??= IndexEntries.Select(static entry => new GitPath(entry.Path)).ToArray();
 
     /// <summary>How many files Git tracks: the <see cref="TrackedPaths"/>, a conflicted one counted once.</summary>
-    public int TrackedFileCount => TrackedPaths.Distinct().Count();
+    // Stryker disable once Conditional: the slower way counts the same files.
+    public int TrackedFileCount => repository.Index.IsFullyMerged
+        ? repository.Index.Count
+        : TrackedPaths.Distinct().Count();
 
     /// <summary>Every file on disk that no rule hides, as <see cref="WorkingTreeWalk.FindVisible"/> lists it.</summary>
     public IReadOnlyList<GitPath> VisibleFiles =>

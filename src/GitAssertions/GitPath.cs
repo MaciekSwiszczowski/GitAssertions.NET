@@ -9,7 +9,12 @@ namespace GitAssertions;
 /// implicit conversion, because with one the compiler would accept any string as a path.
 /// </para>
 /// </summary>
-internal readonly record struct GitPath(string Value)
+/// <remarks>
+/// A class and not a struct, although it only wraps a string. .NET ships its collections and LINQ compiled for classes,
+/// but for a struct of ours the JIT has to compile them again in every process. That made the first
+/// <see cref="GitAssert.RunAll()"/> of a test run about 20 ms slower.
+/// </remarks>
+internal sealed record GitPath(string Value)
 {
     /// <summary>Sorts by character code, so the order is the same on every machine, whatever its culture.</summary>
     public static readonly IComparer<GitPath> Ordinal =

@@ -699,11 +699,11 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
   - **What it needs first.** T9.21, T9.38, T9.39, T12.2 and T12.6, because each changes what a check says about an ordinary clone, and T9.49, which keeps every run. T9.23, T9.24 and T9.32 can wait: a clone has no worktree inside it and no merge that stopped, so this test cannot reach them.
   - **What changes.** An explicit test, `RealRepositoriesTests`, with one row for each repository and a category of its own, `RealRepositories`. It runs by hand and never on CI, because it downloads a lot. The README (Build) says how to run it.
     - **The list** names each repository by its URL and a full commit SHA, so a second run reads the same files, and says why it is there. BenchmarkDotNet, EF Core, Polly and Serilog are in it, because the review found something in each. The others are chosen until the list has all of these: `!` rules in nested `.gitignore` files, tracked files that a rule matches, `.gitattributes` with line endings, submodules, symbolic links, names outside ASCII, a folder spelled in two ways, more than 50,000 files, and a few repositories that are not .NET.
-    - **The download** is one commit without its history, `git fetch --depth 1 <url> <sha>`. It stays in a folder under the temp folder, so a second run needs no network. Each row starts with `git reset --hard` and `git clean -ffdx` there. Nothing in a repository is built or run.
+    - **The download** is one commit without its history, `git fetch --depth 1 <url> <sha>`. It stays in a folder that whoever runs the test names, on a drive with enough room, so a second run needs no network. The temp folder may be on a small drive. Each row starts with `git reset --hard` and `git clean -ffdx` there. Nothing in a repository is built or run.
     - **The settings** are the same on every machine, because the tests hide the user's own. On Windows the clone gets `core.autocrlf=true`, which most people there have, and `core.longpaths=true`.
     - **Each row compares three states** with git, each check by itself and in `RunAll`:
       1. the fresh clone;
-      2. after about 50 random changes from a fixed seed: files edited, deleted, renamed, replaced by a link, and added, some of them in ignored folders and in folders that a `!` rule brings back;
+      2. after about 50 random changes from a fixed seed: files edited, deleted, renamed, replaced by a link, and added, some of them in ignored folders and in folders that a `!` rule brings back. Many of the new paths are made from the ignore rules of the repository itself. The changes are chosen first, as a list, and then made, so that a part of the list can be made again;
       3. after every command that the messages offer was run as printed, from a subfolder. The check that offered it must then pass.
     - **Git's answer** comes from these commands:
 
@@ -717,7 +717,10 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     - **Git has no answer** for NoNameClashes and for the check of T12.6. On a fresh clone the second one must be healthy. Whatever NoNameClashes finds is looked at once by a person, and then stands in the list as expected.
     - **A failing check is no failure of the test.** Many popular repositories track files that a rule matches. Only a different answer than git's is one. The features of T9.26 are known to differ, so the list names them for the repositories that use them, and any other difference fails.
     - The output has a line for each repository, with the number of files and the time of `RunAll` (T9.36), so a repository that is far too slow shows too.
-    - `RunAll` goes through `LoggedGitAssert` (T9.49), so a run that crashes, or is slower than the last one, can be looked at later. The log has only what the library said. Where git says something else, the output of the test shows it.
+    - **Two places keep what was found,** so that a person can review it later:
+      - The log of `LoggedGitAssert` (T9.49) has what the library said: each failing check with all its files, the message, the commit and the time. Every fresh clone goes through it. A changed clone does only when the library and git differ: `RunAll` then runs once more, with the log, before the clone is reset. All repositories on the machine share this log, and hundreds of changed clones would bury the rest.
+      - A report file of the test has what the log does not know. A line with the repository, the SHA and the seed is written before each run, so a run that takes the process down can be found and repeated. For each difference it has the path, both answers, the ignore rule that matches, and the changes that were made.
+    - **A difference is made small** before a person looks at it. The test resets the clone and makes only the changes that touch the reported path or a `.gitignore`. While the difference stays, it halves that list. When it does not come back, the report keeps the full list. A library for random tests, such as FsCheck, would do this too, but it tries many more times, and each try on a large repository takes seconds.
   - **What a difference becomes.** A small scenario that shows it, as a script or a C# test, so CI guards it from then on. The fix is a task of its own, unless it is a line or two.
   - **Proof.** The test passes on Windows and on WSL, and this task then has the number of repositories, the differences found, and what became of each. And the test can fail: with the repair of T9.22 switched off, BenchmarkDotNet must turn red.
 - [ ] **T9.41 Release 0.4.0 to the local folder feed.** The projects that test the library get everything since 0.3.0, and new checks meet real work long before 1.0.
@@ -845,12 +848,46 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     - The four classes use it, and `AllChecks` no longer resets anything.
     - NoTrackedIgnoredFiles also asks libgit2 once before the rules are added, because that is faster. That question stays as it is, with a comment that says why it skips the steps.
   - **Proof.** All tests pass, and no verified file changes. The script scenario `Nested_repository_and_new_ignore_file` fails when the third step is missing. The explicit test that compares random rule sets with real Git (`RandomIgnoreRulesManualTests`) passes.
+- [ ] **T9.52 An ignore rule that ends in a backslash or a tab is read as Git reads it.** A key file that Git does not ignore no longer passes the checks because of a typing mistake in `.gitignore`.
+  - **What is wrong.** Someone on Windows writes `secrets\` instead of `secrets/`. To Git, a rule with a backslash at its end never matches, so `git status` shows `?? secrets/key.txt`. libgit2 reads the rule differently, and how depends on what follows the backslash:
+
+    | `.gitignore` | Git | The library |
+    |---|---|---|
+    | `secrets\` with a CRLF line break, or as the last line without a line break; `secrets\/` | ignores nothing | takes `secrets/` for ignored: NoUntrackedFiles does not report the key, and `MustBeIgnored` accepts `secrets/` |
+    | `secrets/` and a tab | ignores nothing | the same |
+    | `secrets\` with an LF line break, and `logs/` on the next line | ignores `logs/` only | loses the rule `logs/` |
+
+    In the last case the message offers to add a file that Git ignores:
+
+    ```text
+    NoUntrackedFiles: 2 untracked files found.
+      logs/app.log
+      secrets/key.txt
+    Fix:
+      git add -- :/logs/app.log :/secrets/key.txt
+    ```
+
+    NoTrackedIgnoredFiles is wrong in the same way, and a `!` rule that ends so is misread too.
+  - **What changes.** Spec first: "Ignore rules" gets this as a third difference between libgit2 and Git. When a tracked `.gitignore` holds such a rule, `DroppedIgnoreRules` adds rules in memory:
+    - First a `!` rule for each path that libgit2 takes for ignored by mistake. Then every other rule of every `.gitignore`, in Git's order, and not only those from the first `!` rule on. The broken rule itself is never added, because in memory it would swallow the next one.
+    - Two shortcuts rely on libgit2 ignoring too much and never too little, which is not true here: the first walk in `WorkingTreeWalk`, and the first question in `NoTrackedIgnoredFilesCheck`. Both are skipped then. A repository without such a rule keeps them, and its speed.
+    - `secrets\\`, where the first backslash makes the second one plain, and a backslash before a space at the end are valid rules, and stay as they are.
+  - **Left as it is.** Such a rule in `.git/info/exclude`, in the file `core.excludesFile` names, or in a `.gitignore` that is not in the index yet is still misread, as with the dropped `!` rules.
+  - **Proof.** A script scenario for each row of the table, and snapshot tests of `MustBeIgnored` for the same rules.
+- [ ] **T9.53 The random test of ignore rules covers broken rules and `MustBeIgnored` (after T9.52).** The tests catch it when the library and Git read a mistyped rule differently, or when `MustBeIgnored` gives another answer than Git.
+  - **What is wrong.** `RandomIgnoreRulesTests` writes random `.gitignore` files and compares the checks with real Git. It did not find the error of T9.52, for two reasons: it never writes a rule that ends in a backslash or a tab, and it compares only NoUntrackedFiles and NoTrackedIgnoredFiles.
+  - **What changes.**
+    - `RandomIgnoreRules` sometimes ends a rule in `\`, `\/` or a tab, and sometimes leaves out the last line break of a file.
+    - `RandomIgnoreRulesComparison` also lists the paths of its tree in `MustBeIgnored`, and compares the result with `git check-ignore --no-index`. For a folder it asks git about a made-up file in it, as the check does.
+    - The spec and the README, which describe the test, say so.
+  - **Why no fuzzing tool,** such as SharpFuzz. It finds inputs that crash the code. The errors here are wrong answers, which only a comparison with Git shows.
+  - **Proof.** The test fails without the change of T9.52 and passes with it, and so does the long run by hand, `RandomIgnoreRulesManualTests`.
 
 ## Phase 11: Performance
 
 Goal: `Open` and `RunAll` together take 32 ms instead of 81 on this repository, and 0.9 s instead of 17.9 on 100,000 files, with LibGit2Sharp's public API alone. Then stop. The [review](review-2026-12-25.md) has the numbers, and the ideas it measured and rejected, with the reasons: ReadyToRun, native calls of our own, `FrozenSet`, a cache between runs, a second thread.
 
-T11.3 to T11.5 make the library faster. T11.9 is about GitAssertions.Testing, the package that runs real Git for tests.
+T11.3 to T11.5 and T11.11 make the library faster. T11.9 is about GitAssertions.Testing, the package that runs real Git for tests.
 
 - [x] **T11.1 A benchmark project.** Every later task can show its numbers before and after, measured in the same way.
   - **What changed.** `GitAssertions.Benchmarks`, with BenchmarkDotNet, measures `Open`, each check and `RunAll`, on generated repositories of 200 and of 10,000 tracked files. It is built with the solution, and run by hand and not in CI.
@@ -1006,6 +1043,29 @@ T11.3 to T11.5 make the library faster. T11.9 is about GitAssertions.Testing, th
     | Eight at once, first of a process | 362 | 381 | 1.4 MB |
 
     The first call got about 60 ms slower with T11.6, because it asks git one more question. Each later call saves 23 ms, so a process gains from its fourth call on.
+- [x] **T11.11 Make `GitPath` a class, and allocate less in `RunAll`.** The first `RunAll` of a test run is about 20 ms faster, and `RunAll` allocates almost a quarter less. A test process usually calls it once, so the first call is what a user waits for.
+  - **What was wrong.** Two things, both in the library's own code:
+    - `GitPath`, the type of every path in the library, was a struct. .NET ships its collections and LINQ compiled for classes, but for a struct of ours the JIT compiles them again in every process. That was at least 133 methods.
+    - Some checks built more than they needed. To find that no names clash, as in nearly every repository, NoNameClashes built two sets and a lookup: 3.5 MB on 10,000 files.
+  - **What changed.** The checks give the same answers.
+    - `GitPath` is a class. That costs an object for each path, about 1 MB on 10,000 files.
+    - NoNameClashes first asks a cheap question, as NoConflicts does since T11.3: does any name come in two spellings? One set answers it (`TrackedNames.HaveClash`), and only a yes leads to the full search.
+    - The set of tracked paths and the list of them get their size at the start. The number of tracked files comes from the index, unless there is a conflict.
+  - **Proof.** On the machine of T11.1. All tests pass, and no verified file changed. In a comparison run once, `HaveClash` and the full search agreed on 400,000 random indexes, of which 118,471 had a clash.
+    - **The benchmark**, in ms, before and after in turn, all medians. The reports are in `benchmarks/GitAssertions.Benchmarks/Results/2026-12-29-T11.11`. The table shows the second round, and for NoNameClashes the only one.
+
+      | | 200 files, warm | 200, first call | 10,000 files, warm | 10,000, first call | Allocated, 200 | Allocated, 10,000 |
+      |---|---|---|---|---|---|---|
+      | `NoUntrackedFiles` | 9.0 → 9.0 | 52 → 39 | 161 → 165 | 239 → 209 | 181 → 182 KB | 7.9 → 8.0 MB |
+      | `NoTrackedIgnoredFiles` | 9.0 → 8.8 | 50 → 36 | 164 → 164 | 239 → 212 | 171 → 182 KB | 7.5 → 8.0 MB |
+      | `NoNameClashes` | 2.0 → 2.0 | 18 → 9 | 22 → 19 | 55 → 39 | 167 → 104 KB | 8.0 → 5.3 MB |
+      | `RunAll` | 13.1 → 12.7 | 67 → 48 | 291 → 285 | 407 → 350 | 265 → 201 KB | 11.7 → 9.1 MB |
+      | `OpenAndRunAll` | 14.4 → 14.1 | 92 → 70 | 293 → 280 | 414 → 378 | 268 → 204 KB | 11.7 → 9.1 MB |
+
+    - **Only the first call is faster.** Warm, the differences are noise: in the first round `RunAll` on 10,000 files took 284 before and 306 after.
+    - **One run of the first round does not count.** NoUntrackedFiles on 10,000 files took 381 after the change, first call, and 200 warm, while other programs kept the machine busy. The second round did not repeat it.
+    - **Two checks allocate a little more** when called by themselves, because of the objects for the paths.
+  - **What is left.** On 10,000 files, about 7 of the 9.1 MB are objects that LibGit2Sharp makes, and most of the time is libgit2 reading the disk. More work on strings would gain little.
 
 ## Phase 12: Options and file names
 

@@ -26,8 +26,13 @@ internal sealed class GitPathComparer : IEqualityComparer<GitPath>
     /// Whether the two are one file to Git, which ignores the case of the letters A to Z only: <c>été.txt</c> is not
     /// the tracked file <c>Été.txt</c>, not even where the file system takes them for one file.
     /// </summary>
-    public bool Equals(GitPath x, GitPath y)
+    public bool Equals(GitPath? x, GitPath? y)
     {
+        if (x is null || y is null)
+        {
+            return ReferenceEquals(x, y);
+        }
+
         var (name, otherName) = (x.Value, y.Value);
         if (name.Length != otherName.Length)
         {

@@ -101,6 +101,30 @@ crashed the whole test host with a native access violation, and only a question 
 **Why (single responsibility):** classes grew a few lines with each task, and no review objected, because each saw only
 those lines in a class that was there already.
 
+## Ask before you load the machine
+
+The user works on this machine while you do, and other agents may be building, testing or timing benchmarks on it.
+The builds and tests of the pipeline above need no question. Anything else that is heavy does: an experiment, a
+comparison, a fuzzing or benchmark run, a large download, or a scan of a large folder.
+
+- **Ask first, and name the load:** what it is for, how many workers, how much CPU to expect, how many minutes, and how
+  much it downloads and onto which drive. Then wait for an explicit go, such as "run it".
+- **A question or a comment on a plan is not a go.** "Is it worth running?", "we can do more of them" and "tests may
+  time out, I know" are part of the discussion. Answer, and start nothing. In doubt, ask in one line.
+- **Start small.** One worker, at below-normal priority, and never a download and a run at the same time. More only when
+  the user agreed to it. Look at the CPU load of the whole machine right after the start, with the antivirus in it, and
+  stop when it is higher than you said.
+- **"Stop" means everything, at once.** Stop each process you started and its children, check that none is left, and
+  start nothing new, not even to read the results. Stop only what you started.
+- **Large data goes on `C:`,** in a folder of its own, and never on `D:`. `D:` is a small drive for code, and the temp
+  folder is on it too, so name the folder on `C:` yourself. It is slower there, which is fine: a full `D:` is worse.
+  Tell the user where the data is and how large, and delete it only when they agree.
+
+**Why:** on 2026-12-29 the user asked whether a trial of T9.40 was worth running and how long it would take. The agent
+took the discussion for a go, and downloaded 31 repositories to `D:` while it ran the checks with four workers. The CPU
+stayed at 100% and the machine was unusable. When told to stop, the agent scanned all the downloaded files for their
+size, which kept the disk and the CPU busy still longer.
+
 ## Keep Git healthy while you work
 
 When you finish, every change you made is staged, and nothing is left untracked or unstaged. The developer reviews

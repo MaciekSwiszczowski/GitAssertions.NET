@@ -11,7 +11,8 @@ internal static class UntrackedFiles
     public static GitPath[] Find(RepositoryContents contents)
     {
         var comparer = GitPathComparer.For(contents.Repository);
-        var tracked = contents.IndexEntries.Select(WorkingTreeWalk.PathInWalk).ToHashSet(comparer);
+        var tracked = new HashSet<GitPath>(contents.IndexEntries.Count, comparer);
+        tracked.UnionWith(contents.IndexEntries.Select(WorkingTreeWalk.PathInWalk));
 
         // Known gap on Linux, not fixed: two names that are not valid UTF-8 and differ only in the invalid bytes read
         // as the same name. When Git tracks one of them, the other is not reported.

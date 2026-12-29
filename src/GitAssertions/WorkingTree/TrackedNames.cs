@@ -42,6 +42,40 @@ internal sealed class TrackedNames
     }
 
     /// <summary>
+    /// Whether <see cref="FindClashes"/> would find a clash among the names in <paramref name="trackedPaths"/>. Nearly
+    /// every repository has none, and this answers with one set, where an instance builds two sets and a lookup.
+    /// </summary>
+    /// <param name="trackedPaths">The paths in the index. A conflicted file may be there more than once.</param>
+    public static bool HaveClash(IReadOnlyCollection<GitPath> trackedPaths)
+    {
+        var names = new HashSet<string>(trackedPaths.Count, StringComparer.OrdinalIgnoreCase);
+        var namesBySpan = names.GetAlternateLookup<ReadOnlySpan<char>>();
+        foreach (var path in trackedPaths)
+        {
+            // From the file up to the topmost folder, each without its slash.
+            var name = path.AsSpan();
+            while (!name.IsEmpty)
+            {
+                if (namesBySpan.TryGetValue(name, out var known))
+                {
+                    if (!name.SequenceEqual(known))
+                    {
+                        return true;
+                    }
+
+                    // The folders above a name that is there already are there too.
+                    break;
+                }
+
+                names.Add(name.Length == path.Length ? path.Value : name.ToString());
+                name = name[..Math.Max(name.LastIndexOf('/'), 0)];
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// The clashes, in no particular order. Only names in one and the same folder clash. So <c>Src/a.txt</c> and
     /// <c>src/b.txt</c> are one clash, of the folders <c>Src</c> and <c>src</c>, and nothing below the two is compared,
     /// not even <c>Src/a.txt</c> with <c>src/a.txt</c>.
