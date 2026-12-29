@@ -143,6 +143,16 @@ Integration tests run the real `git` CLI to set up what libgit2 cannot (`TempRep
 dotnet test --project tests/GitAssertions.Tests -- --explicit only --filter-class "*RandomIgnoreRulesManualTests"
 ```
 
+`RealRepositoriesManualTests` runs the checks on 21 popular public repositories and compares them with git: on the fresh clone, and after 50 random changes for each seed. It downloads several GB and keeps the machine busy, so it runs only by hand, one repository after another, at low priority. Name a folder for the downloads, on a drive with 20 GB free. They stay there for the next run, and the folder `reports` beside them gets a file for each run. The whole result for each fresh clone, and for a changed one on which git disagrees, is in the log of `GitAssertions.Logging`. In PowerShell, with seeds 1 to 10 instead of 1 to 3:
+
+```
+$env:GITASSERTIONS_REAL_REPOSITORIES = "C:\GitAssertions-RealRepositories"
+$env:GITASSERTIONS_REAL_REPOSITORIES_SEEDS = "1-10"
+dotnet test --project tests/GitAssertions.Tests -c Release --output Detailed -- --explicit only --filter-trait "Category=RealRepositories"
+```
+
+For one repository, add `--filter-display-name "*serilog*"`.
+
 Every explicit test is in a class whose name ends in `ManualTests`. Stryker.NET handles explicit tests wrongly, so a run of it leaves these classes out: `--test-case-filter "FullyQualifiedName!~ManualTests"`. It does not run on `GitAssertions.Logging` either, a small helper with a few tests.
 
 Two test projects: `GitAssertions.Tests` builds throwaway repositories and cuts libgit2 off from your Git config, so its results repeat on every machine. `GitAssertions.Architecture.Tests` holds rules about this repository: it runs the checks on this repository itself, writes that run to the log of `GitAssertions.Logging`, and reads your Git config as `git status` does. Stage your changes before you run it: it fails on an untracked file or an unstaged change.

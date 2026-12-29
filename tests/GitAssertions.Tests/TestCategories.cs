@@ -25,4 +25,10 @@ internal static class TestCategories
     /// <c>dotnet test -- --explicit only --filter-trait "Category=PerformanceExtreme"</c>.
     /// </summary>
     public const string PerformanceExtreme = "PerformanceExtreme";
+
+    /// <summary>
+    /// The test that downloads popular public repositories and compares the checks with git on them
+    /// (<see cref="RealRepositoriesManualTests"/>). It is explicit too: README (Build) says how to run it.
+    /// </summary>
+    public const string RealRepositories = "RealRepositories";
 }

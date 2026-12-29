@@ -179,7 +179,8 @@ editing the test, and the guard would be gone without anyone deciding it (2026-1
 
 `tests/GitAssertions.Tests` has the same folders, and a test class goes into the folder of the type it tests. A test of
 a public type, of `RunAll`, or of the library as a whole stays in the root. `Infrastructure` holds the test helpers and
-their own tests, and `Scripts` the script scenarios.
+their own tests, and `Scripts` the script scenarios. Helpers that serve one test class only get a subfolder of
+`Infrastructure`, as `RealRepositories` has those of `RealRepositoriesManualTests`.
 
 - `FailureMessages` uses `Fixes`, and both use `Findings`, never the other way round, not even in a `cref`.
 - A public type never moves into a folder's namespace: that breaks the code of every user.
