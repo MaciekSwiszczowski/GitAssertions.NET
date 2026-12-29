@@ -1,0 +1,24 @@
+﻿git status --porcelain --untracked-files=all:
+git ls-files -i -c --exclude-standard:
+  secrets/readme.md
+---
+IsHealthy: False
+Results (6):
+  NoUntrackedFiles: IsHealthy True, Files (0):
+  NoUnstagedChanges: IsHealthy True, Files (0):
+  NoConflicts: IsHealthy True, Files (0):
+  NoOperationInProgress: IsHealthy True, Files (0):
+  NoTrackedIgnoredFiles: IsHealthy False, Files (1):
+    secrets/readme.md
+  NoNameClashes: IsHealthy True, Files (0):
+Failures (1):
+  NoTrackedIgnoredFiles
+Message:
+1 of 6 Git checks failed.
+
+NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
+  secrets/readme.md
+See which rule matches:
+  git check-ignore -v --no-index -- :/secrets/readme.md
+If it belongs in the repository, keep it: add !/secrets/readme.md to .gitignore, below that rule.
+Or stop tracking it with git rm --cached, then commit. The next pull deletes it from everyone else's disk, so an agent may need a person to confirm it.

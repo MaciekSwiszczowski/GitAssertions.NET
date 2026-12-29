@@ -1,0 +1,11 @@
+﻿Rule: NoTrackedIgnoredFiles
+IsHealthy: False
+Files (1):
+  logs/app.log
+Message:
+NoTrackedIgnoredFiles: 1 tracked path matches ignore rules.
+  logs/ (1 file)
+See which rule matches:
+  git check-ignore -v --no-index -- :/logs/
+If it belongs in the repository, keep it: add !/logs/ to .gitignore, below that rule.
+Or stop tracking it with git rm --cached, then commit. The next pull deletes it from everyone else's disk, so an agent may need a person to confirm it.

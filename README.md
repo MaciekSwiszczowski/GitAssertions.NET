@@ -149,7 +149,7 @@ Property tests say what must hold for any input, and [CsCheck](https://github.co
 dotnet test --project tests/GitAssertions.Tests -e CsCheck_Seed=<seed> -- --filter-class "*WorkingTreeWalkTests"
 ```
 
-`MistypedIgnoreRulesManualTests` is a property test too, with git as the judge: for a minute it tries ignore rules with a typing error. It runs by hand, and it fails until the library reads a rule such as `bin\/` as Git does:
+`MistypedIgnoreRulesManualTests` is a property test too, with git as the judge: for a minute it tries ignore rules with a typing error. It runs by hand; run it too after a change to how the checks read ignore rules:
 
 ```
 dotnet test --project tests/GitAssertions.Tests -- --explicit only --filter-class "*MistypedIgnoreRulesManualTests"

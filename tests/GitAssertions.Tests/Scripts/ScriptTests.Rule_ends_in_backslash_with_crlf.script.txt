@@ -1,0 +1,8 @@
+# The same typing error in a file with Windows line breaks. There libgit2 takes the rule for secrets/, and the key would
+# look ignored. To git the rule matches nothing, so the key is untracked.
+git init
+echo secrets\ .gitignore
+unix2dos .gitignore
+git add .gitignore
+git commit -m "Ignore the secrets"
+echo key secrets/key.txt

@@ -34,7 +34,7 @@ internal static class MustBeIgnoredCheck
 
     public static CheckResult Run(RepositoryContents contents, IReadOnlyCollection<GitPath> paths)
     {
-        DroppedIgnoreRules.GiveBack(contents.Repository, contents.TrackedPaths);
+        contents.DroppedIgnoreRules.GiveBack(contents.Repository);
         var ignoredFolders = new IgnoredFolders(contents.Repository);
         GitPath[] notIgnored =
         [

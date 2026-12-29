@@ -45,20 +45,21 @@ public sealed class WorkingTreeWalkTests
             rules =>
             {
                 rules.WriteTo(repo);
-                WorkingTreeWalk.FindVisible(repository, repo.Root, trackedPaths)
-                    .ShouldBe(FindVisibleWithoutShortcut(repo.Root, trackedPaths));
+                var ignoreRules = DroppedIgnoreRules.Read(repository, trackedPaths);
+                WorkingTreeWalk.FindVisible(repository, repo.Root, ignoreRules)
+                    .ShouldBe(FindVisibleWithoutShortcut(repo.Root, ignoreRules));
             },
             time: SearchSeconds,
             threads: 1); // the sets are written into one repository, one after the other
     }
 
     /// <summary>The files no rule hides, from one walk that starts with the dropped rules given back.</summary>
-    private static GitPath[] FindVisibleWithoutShortcut(string repoPath, IEnumerable<GitPath> trackedPaths)
+    private static GitPath[] FindVisibleWithoutShortcut(string repoPath, DroppedIgnoreRules ignoreRules)
     {
         // With an index that does not exist, every file is untracked, so the walk lists the tracked files too.
         var options = new RepositoryOptions { IndexPath = Path.Combine(repoPath, ".git", "no-such-index") };
         using var withoutIndex = new Repository(repoPath, options);
-        DroppedIgnoreRules.GiveBack(withoutIndex, trackedPaths);
+        ignoreRules.GiveBack(withoutIndex);
         return WorkingTreeWalk.FindUntracked(withoutIndex);
     }
 }

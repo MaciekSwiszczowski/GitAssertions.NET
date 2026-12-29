@@ -1,0 +1,10 @@
+# Somebody on Windows types a backslash instead of a slash at the end of a rule, and the next rule is logs/. To git a
+# rule that ends in a backslash matches nothing, so the key is untracked. The rule below it still counts, so the log is
+# ignored. libgit2 reads the two lines as one rule.
+git init
+echo secrets\ .gitignore
+append logs/ .gitignore
+git add .gitignore
+git commit -m "Ignore the secrets and the logs"
+echo key secrets/key.txt
+echo log logs/app.log

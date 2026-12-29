@@ -16,7 +16,7 @@ namespace GitAssertions.Checks;
 /// <item>libgit2 reads the same rule sources as that command: the repository's <c>.gitignore</c> files,
 /// <c>.git/info/exclude</c>, and the file <c>core.excludesFile</c> names. It answers by the rules alone, whether or not
 /// the file is tracked.</item>
-/// <item>A file a <c>!</c> rule brings back is not ignored, so it is not reported. Where libgit2 reads <c>!</c> rules
+/// <item>A file a <c>!</c> rule brings back is not ignored, so it is not reported. Where libgit2 reads rules
 /// differently from Git, the check makes up for it (<see cref="DroppedIgnoreRules"/>,
 /// <see cref="IgnoredFolders"/>).</item>
 /// <item>A folder that is itself ignored is one finding, which is one line of the failure message, with its file count:
@@ -44,18 +44,24 @@ internal static class NoTrackedIgnoredFilesCheck
         [
             .. contents.IndexEntries.Where(entry => !visible.Contains(WorkingTreeWalk.PathInWalk(entry)))
                 .Select(static entry => new GitPath(entry.Path))
-                .Distinct()
-                .Where(new IgnoredFolders(repository).IsIgnored),
+                .Distinct(),
         ];
+
+        // Without the "!" rules it drops, libgit2 ignores too much and never too little, so only the files it ignores
+        // are asked about again below. Asking about every file with the rules given back took 2.7 s instead of 1.9, for
+        // the 10,000 files that a sparse checkout left out, with the .gitignore of "dotnet new gitignore". With a
+        // misread rule libgit2 can ignore too little as well, so this first question is left out.
+        if (!contents.DroppedIgnoreRules.HasMisreadRule)
+        {
+            ignored = [.. ignored.Where(new IgnoredFolders(repository).IsIgnored)];
+        }
+
         if (ignored.Length == 0)
         {
             return CheckResult.Healthy(Rule);
         }
 
-        // Without the "!" rules it drops, libgit2 ignores too much and never too little, so only the files found above
-        // are asked about again. Asking about every file with the rules given back took 2.7 s instead of 1.9, for the
-        // 10,000 files that a sparse checkout left out, with the .gitignore of "dotnet new gitignore".
-        DroppedIgnoreRules.GiveBack(repository, contents.TrackedPaths);
+        contents.DroppedIgnoreRules.GiveBack(repository);
         var ignoredFolders = new IgnoredFolders(repository);
         ignored = [.. ignored.Where(ignoredFolders.IsIgnored)];
         if (ignored.Length == 0)

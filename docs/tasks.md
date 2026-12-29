@@ -834,7 +834,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
   - **What is wrong.** libgit2 drops some `!` rules (T9.22), so the question whether Git ignores a path takes three steps, in this order:
 
     ```csharp
-    DroppedIgnoreRules.GiveBack(repository, trackedPaths);   // 1. add the dropped rules, in memory
+    contents.DroppedIgnoreRules.GiveBack(repository);        // 1. add the dropped rules, in memory
     var ignoredFolders = new IgnoredFolders(repository);     // 2. ask
     repository.Ignore.ResetAllTemporaryRules();              // 3. remove them again
     ```
@@ -853,7 +853,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     - The four classes use it, and `AllChecks` no longer resets anything.
     - NoTrackedIgnoredFiles also asks libgit2 once before the rules are added, because that is faster. That question stays as it is, with a comment that says why it skips the steps.
   - **Proof.** All tests pass, and no verified file changes. The script scenario `Nested_repository_and_new_ignore_file` fails when the third step is missing. The explicit test that compares random rule sets with real Git (`RandomIgnoreRulesManualTests`) passes.
-- [ ] **T9.52 An ignore rule that ends in a backslash or a tab is read as Git reads it.** A key file that Git does not ignore no longer passes the checks because of a typing mistake in `.gitignore`.
+- [x] **T9.52 An ignore rule that ends in a backslash or a tab is read as Git reads it.** A key file that Git does not ignore no longer passes the checks because of a typing mistake in `.gitignore`.
   - **What is wrong.** Someone on Windows writes `secrets\` instead of `secrets/`. To Git, a rule with a backslash at its end never matches, so `git status` shows `?? secrets/key.txt`. libgit2 reads the rule differently, and how depends on what follows the backslash:
 
     | `.gitignore` | Git | The library |
@@ -877,8 +877,8 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     - First a `!` rule for each path that libgit2 takes for ignored by mistake. Then every other rule of every `.gitignore`, in Git's order, and not only those from the first `!` rule on. The broken rule itself is never added, because in memory it would swallow the next one.
     - Two shortcuts rely on libgit2 ignoring too much and never too little, which is not true here: the first walk in `WorkingTreeWalk`, and the first question in `NoTrackedIgnoredFilesCheck`. Both are skipped then. A repository without such a rule keeps them, and its speed.
     - `secrets\\`, where the first backslash makes the second one plain, and a backslash before a space at the end are valid rules, and stay as they are.
-  - **Left as it is.** Such a rule in `.git/info/exclude`, in the file `core.excludesFile` names, or in a `.gitignore` that is not in the index yet is still misread, as with the dropped `!` rules.
-  - **Proof.** A script scenario for each row of the table, one for the `!` rule with a vertical tab, and snapshot tests of `MustBeIgnored` for the same rules. `MistypedIgnoreRulesManualTests`, which finds the error today, passes, and loses its `Pending` trait.
+  - **Left as it is.** Such a rule in `.git/info/exclude`, in the file `core.excludesFile` names, or in a `.gitignore` that is not in the index yet is still misread, as with the dropped `!` rules. And when one of those two files has the same rule typed right, the path reads as not ignored, because the `!` rule in memory beats them too.
+  - **Proof.** A script scenario for each row of the table, one for the `!` rule with a vertical tab, and snapshot tests of `MustBeIgnored` for the same rules. `MistypedIgnoreRulesManualTests` passes, and has no `Pending` trait any more.
 - [ ] **T9.53 The random test of ignore rules covers broken rules and `MustBeIgnored` (after T9.52).** The tests catch it when the library and Git read a mistyped rule differently, or when `MustBeIgnored` gives another answer than Git.
   - **What is wrong.** `RandomIgnoreRulesTests` writes random `.gitignore` files and compares the checks with real Git. It did not find the error of T9.52, for two reasons: it never writes a rule that ends in a backslash or a tab, and it compares only NoUntrackedFiles and NoTrackedIgnoredFiles.
   - **What changes.**

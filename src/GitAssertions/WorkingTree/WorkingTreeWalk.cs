@@ -34,20 +34,28 @@ internal static class WorkingTreeWalk
     /// The path <paramref name="repository"/> was opened with. Only that path leads to the same working tree for sure:
     /// the folder with the Git data can be somewhere else, and <c>core.worktree</c> can name another working tree.
     /// </param>
-    /// <param name="trackedPaths">Every path in the index, for <see cref="DroppedIgnoreRules"/>.</param>
-    public static GitPath[] FindVisible(Repository repository, string repoPath, IEnumerable<GitPath> trackedPaths)
+    /// <param name="rules">The rules that libgit2 drops or misreads, from <paramref name="repository"/>.</param>
+    public static GitPath[] FindVisible(Repository repository, string repoPath, DroppedIgnoreRules rules)
     {
         var options = new RepositoryOptions { IndexPath = Path.Combine(repository.Info.Path, MissingIndex) };
         using var withoutIndex = new Repository(repoPath, options);
+
+        // With a misread rule, libgit2 can ignore too little as well, so the shortcut below would miss a file.
+        if (rules.HasMisreadRule)
+        {
+            rules.GiveBack(withoutIndex);
+            return FindUntracked(withoutIndex);
+        }
+
         var status = withoutIndex.RetrieveStatus(CreateStatusOptions(includeIgnored: true));
 
         // Without the "!" rules it drops, libgit2 ignores too much and never too little. So only what this walk ignored
         // can be wrong, and of that only what such a rule may match. A walk with the rules in memory asks about every
         // file, and took three times as long on 10,000 files with the .gitignore of "dotnet new gitignore", where
         // libgit2 drops nothing.
-        var mayBringBack = DroppedIgnoreRules.GiveBack(withoutIndex, trackedPaths);
+        rules.GiveBack(withoutIndex);
         var ignoredFolders = new IgnoredFolders(withoutIndex);
-        return PathsWith(FileStatus.Ignored, status).Where(mayBringBack).All(ignoredFolders.IsIgnored)
+        return PathsWith(FileStatus.Ignored, status).Where(rules.MayBringBack).All(ignoredFolders.IsIgnored)
             ? PathsWith(FileStatus.NewInWorkdir, status)
             : FindUntracked(withoutIndex);
     }

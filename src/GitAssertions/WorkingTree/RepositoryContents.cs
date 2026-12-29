@@ -30,7 +30,12 @@ internal sealed class RepositoryContents(Repository repository, string repoPath)
         ? repository.Index.Count
         : TrackedPaths.Distinct().Count();
 
+    /// <summary>The rules of the <c>.gitignore</c> files, for the ones that libgit2 drops or misreads.</summary>
+    // Stryker disable once Assignment: without the cache the files are only read again.
+    public DroppedIgnoreRules DroppedIgnoreRules =>
+        field ??= DroppedIgnoreRules.Read(repository, TrackedPaths);
+
     /// <summary>Every file on disk that no rule hides, as <see cref="WorkingTreeWalk.FindVisible"/> lists it.</summary>
     public IReadOnlyList<GitPath> VisibleFiles =>
-        field ??= WorkingTreeWalk.FindVisible(repository, repoPath, TrackedPaths);
+        field ??= WorkingTreeWalk.FindVisible(repository, repoPath, DroppedIgnoreRules);
 }

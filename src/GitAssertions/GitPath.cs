@@ -26,13 +26,13 @@ internal sealed record GitPath(string Value)
     /// <summary>
     /// Whether it is written as a folder, with a slash at the end. The index writes a submodule without one.
     /// </summary>
-    public bool IsFolder => Value.EndsWith('/');
+    public bool IsFolder => Value.EndsWith('/', StringComparison.Ordinal);
 
     /// <summary>
     /// The folder that holds the file or the folder: <c>src/</c> for <c>src/a.cs</c> and for <c>src/lib/</c>. For a
     /// name in the root it is the root, which is empty.
     /// </summary>
-    public GitPath Parent => new(Value[..(WithoutSlash.Value.LastIndexOf('/') + 1)]);
+    public GitPath Parent => new(Value[..(WithoutSlash.Value.LastIndexOf('/', StringComparison.Ordinal) + 1)]);
 
     /// <summary>
     /// The path without the slash that marks a folder, to compare the name of a folder with that of a file, or for a
@@ -48,7 +48,7 @@ internal sealed record GitPath(string Value)
     {
         for (var slash = Value.IndexOf('/', StringComparison.Ordinal);
              slash >= 0;
-             slash = Value.IndexOf('/', slash + 1))
+             slash = Value.IndexOf('/', slash + 1, StringComparison.Ordinal))
         {
             yield return new GitPath(Value[..(slash + 1)]);
         }

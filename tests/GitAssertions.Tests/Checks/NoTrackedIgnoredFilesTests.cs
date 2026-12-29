@@ -414,6 +414,26 @@ public sealed class NoTrackedIgnoredFilesTests
         await CheckResultSnapshot.Verify(result);
     }
 
+    // Trigger: logs/app.log is committed, and then .gitignore gets two rules: secrets\, with a backslash typed instead of
+    //          the slash, and logs/ in the next line.
+    // Behavior: To Git the first rule matches nothing, and the second one ignores the log, so the check reports it.
+    //           libgit2 joins the two lines, and would not call the log ignored.
+    // Assertion: The snapshot lists logs/app.log as the folder logs/ with one file.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_RuleBelowOneThatEndsInBackslash_FailsAndListsIt()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.AddFile("logs/app.log").Stage("logs/app.log").Commit();
+        repo.AddFile(".gitignore", $@"secrets\{Lf}logs/{Lf}").Stage(".gitignore").Commit();
+
+        // Act
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
+
+        // Assert
+        await CheckResultSnapshot.Verify(result);
+    }
+
     // Trigger: bin/keep.txt and bin/app.dll are tracked, and .gitignore says bin/* and !bin/keep.txt.
     // Behavior: The rule matches what is inside bin/, not bin/ itself, so the folder is not one entry: grouping it
     //           would untrack keep.txt too. keep.txt passes, and app.dll is an entry of its own.

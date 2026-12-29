@@ -13,7 +13,8 @@ namespace GitAssertions.Tests.Infrastructure;
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item>A failing scenario ends in <see cref="Verify(CheckResult, string)"/> and has a file of its own.</item>
+/// <item>A failing scenario ends in <see cref="Verify(CheckResult, string)"/> and has a file of its own. The rows of a
+/// theory that all fail in the same way share one (<see cref="VerifySameForEveryRow"/>).</item>
 /// <item>A healthy one ends in <see cref="VerifyHealthy(string, CheckResult, string)"/>. All healthy scenarios of a
 /// check share one file.</item>
 /// <item>The test asserts nothing else, because the file holds the whole result.</item>
@@ -36,6 +37,17 @@ internal static class CheckResultSnapshot
     public static Task Verify(CheckResult result, [CallerFilePath] string sourceFile = "")
     {
         return Compare(SnapshotText.Render(result), new VerifySettings(), sourceFile);
+    }
+
+    /// <summary>
+    /// Verifies <paramref name="result"/> against the one snapshot that all rows of the calling theory share,
+    /// <c>&lt;TestClass&gt;.&lt;TestMethod&gt;.verified.txt</c>, for a theory whose rows must all fail in the same way.
+    /// </summary>
+    public static Task VerifySameForEveryRow(CheckResult result, [CallerFilePath] string sourceFile = "")
+    {
+        var settings = new VerifySettings();
+        ShareVerifiedFile(settings);
+        return Compare(SnapshotText.Render(result), settings, sourceFile);
     }
 
     /// <summary>
@@ -102,13 +114,17 @@ internal static class CheckResultSnapshot
         var settings = new VerifySettings();
         settings.UseTypeName(rule);
         settings.UseMethodName("IsHealthy");
+        ShareVerifiedFile(settings);
+        return settings;
+    }
 
+    private static void ShareVerifiedFile(VerifySettings settings)
+    {
         // The verified file is shared, but each test still writes its own received file, named after the test. With
         // one shared name, tests in classes that run in parallel fail with an IOException writing the same file, and
         // a passing test deletes the received file a failing one has just written.
         settings.UseTextForParameters(ReceivedFileName());
         settings.IgnoreParametersForVerified();
-        return settings;
     }
 
     private static Task Compare(string text, VerifySettings settings, string sourceFile)
@@ -127,7 +143,8 @@ internal static class CheckResultSnapshot
 
     /// <summary>
     /// The running test as <c>Class.Method</c>, then each theory argument after an underscore, with every character a
-    /// file name cannot hold replaced by <c>-</c>, as Verify does for its own parameter names.
+    /// file name cannot hold replaced by <c>-</c> and its number: <c>-9</c> for a tab. The number keeps two rows of a
+    /// theory apart that differ only in such a character, because Verify refuses to use one name twice.
     /// </summary>
     private static string ReceivedFileName()
     {
@@ -135,6 +152,9 @@ internal static class CheckResultSnapshot
         var name = $"{test.TestCase.TestClassSimpleName}.{test.TestCase.TestMethodName}{string.Concat(
             test.TestMethodArguments.Select(static argument =>
                 $"_{Convert.ToString(argument, CultureInfo.InvariantCulture)}"))}";
-        return string.Concat(name.Select(static character => NotInFileNames.Contains(character) ? '-' : character));
+        return string.Concat(name.Select(static character =>
+            NotInFileNames.Contains(character)
+                ? string.Create(CultureInfo.InvariantCulture, $"-{(int)character}")
+                : $"{character}"));
     }
 }

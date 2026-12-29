@@ -1,0 +1,8 @@
+# The rule secrets/ has a tab at its end, which no editor shows. Git leaves out only spaces there, so to git the rule
+# matches nothing: the committed readme.md is not ignored, and the key is untracked. libgit2 leaves out the tab too.
+git init
+echo readme secrets/readme.md
+echo "secrets/	" .gitignore
+git add secrets/readme.md .gitignore
+git commit -m "Ignore the secrets"
+echo key secrets/key.txt

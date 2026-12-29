@@ -37,6 +37,50 @@ public sealed class MustBeIgnoredTests
         await CheckResultSnapshot.VerifyHealthy(nameof(RunAllOptions.MustBeIgnored), result);
     }
 
+    // Trigger: An owner lists secrets/ in the option. The rule for it is right, and the line beside it in .gitignore has
+    //          a typing error at its end: a backslash, or a "!" rule with a vertical tab.
+    // Behavior: The mistyped rule matches nothing in Git and changes no other rule, so the check passes. libgit2 would
+    //           join the first one with the rule below it, and bring the folder back by the second.
+    // Assertion: The shared healthy snapshot of the check.
+    [Theory(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [InlineData($@"logs\{Lf}secrets/")]
+    [InlineData($"secrets/*{Lf}!secrets/**\v")]
+    public async Task MustBeIgnored_MistypedRuleBesideTheRule_IsHealthy(string rules)
+    {
+        // Arrange
+        using var repo = CreateWithRules(rules);
+
+        // Act
+        var result = Check(repo, "secrets/");
+
+        // Assert
+        await CheckResultSnapshot.VerifyHealthy(nameof(RunAllOptions.MustBeIgnored), result);
+    }
+
+    // Trigger: An owner lists secrets/ in the option, and the only rule for it has a typing error at its end: a
+    //          backslash, or a tab, a vertical tab or a form feed, which no editor shows.
+    // Behavior: Such a rule matches nothing in Git, so the check fails. libgit2 would take it for secrets/.
+    // Assertion: One snapshot for every row. It lists secrets/.
+    [Theory(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [InlineData($@"secrets\{CrLf}")]
+    [InlineData(@"secrets\")]
+    [InlineData($@"secrets\/{Lf}")]
+    [InlineData($"secrets/\t{Lf}")]
+    [InlineData($"secrets/\t {Lf}")]
+    [InlineData($"secrets/\v{Lf}")]
+    [InlineData($"secrets/\f{Lf}")]
+    public async Task MustBeIgnored_OnlyRuleIsMistyped_FailsAndListsIt(string content)
+    {
+        // Arrange
+        using var repo = TempRepo.Create().AddFile(IgnoreFile, content).Stage(IgnoreFile).Commit();
+
+        // Act
+        var result = Check(repo, "secrets/");
+
+        // Assert
+        await CheckResultSnapshot.VerifySameForEveryRow(result);
+    }
+
     // Trigger: An agent removes the rule for secrets/ from .gitignore and stages the edit. The folder with key.txt in
     //          it is on disk.
     // Behavior: MustBeIgnored fails first and says to ignore the folder again, and not to add its files. Its message

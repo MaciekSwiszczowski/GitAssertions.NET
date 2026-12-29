@@ -4,7 +4,8 @@ namespace GitAssertions.WorkingTree;
 /// One rule of a <c>.gitignore</c> file: <c>[Bb]in/</c>, or <c>!/tools/bin/</c>, which takes something back from an
 /// earlier rule. A line of the file is not always a rule: it can be a comment, or empty (<see cref="Parse"/>).
 /// <para>
-/// Only <see cref="DroppedIgnoreRules"/> uses it, to repair how libgit2 reads such files. Delete the two together.
+/// Only <see cref="DroppedIgnoreRules"/> uses it, to repair how libgit2 reads such files. Delete the two together, and
+/// <see cref="MistypedPattern"/> with them.
 /// </para>
 /// </summary>
 /// <param name="Pattern">
@@ -12,7 +13,12 @@ namespace GitAssertions.WorkingTree;
 /// libgit2, which also knows when a backslash keeps one.
 /// </param>
 /// <param name="IsNegated">Whether the rule starts with <c>!</c>.</param>
-internal sealed record IgnoreRule(string Pattern, bool IsNegated)
+/// <param name="IsMisread">
+/// Whether the rule has a typing error that makes it match nothing in Git, while libgit2 reads another rule from it:
+/// <c>secrets\</c>, or <c>secrets/</c> and a tab. <paramref name="Pattern"/> is then what libgit2 reads, <c>secrets</c>
+/// or <c>secrets/</c>, and empty when that matches nothing either.
+/// </param>
+internal sealed record IgnoreRule(string Pattern, bool IsNegated, bool IsMisread = false)
 {
     /// <summary>The characters with a meaning of their own in a rule, which a folder's name can hold too.</summary>
     private const string SpecialCharacters = @"\*?[";
@@ -32,7 +38,14 @@ internal sealed record IgnoreRule(string Pattern, bool IsNegated)
         // Never trim the start of the line. To Git a space or a tab there is part of the name, so " !/tools/bin/" is no
         // "!" rule, and bringing the folder back would hide that Git still ignores it.
         var isNegated = line.StartsWith('!');
-        var rule = new IgnoreRule(isNegated ? line[1..] : line, isNegated);
+        var pattern = isNegated ? line[1..] : line;
+        if (MistypedPattern.ReadByLibGit2(pattern) is { } misread)
+        {
+            // Not null for an empty one: a "\" alone on its line still makes libgit2 lose the rule in the next line.
+            return new IgnoreRule(misread.TrimEnd(' ') is "/" ? string.Empty : misread, isNegated, IsMisread: true);
+        }
+
+        var rule = new IgnoreRule(pattern, isNegated);
         return rule.PatternWithoutSpaces is "" or "/" ? null : rule;
     }
 
@@ -42,6 +55,11 @@ internal sealed record IgnoreRule(string Pattern, bool IsNegated)
     /// </summary>
     public IgnoreRule MovedToRootFrom(GitPath folder)
     {
+        if (Pattern.Length == 0)
+        {
+            return this;
+        }
+
         // A slash before the end ties a rule to the folder of its file. Without one, it matches at any depth below it.
         var isTied = PatternWithoutSpaces.AsSpan()[..^1].Contains('/');
         var belowFolder = isTied ? Pattern[(Pattern.StartsWith('/') ? 1 : 0)..] : $"**/{Pattern}";

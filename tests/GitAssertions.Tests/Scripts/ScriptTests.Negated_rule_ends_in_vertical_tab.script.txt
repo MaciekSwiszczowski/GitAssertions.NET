@@ -1,0 +1,12 @@
+# The rule that should bring the files in secrets/ back has a vertical tab at its end, which no editor shows. To git it
+# matches nothing, so the files stay ignored: the key is not untracked, and the readme.md committed before is listed.
+# libgit2 ends the rule at the vertical tab, and takes the files back.
+git init
+echo readme secrets/readme.md
+git add secrets/readme.md
+git commit -m "Add a readme"
+echo secrets/* .gitignore
+append "!secrets/**" .gitignore
+git add .gitignore
+git commit -m "Ignore the secrets"
+echo key secrets/key.txt

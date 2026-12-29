@@ -36,7 +36,6 @@ public sealed class MistypedIgnoreRulesManualTests
     // Assertion: No set of rules tried in a minute gives another answer than git's. A failure prints the smallest set
     //            found that does, and the files only one side reports.
     [Fact(Explicit = true, Timeout = TimeoutMilliseconds)]
-    [Trait("Pending", "T9.52")]
     public async Task Checks_MistypedIgnoreRules_ReportTheFilesGitReports()
     {
         // Arrange

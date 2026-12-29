@@ -1,5 +1,3 @@
-using LibGit2Sharp;
-
 namespace GitAssertions.WorkingTree;
 
 /// <summary>
@@ -25,7 +23,7 @@ internal static class UntrackedFiles
         // it for untracked files. libgit2 does so too when it has the real index.
         // Stryker disable once Conditional: the slower way finds the same files.
         return untracked.Any(HoldsTrackedFile)
-            ? FindWithIndex(contents.Repository, contents.TrackedPaths)
+            ? FindWithIndex(contents)
             : untracked;
 
         // The folder of a submodule that was never fetched is a plain folder to the walk. To Git, everything in it
@@ -45,9 +43,10 @@ internal static class UntrackedFiles
     /// The same files, found by comparing the working tree with the real index, as <c>git status</c> does. Slower when
     /// the index is stale, because libgit2 then reads the tracked files.
     /// </summary>
-    private static GitPath[] FindWithIndex(Repository repository, IEnumerable<GitPath> trackedPaths)
+    private static GitPath[] FindWithIndex(RepositoryContents contents)
     {
-        DroppedIgnoreRules.GiveBack(repository, trackedPaths);
+        var repository = contents.Repository;
+        contents.DroppedIgnoreRules.GiveBack(repository);
         var ignoredFolders = new IgnoredFolders(repository);
 
         // libgit2 walks into an ignored folder that holds a tracked file, and lists what a "!" rule matches there. In

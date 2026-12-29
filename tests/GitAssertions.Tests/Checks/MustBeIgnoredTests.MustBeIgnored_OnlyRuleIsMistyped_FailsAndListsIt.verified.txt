@@ -1,0 +1,9 @@
+﻿Rule: MustBeIgnored
+IsHealthy: False
+Files (1):
+  secrets/
+Message:
+MustBeIgnored: 1 path is not ignored.
+  secrets/
+Fix: ignore them again in .gitignore. Either a rule is missing there, or a ! rule brings them back.
+Do not add their files to Git, even if another message offers git add.

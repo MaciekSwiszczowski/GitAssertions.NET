@@ -231,7 +231,8 @@ Every test that runs a check ends in a `CheckResultSnapshot` call and asserts no
   `RunAll`, which shares one open repository between all checks, and fails when the two answers differ. A new check
   also goes into the list in `BothWays.RunAll`, which does the same for every script. `MustBeIgnored` is the exception:
   it runs only in `RunAll`, with its option, so its tests take its result from there.
-- A failing scenario ends in `CheckResultSnapshot.Verify(result)` and has a verified file of its own.
+- A failing scenario ends in `CheckResultSnapshot.Verify(result)` and has a verified file of its own. A theory whose
+  rows must all fail in the same way ends in `CheckResultSnapshot.VerifySameForEveryRow(result)`, and has one file.
 - A healthy scenario ends in `CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.<Check>), result)`. Every healthy
   scenario of a check, in any test class, shares one file, `<Check>.IsHealthy.verified.txt`, because a healthy result
   is the same whatever the scenario.
