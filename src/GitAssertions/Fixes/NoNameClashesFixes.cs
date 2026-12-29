@@ -79,7 +79,7 @@ internal static class NoNameClashesFixes
             return [];
         }
 
-        var folder = CommandPath.FormatForRoot(clash.Folders[0]);
+        var folder = CommandPath.FormatForRoot(clash.Folders[0].WithoutSlash);
         return
         [
             $"git restore -- {folder}",
@@ -100,21 +100,21 @@ internal static class NoNameClashesFixes
             return [];
         }
 
-        string[][] filesOfEachSpelling =
+        GitPath[][] filesOfEachSpelling =
             [.. clash.Folders.Select(names.FilesBelow).OrderBy(static files => files.Length)];
 
         // Both spellings are of one length, so the first letters of a file below the target are the target.
-        var target = filesOfEachSpelling[^1][0][..clash.Folders[0].Length];
+        var target = filesOfEachSpelling[^1][0].Value[..clash.Folders[0].Length];
         return
         [
             .. filesOfEachSpelling.SkipLast(1)
                 .SelectMany(static files => files)
                 .Where(names.HasOneSpelling)
                 .Where(CommandPath.IsShellSafe)
-                .Select(file => (File: file, To: TrackedNames.FolderOf(target + file[target.Length..])))
+                .Select(file => (File: file, To: new GitPath(target + file.Value[target.Length..]).Parent))
                 .Where(move => names.HasFolder(move.To))
                 .Select(static move =>
-                    $"git mv -- {CommandPath.FormatForRoot(move.File)} {CommandPath.FormatForRoot(move.To + "/")}")
+                    $"git mv -- {CommandPath.FormatForRoot(move.File)} {CommandPath.FormatForRoot(move.To)}")
                 .Take(1),
         ];
     }

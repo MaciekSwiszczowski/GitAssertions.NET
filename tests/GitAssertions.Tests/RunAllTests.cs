@@ -355,8 +355,8 @@ public sealed class RunAllTests
         // Arrange
         var healthy = CheckResult.Healthy("HealthyRule");
         var failing = CheckResult.Failing(
-            "FailingRule", "1 path found.", [FailureEntry.Path("a.txt")],
-            [FixStep.WithPaths("Fix:", "git add")], ["a.txt"]);
+            "FailingRule", "1 path found.", [FailureEntry.Path(new GitPath("a.txt"))],
+            [FixStep.WithPaths("Fix:", "git add")], [new GitPath("a.txt")]);
         var result = RunAllResult.Create([healthy, failing], skipped: [], trackedFileCount: 0, TimeSpan.Zero);
         var results = (IList<CheckResult>)result.Results;
         var failures = (IList<CheckResult>)result.Failures;

@@ -27,9 +27,6 @@ internal static class DroppedIgnoreRules
     // Known gap on Windows, not fixed: Git also reads a file named ".GitIgnore" there, and this class does not.
     private const string FileName = ".gitignore";
 
-    /// <summary>The characters with a meaning of their own in a rule, which a folder's name can hold too.</summary>
-    private const string SpecialCharacters = @"\*?[";
-
     /// <summary>
     /// Adds every rule again, from the first <c>!</c> rule on, in the memory of the open <paramref name="repository"/>
     /// only. The dropped rules alone are not enough: a rule in memory beats every file, so a later or deeper rule that
@@ -49,7 +46,7 @@ internal static class DroppedIgnoreRules
     /// nothing that is not called <c>bin</c>. It can say yes too often, but never no by mistake. So a caller with
     /// thousands of ignored paths asks libgit2, which takes about 0.15 ms each time, only about a few.
     /// </returns>
-    public static Func<string, bool> GiveBack(Repository repository, IEnumerable<string> trackedPaths)
+    public static Func<GitPath, bool> GiveBack(Repository repository, IEnumerable<GitPath> trackedPaths)
     {
         // The last match wins, and in Git a deeper file wins over the ones above it, so the root file goes first. The
         // folders are sorted, not the paths: "src/(app)/.gitignore" sorts before "src/.gitignore".
@@ -57,118 +54,70 @@ internal static class DroppedIgnoreRules
         // before its parent "src/", because capital letters sort first, and the parent's rules win.
         var folders = trackedPaths
             .Where(static path => Path.GetFileName(path.AsSpan()) is FileName)
-            .Select(static path => path[..^FileName.Length])
-            .Distinct(StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal);
+            .Select(static path => path.Parent)
+            .Distinct()
+            .Order(GitPath.Ordinal);
 
         var root = repository.Info.WorkingDirectory;
-        List<string> rules = [];
-        foreach (var folder in folders)
-        {
-            var place = $"/{Escape(folder)}";
-            foreach (var line in ReadLines(Path.Combine(root, folder, FileName)))
-            {
-                AddRule(rules, place, line);
-            }
-        }
+        IgnoreRule[] rules =
+        [
+            .. folders
+                .SelectMany(folder => ReadRules(Path.Combine(root, folder.Value, FileName))
+                    .Select(rule => rule.MovedToRootFrom(folder)))
+                .SkipWhile(static rule => !rule.IsNegated),
+        ];
 
-        if (rules.Count > 0)
+        if (rules.Length > 0)
         {
-            repository.Ignore.AddTemporaryRules(rules);
+            repository.Ignore.AddTemporaryRules(rules.SelectMany(LinesInMemory));
         }
 
         // A wildcard in a name needs no care, because libgit2 drops no rule that has one.
         var names = rules
-            .Where(static rule => rule.StartsWith('!'))
-            .Select(LastName)
+            .Where(static rule => rule.IsNegated)
+            .Select(static rule => LastName(rule.Pattern))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return path => names.Contains(LastName(path));
+        return path => names.Contains(LastName(path.Value));
     }
 
     /// <summary>
-    /// The last name in a rule or a path, without what a rule may write differently: the backslashes that make a
-    /// character plain, and the spaces at the end.
+    /// The last name in the pattern of a rule or in a path, without what a rule may write differently: the backslashes
+    /// that make a character plain, and the spaces at the end.
     /// </summary>
-    private static string LastName(string ruleOrPath)
+    private static string LastName(string patternOrPath)
     {
-        var trimmed = ruleOrPath.TrimEnd(' ', '/');
+        var trimmed = patternOrPath.TrimEnd(' ', '/');
         return trimmed[(trimmed.LastIndexOf('/') + 1)..].Replace(@"\", string.Empty, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// Adds the rule in <paramref name="line"/>, written for the root of the repository, unless it is a comment,
-    /// matches nothing, or stands before the first <c>!</c> rule.
+    /// The lines that give a rule back. libgit2 keeps a <c>!</c> rule that negates the rule right before it, so such a
+    /// rule comes with one. That one decides nothing, because the last match wins and both match the same paths.
     /// </summary>
-    /// <param name="rules">The rules so far, empty until the first <c>!</c> rule.</param>
-    /// <param name="place">
-    /// The folder of the <c>.gitignore</c>, from the root and escaped: <c>/</c> or <c>/src/</c>.
-    /// </param>
-    /// <param name="line">The line as the file has it.</param>
-    private static void AddRule(List<string> rules, string place, string line)
+    private static string[] LinesInMemory(IgnoreRule rule)
     {
-        // Never trim the start of the line. To Git a space or a tab there is part of the name, so " !/tools/bin/" is no
-        // "!" rule, and bringing the folder back would hide that Git still ignores it.
-        var negated = line.StartsWith('!');
-        if (line.StartsWith('#') || (rules.Count == 0 && !negated))
-        {
-            return;
-        }
-
-        // A file saved as UTF-16 has a NUL in every line. Git reads no rule from it, and in memory a NUL would end the
-        // rules of every file after this one.
-        if (line.Contains('\0'))
-        {
-            return;
-        }
-
-        // Git leaves out the spaces at the end. So does libgit2, which also knows when a backslash keeps one, so only
-        // the tests below look at the name without them.
-        var rule = negated ? line[1..] : line;
-        var name = rule.TrimEnd(' ');
-        if (name is "" or "/")
-        {
-            return;
-        }
-
-        // A slash before the end ties a rule to the folder of its file. Without one, it matches at any depth below it.
-        var isTied = name.AsSpan(0, name.Length - 1).Contains('/');
-        rule = isTied ? $"{place}{(rule.StartsWith('/') ? rule[1..] : rule)}" : $"{place}**/{rule}";
-
-        // libgit2 keeps a "!" rule that negates the rule right before it. That one decides nothing, because the last
-        // match wins and both match the same paths.
-        rules.Add(rule);
-        if (negated)
-        {
-            rules.Add($"!{rule}");
-        }
+        return rule.IsNegated ? [rule.Pattern, $"!{rule.Pattern}"] : [rule.Pattern];
     }
 
     /// <summary>
-    /// The lines of a <c>.gitignore</c> as Git splits them. None when the file cannot be read, such as one deleted from
-    /// the working tree: Git and libgit2 take no rule from it either, and go on.
+    /// The rules in <paramref name="file"/>, a <c>.gitignore</c> on disk, in their order. None when it cannot be read,
+    /// such as one deleted from the working tree: Git and libgit2 take no rule from it either, and go on.
     /// </summary>
-    private static IEnumerable<string> ReadLines(string path)
+    private static IEnumerable<IgnoreRule> ReadRules(string file)
     {
         try
         {
             // Not File.ReadLines, which recognizes UTF-16, and would find rules where Git finds none.
-            return Encoding.UTF8.GetString(File.ReadAllBytes(path))
+            return Encoding.UTF8.GetString(File.ReadAllBytes(file))
                 .TrimStart('\uFEFF')
                 .Split(LineBreak.Lf)
-                .Select(static line => line.EndsWith(LineBreak.Cr, StringComparison.Ordinal) ? line[..^1] : line);
+                .Select(static line => line.EndsWith(LineBreak.Cr, StringComparison.Ordinal) ? line[..^1] : line)
+                .Select(IgnoreRule.Parse)
+                .OfType<IgnoreRule>();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return [];
         }
-    }
-
-    /// <summary>
-    /// The folder's name as a rule that matches only that name: <c>app/[id]/</c> gives <c>app/\[id]/</c>.
-    /// </summary>
-    private static string Escape(string folder)
-    {
-        return string.Concat(folder.Select(static character =>
-            SpecialCharacters.Contains(character, StringComparison.Ordinal) ? $@"\{character}" : $"{character}"));
     }
 }

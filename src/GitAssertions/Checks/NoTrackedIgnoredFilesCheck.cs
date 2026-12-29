@@ -30,7 +30,7 @@ namespace GitAssertions.Checks;
 /// </summary>
 internal static class NoTrackedIgnoredFilesCheck
 {
-    private const string Rule = "NoTrackedIgnoredFiles";
+    private const string Rule = nameof(GitCheck.NoTrackedIgnoredFiles);
 
     public static CheckResult Run(RepositoryContents contents)
     {
@@ -40,11 +40,11 @@ internal static class NoTrackedIgnoredFilesCheck
         // such as one deleted from disk or left out by a sparse checkout. A conflicted file has up to three index
         // entries under one path.
         var visible = contents.VisibleFiles.ToHashSet(GitPathComparer.For(repository));
-        string[] ignored =
+        GitPath[] ignored =
         [
-            .. contents.IndexEntries.Where(entry => !visible.Contains(WorkingTreeWalk.PathOnDisk(entry)))
-                .Select(static entry => entry.Path)
-                .Distinct(StringComparer.Ordinal)
+            .. contents.IndexEntries.Where(entry => !visible.Contains(WorkingTreeWalk.PathInWalk(entry)))
+                .Select(static entry => new GitPath(entry.Path))
+                .Distinct()
                 .Where(new IgnoredFolders(repository).IsIgnored),
         ];
         if (ignored.Length == 0)
@@ -78,25 +78,24 @@ internal static class NoTrackedIgnoredFilesCheck
     /// null and nothing is committed.
     /// </summary>
     private static (List<FailureEntry> Entries, HashSet<FailureEntry> Committed) Group(
-        string[] ignored,
+        GitPath[] ignored,
         IgnoredFolders ignoredFolders,
         Commit? head)
     {
         List<FailureEntry> entries = [];
         HashSet<FailureEntry> committed = [];
-        var folders = new Dictionary<string, (int FileCount, bool IsCommitted)>(StringComparer.Ordinal);
+        var folders = new Dictionary<GitPath, (int FileCount, bool IsCommitted)>();
         foreach (var path in ignored)
         {
-            var folder = ignoredFolders.TopmostAbove(path);
-            if (folder is null)
-            {
-                Add(FailureEntry.Path(path), IsInHead(path));
-            }
-            else
+            if (ignoredFolders.TopmostAbove(path) is { } folder)
             {
                 // One committed file is enough to make the folder committed, so HEAD is not asked about the rest.
                 var (fileCount, isCommitted) = folders.GetValueOrDefault(folder);
                 folders[folder] = (fileCount + 1, isCommitted || IsInHead(path));
+            }
+            else
+            {
+                Add(FailureEntry.Path(path), IsInHead(path));
             }
         }
 
@@ -107,7 +106,7 @@ internal static class NoTrackedIgnoredFilesCheck
 
         return (entries, committed);
 
-        bool IsInHead(string path) => head?[path] is not null;
+        bool IsInHead(GitPath path) => head?[path.Value] is not null;
 
         void Add(FailureEntry entry, bool isCommitted)
         {

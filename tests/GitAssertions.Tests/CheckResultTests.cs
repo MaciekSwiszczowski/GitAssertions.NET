@@ -53,8 +53,8 @@ public sealed class CheckResultTests
     {
         // Act
         var result = CheckResult.Failing(
-            "SomeRule", "1 path found.", [FailureEntry.Path("a.txt")], [FixStep.WithPaths("Fix:", "git add")],
-            ["a.txt"]);
+            "SomeRule", "1 path found.", [FailureEntry.Path(new GitPath("a.txt"))], [FixStep.WithPaths("Fix:", "git add")],
+            [new GitPath("a.txt")]);
 
         // Assert
         result.Rule.ShouldBe("SomeRule");
@@ -75,7 +75,7 @@ public sealed class CheckResultTests
     public void Failing_OneEntryOverTheLimit_ListsTwentyAndCountsTheRest()
     {
         // Arrange
-        string[] paths = [.. Enumerable.Range(1, ListedEntryLimit + 1).Select(static number => $"f{number:00}")];
+        GitPath[] paths = [.. Enumerable.Range(1, ListedEntryLimit + 1).Select(static number => new GitPath($"f{number:00}"))];
 
         // Act
         var result = CheckResult.Failing(
@@ -103,7 +103,7 @@ public sealed class CheckResultTests
     public void Failing_EntriesAtTheLimit_ListsAllWithoutCountLine()
     {
         // Arrange
-        string[] paths = [.. Enumerable.Range(1, ListedEntryLimit).Select(static number => $"f{number:00}")];
+        GitPath[] paths = [.. Enumerable.Range(1, ListedEntryLimit).Select(static number => new GitPath($"f{number:00}"))];
 
         // Act
         var result = CheckResult.Failing(
@@ -123,7 +123,7 @@ public sealed class CheckResultTests
     public void Failing_NamesDifferingInCaseAndPunctuation_SortsOrdinally()
     {
         // Arrange
-        string[] paths = ["b.txt", "a.txt", "_x.txt", "B.txt"];
+        GitPath[] paths = [new("b.txt"), new("a.txt"), new("_x.txt"), new("B.txt")];
 
         // Act
         var result = CheckResult.Failing(
@@ -150,8 +150,8 @@ public sealed class CheckResultTests
     {
         // Arrange
         var result = CheckResult.Failing(
-            "SomeRule", "1 path found.", [FailureEntry.Path("a.txt")],
-            [FixStep.WithPaths("Fix:", "git add")], ["a.txt"]);
+            "SomeRule", "1 path found.", [FailureEntry.Path(new GitPath("a.txt"))],
+            [FixStep.WithPaths("Fix:", "git add")], [new GitPath("a.txt")]);
         var files = (IList<string>)result.Files;
 
         // Assert

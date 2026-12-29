@@ -31,10 +31,10 @@ internal static class IntentToAdd
     /// staged version, and nothing stays unstaged.</item>
     /// </list>
     /// </summary>
-    public static bool IsRecordedFor(Repository repository, string path)
+    public static bool IsRecordedFor(Repository repository, GitPath path)
     {
         // The empty blob first: it is one comparison, and the HEAD lookup is only for the rare file that passes it.
         // The index holds the path, because the status reported it as changed in the working tree.
-        return repository.Index[path]?.Id == EmptyBlobId && repository.Head.Tip?[path] is null;
+        return repository.Index[path.Value]?.Id == EmptyBlobId && repository.Head.Tip?[path.Value] is null;
     }
 }

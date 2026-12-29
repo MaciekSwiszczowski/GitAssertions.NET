@@ -14,29 +14,26 @@ namespace GitAssertions.WorkingTree;
 /// </remarks>
 internal sealed class IgnoredFolders(Repository repository)
 {
-    private readonly Dictionary<string, bool> _known = new(StringComparer.Ordinal);
+    private readonly Dictionary<GitPath, bool> _known = [];
 
     /// <summary>Whether a rule ignores <paramref name="path"/>, by itself or with a folder above it.</summary>
-    public bool IsIgnored(string path)
+    public bool IsIgnored(GitPath path)
     {
-        return TopmostAbove(path) is not null || repository.Ignore.IsPathIgnored(path);
+        return TopmostAbove(path) is not null || repository.Ignore.IsPathIgnored(path.Value);
     }
 
     /// <summary>
     /// The topmost ignored folder above <paramref name="path"/>, with its trailing slash: <c>bin/</c> for
     /// <c>bin/Debug/app.dll</c>. Null when no folder above it is ignored; a rule may still ignore the path itself.
     /// </summary>
-    public string? TopmostAbove(string path)
+    public GitPath? TopmostAbove(GitPath path)
     {
-        for (var slash = path.IndexOf('/', StringComparison.Ordinal);
-             slash >= 0;
-             slash = path.IndexOf('/', slash + 1))
+        foreach (var folder in path.Folders())
         {
-            // The trailing slash tells libgit2 that this is a folder, even when it is gone from the working tree.
-            var folder = path[..(slash + 1)];
             if (!_known.TryGetValue(folder, out var isIgnored))
             {
-                isIgnored = repository.Ignore.IsPathIgnored(folder);
+                // The trailing slash tells libgit2 that this is a folder, even when it is gone from the working tree.
+                isIgnored = repository.Ignore.IsPathIgnored(folder.Value);
                 _known[folder] = isIgnored;
             }
 

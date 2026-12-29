@@ -35,7 +35,7 @@ internal static class WorkingTreeWalk
     /// the folder with the Git data can be somewhere else, and <c>core.worktree</c> can name another working tree.
     /// </param>
     /// <param name="trackedPaths">Every path in the index, for <see cref="DroppedIgnoreRules"/>.</param>
-    public static string[] FindVisible(Repository repository, string repoPath, IEnumerable<string> trackedPaths)
+    public static GitPath[] FindVisible(Repository repository, string repoPath, IEnumerable<GitPath> trackedPaths)
     {
         var options = new RepositoryOptions { IndexPath = Path.Combine(repository.Info.Path, MissingIndex) };
         using var withoutIndex = new Repository(repoPath, options);
@@ -56,7 +56,7 @@ internal static class WorkingTreeWalk
     /// The files that no rule hides and that are not in the index <paramref name="repository"/> was opened with, as
     /// libgit2 lists them.
     /// </summary>
-    public static string[] FindUntracked(Repository repository)
+    public static GitPath[] FindUntracked(Repository repository)
     {
         var status = repository.RetrieveStatus(CreateStatusOptions(includeIgnored: false));
         return PathsWith(FileStatus.NewInWorkdir, status);
@@ -66,14 +66,17 @@ internal static class WorkingTreeWalk
     /// The path of <paramref name="entry"/> as the walk writes it: with a trailing slash for a submodule, which the
     /// index holds without one.
     /// </summary>
-    public static string PathOnDisk(IndexEntry entry)
+    public static GitPath PathInWalk(IndexEntry entry)
     {
-        return entry.Mode == Mode.GitLink ? $"{entry.Path}/" : entry.Path;
+        return new GitPath(entry.Mode == Mode.GitLink ? $"{entry.Path}/" : entry.Path);
     }
 
-    private static string[] PathsWith(FileStatus state, RepositoryStatus status)
+    private static GitPath[] PathsWith(FileStatus state, RepositoryStatus status)
     {
-        return [.. status.Where(entry => entry.State.HasFlag(state)).Select(static entry => entry.FilePath)];
+        return
+        [
+            .. status.Where(entry => entry.State.HasFlag(state)).Select(static entry => new GitPath(entry.FilePath)),
+        ];
     }
 
     /// <summary>

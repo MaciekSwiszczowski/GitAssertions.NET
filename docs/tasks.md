@@ -801,6 +801,50 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
   - **Why not a method that takes the result,** such as `Logged(git.RunAll())`. C# runs `RunAll` before it enters that method. So an exception never gets there, and neither does the time or the memory before the run.
   - **Who uses it here.** `ThisRepositoryTests` for its `RunAll`, and T9.40 for each of its repositories. The other tests do not: they break small repositories on purpose, hundreds in each run, and would bury everything else.
   - **Proof.** Four value tests, each with a log folder of its own: a failing run, one that throws, a log that cannot be written, and many runs at once in one file. They stay few, and Stryker.NET does not run on the package: a mistake in it costs a log entry, never a wrong answer about a repository. And after a run of the test suite, the log of the machine has the two entries of `ThisRepositoryTests`.
+- [ ] **T9.50 `MustBeIgnored` understands a path with backslashes (Windows).** An owner who writes `secrets\key.txt`, or builds the path with `Path.Combine`, is no longer told that an ignored file is not ignored.
+  - **What is wrong.** `.gitignore` holds `secrets/`, and a test on Windows lists the file with a backslash:
+
+    ```csharp
+    git.RunAll(new RunAllOptions { MustBeIgnored = [@"secrets\key.txt"] });
+    ```
+
+    ```text
+    MustBeIgnored: 1 path is not ignored.
+      secrets\\key.txt
+    Fix: ignore them again in .gitignore. Either a rule is missing there, or a ! rule brings them back.
+    ```
+
+    The rule is there, and `git check-ignore "secrets\key.txt"` on Windows finds it. libgit2 takes the backslash for a letter of the name, so it sees one file in the root. The message sends the reader to `.gitignore`, where nothing is wrong.
+  - **What changes.** Spec first.
+    - On Windows, a backslash in a path of the option is read as a slash, as Git does there. No file name on Windows can hold a backslash, so nothing else can be meant. `secrets\` is then the folder `secrets/`.
+    - The result and the message show the path with slashes, like every other path. The spec says today that they show it as written in the option.
+    - On Linux and macOS nothing changes. A name can hold a backslash there, and Git reads it so.
+  - **Why no exception.** `Path.Combine("secrets", "key.txt")` gives a slash on Linux and a backslash on Windows. An exception would break a test on Windows that is right on Linux.
+  - **Left as it is.** An absolute path still fails as not ignored. The option takes paths relative to the root, and its comment says so.
+  - **Proof.** Snapshot tests: on Windows, `secrets\key.txt` and `secrets\` with the rule in place are healthy, and `secrets\key.txt` without the rule fails and prints `secrets/key.txt`. On Linux, `secrets\key.txt` fails under the rule `secrets/`.
+- [ ] **T9.51 One class runs the steps that make libgit2 read ignore rules as Git does, `IgnoreRules`.** Whoever writes the next check that asks about ignored files cannot leave out a step.
+  - **What is wrong.** libgit2 drops some `!` rules (T9.22), so the question whether Git ignores a path takes three steps, in this order:
+
+    ```csharp
+    DroppedIgnoreRules.GiveBack(repository, trackedPaths);   // 1. add the dropped rules, in memory
+    var ignoredFolders = new IgnoredFolders(repository);     // 2. ask
+    repository.Ignore.ResetAllTemporaryRules();              // 3. remove them again
+    ```
+
+    - Without the first, libgit2 ignores too much. Without the third, the next check sees rules that beat every `.gitignore`.
+    - No class is responsible for the steps. The first two are repeated in `MustBeIgnoredCheck`, `NoTrackedIgnoredFilesCheck`, `UntrackedFiles` and `WorkingTreeWalk`, and the third is in `AllChecks`.
+    - All of them do it right today, so no answer is wrong. But nothing tells the author of a fifth place about the steps, and the compiler accepts code that leaves one out.
+  - **What changes.** A new internal class, `IgnoreRules`, has this one responsibility. Creating it does the first step, it answers the question, and disposing it does the third:
+
+    ```csharp
+    using var rules = IgnoreRules.AsGitReadsThem(repository, trackedPaths);
+    ```
+
+    - Its comment names the three steps, says that each is obligatory and in this order, and what goes wrong without it.
+    - It only runs the steps. `DroppedIgnoreRules` still finds the rules to add, and `IgnoredFolders` still answers for a path and the folders above it.
+    - The four classes use it, and `AllChecks` no longer resets anything.
+    - NoTrackedIgnoredFiles also asks libgit2 once before the rules are added, because that is faster. That question stays as it is, with a comment that says why it skips the steps.
+  - **Proof.** All tests pass, and no verified file changes. The script scenario `Nested_repository_and_new_ignore_file` fails when the third step is missing. The explicit test that compares random rule sets with real Git (`RandomIgnoreRulesManualTests`) passes.
 
 ## Phase 11: Performance
 

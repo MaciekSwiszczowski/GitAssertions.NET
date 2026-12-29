@@ -19,13 +19,7 @@ namespace GitAssertions.Checks;
 /// </summary>
 internal static class NoUnstagedChangesCheck
 {
-    private const string Rule = "NoUnstagedChanges";
-
-    /// <summary>
-    /// The kind of a file recorded with <c>git add -N</c>, which Git holds with no content: <c>git status</c> prints it
-    /// as <c> A</c> and lists it as <c>new file</c>.
-    /// </summary>
-    private const string IntentToAddKind = "new (intent to add)";
+    private const string Rule = nameof(GitCheck.NoUnstagedChanges);
 
     private static readonly IReadOnlyList<FixStep> Fixes =
     [
@@ -37,7 +31,7 @@ internal static class NoUnstagedChangesCheck
         FixStep.TextOnly(
             "Or discard the changes, if they are not needed. Discarding cannot be undone, " +
             "so an agent may need a person to confirm it.",
-            static entry => !string.Equals(entry.Kind, IntentToAddKind, StringComparison.Ordinal)),
+            static entry => entry.Kind != EntryKind.IntentToAdd),
     ];
 
     public static CheckResult Run(Repository repository)
@@ -73,13 +67,14 @@ internal static class NoUnstagedChangesCheck
     private static FailureEntry? ToFailureEntry(Repository repository, StatusEntry entry)
     {
         var state = entry.State;
+        var path = new GitPath(entry.FilePath);
         if (state.HasFlag(FileStatus.ModifiedInWorkdir))
         {
-            var kind = IntentToAdd.IsRecordedFor(repository, entry.FilePath) ? IntentToAddKind : "modified";
-            return FailureEntry.Change(kind, entry.FilePath);
+            var kind = IntentToAdd.IsRecordedFor(repository, path) ? EntryKind.IntentToAdd : EntryKind.Modified;
+            return FailureEntry.Change(kind, path);
         }
 
-        return state.HasFlag(FileStatus.DeletedFromWorkdir) ? FailureEntry.Change("deleted", entry.FilePath) : null;
+        return state.HasFlag(FileStatus.DeletedFromWorkdir) ? FailureEntry.Change(EntryKind.Deleted, path) : null;
     }
 
     /// <summary>

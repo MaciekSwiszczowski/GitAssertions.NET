@@ -1,63 +1,89 @@
 namespace GitAssertions.Tests.Infrastructure;
 
 /// <summary>
-/// Splits a line of a script (<see cref="GitScript"/>) into words. A word may stand in double quotes, and then it may
-/// hold spaces. A line that does not fit its instruction throws, and the message names the script and the line.
+/// One line of a script (<see cref="GitScript"/>): an instruction, such as <c>echo</c>, and its arguments. It splits
+/// the arguments into words. A word may stand in double quotes, and then it may hold spaces. A line that does not fit
+/// its instruction gives an error that names the script and the line.
 /// </summary>
-internal static class ScriptLine
+internal sealed class ScriptLine
 {
     private const char Quote = '"';
 
-    /// <summary>
-    /// Splits <paramref name="arguments"/> into words, and checks there are <paramref name="expectedCount"/> of them.
-    /// </summary>
-    public static string[] ReadWords(string where, string line, string arguments, string form, int expectedCount)
+    /// <param name="scriptFile">The script, for the errors.</param>
+    /// <param name="number">The number of the line in the script, from 1, for the errors.</param>
+    /// <param name="text">The line, without spaces around it.</param>
+    public ScriptLine(string scriptFile, int number, string text)
+    {
+        Where = $"{Path.GetFileName(scriptFile)} line {number}";
+        Text = text;
+
+        var space = text.IndexOf(' ');
+        Instruction = space < 0 ? text : text[..space];
+        Arguments = space < 0 ? string.Empty : text[(space + 1)..];
+    }
+
+    /// <summary>The place of the line, as an error or the test output names it: the script and the number.</summary>
+    public string Where { get; }
+
+    /// <summary>The whole line.</summary>
+    public string Text { get; }
+
+    /// <summary>The first word.</summary>
+    public string Instruction { get; }
+
+    /// <summary>Everything after the first word, as written.</summary>
+    public string Arguments { get; }
+
+    /// <summary>Splits the arguments into words, and checks there are <paramref name="expectedCount"/> of them.</summary>
+    /// <param name="form">What the line should look like, for the error: <c>unix2dos &lt;path&gt;</c>.</param>
+    /// <param name="expectedCount">The number of words in that form, without the instruction.</param>
+    public string[] ReadWords(string form, int expectedCount)
     {
         List<string> words = [];
         var position = 0;
 
         while (true)
         {
-            while (position < arguments.Length && arguments[position] == ' ')
+            while (position < Arguments.Length && Arguments[position] == ' ')
             {
                 position++;
             }
 
-            if (position == arguments.Length)
+            if (position == Arguments.Length)
             {
                 break;
             }
 
-            if (arguments[position] == Quote)
+            if (Arguments[position] == Quote)
             {
-                var closing = arguments.IndexOf(Quote, position + 1);
+                var closing = Arguments.IndexOf(Quote, position + 1);
                 if (closing < 0)
                 {
                     throw new InvalidOperationException(
-                        $"{where}: a double quote is never closed in \"{line}\"; "
+                        $"{Where}: a double quote is never closed in \"{Text}\"; "
                         + "close it, and leave double quotes out of quoted content.");
                 }
 
-                if (closing + 1 < arguments.Length && arguments[closing + 1] != ' ')
+                if (closing + 1 < Arguments.Length && Arguments[closing + 1] != ' ')
                 {
-                    throw MisplacedQuote(where, line);
+                    throw MisplacedQuote();
                 }
 
-                words.Add(arguments[(position + 1)..closing]);
+                words.Add(Arguments[(position + 1)..closing]);
                 position = closing + 1;
             }
             else
             {
-                var end = arguments.IndexOf(' ', position);
+                var end = Arguments.IndexOf(' ', position);
                 if (end < 0)
                 {
-                    end = arguments.Length;
+                    end = Arguments.Length;
                 }
 
-                var word = arguments[position..end];
+                var word = Arguments[position..end];
                 if (word.Contains(Quote))
                 {
-                    throw MisplacedQuote(where, line);
+                    throw MisplacedQuote();
                 }
 
                 words.Add(word);
@@ -69,30 +95,29 @@ internal static class ScriptLine
         {
             // Too many words is most often content or a path with spaces and no quotes.
             var hint = words.Count > expectedCount ? " A word with spaces goes in double quotes." : string.Empty;
-            throw ExpectedForm(where, form, line, hint);
+            throw ExpectedForm(form, hint);
         }
 
         // The path is the last word of every form. Quotes make an empty one possible, and it would resolve to the
         // working directory and fail in the file API without naming the line.
         if (words[^1].Length == 0)
         {
-            throw ExpectedForm(where, form, line, " The path is empty.");
+            throw ExpectedForm(form, " The path is empty.");
         }
 
         return [.. words];
     }
 
     /// <summary>The error for a line that does not have the <paramref name="form"/> of its instruction.</summary>
-    public static InvalidOperationException ExpectedForm(
-        string where, string form, string line, string hint = "")
+    public InvalidOperationException ExpectedForm(string form, string hint = "")
     {
-        return new InvalidOperationException($"{where}: expected \"{form}\", got \"{line}\".{hint}");
+        return new InvalidOperationException($"{Where}: expected \"{form}\", got \"{Text}\".{hint}");
     }
 
-    private static InvalidOperationException MisplacedQuote(string where, string line)
+    private InvalidOperationException MisplacedQuote()
     {
         return new InvalidOperationException(
-            $"{where}: a double quote must open or close a whole word in \"{line}\"; "
+            $"{Where}: a double quote must open or close a whole word in \"{Text}\"; "
             + "leave double quotes out of content.");
     }
 }

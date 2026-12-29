@@ -64,7 +64,7 @@ internal static class CommandPath
     /// <see cref="SafePunctuation"/>. Control and format characters, quotes, and every shell operator fail it. No
     /// single escaping is right for all three shells, so a path that fails is never quoted or escaped into a command.
     /// </summary>
-    public static bool IsShellSafe(string path)
+    public static bool IsShellSafe(GitPath path)
     {
         if (path.Length > LongestPath)
         {
@@ -89,9 +89,9 @@ internal static class CommandPath
     /// holds a character that is not one of <see cref="BareCharacters"/>. So <c>src/a.cs</c> becomes
     /// <c>:/src/a.cs</c>, and <c>docs/my notes.md</c> becomes <c>":/docs/my notes.md"</c>.
     /// </summary>
-    public static string Format(string path)
+    public static string Format(GitPath path)
     {
-        var prefix = PathspecMagicCharacters.Contains(path[0]) ? FromRootPrefixBeforePunctuation : FromRootPrefix;
+        var prefix = PathspecMagicCharacters.Contains(path.Value[0]) ? FromRootPrefixBeforePunctuation : FromRootPrefix;
         return path.AsSpan().ContainsAnyExcept(BareCharacters) ? $"\"{prefix}{path}\"" : prefix + path;
     }
 
@@ -100,8 +100,8 @@ internal static class CommandPath
     /// <see cref="Format"/>, as <c>git mv</c> does. It is quoted in the same way: <c>src/a.cs</c> stays as it is, and
     /// <c>docs/my notes.md</c> becomes <c>"docs/my notes.md"</c>.
     /// </summary>
-    public static string FormatForRoot(string path)
+    public static string FormatForRoot(GitPath path)
     {
-        return path.AsSpan().ContainsAnyExcept(BareCharacters) ? $"\"{path}\"" : path;
+        return path.AsSpan().ContainsAnyExcept(BareCharacters) ? $"\"{path}\"" : path.Value;
     }
 }

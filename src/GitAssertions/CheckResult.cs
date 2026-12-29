@@ -60,11 +60,12 @@ public sealed class CheckResult
         string summary,
         IReadOnlyList<FailureEntry> entries,
         IReadOnlyList<FixStep> fixes,
-        IReadOnlyList<string> files)
+        IReadOnlyList<GitPath> files)
     {
         var message = FailureMessage.Format(rule, summary, entries, fixes);
 
         // A sorted copy: the caller's list may change later, and a read-only list cannot be cast back and edited.
-        return new CheckResult(rule, isHealthy: false, message, [.. files.Order(StringComparer.Ordinal)]);
+        IReadOnlyList<string> sorted = [.. files.Order(GitPath.Ordinal).Select(static file => file.Value)];
+        return new CheckResult(rule, isHealthy: false, message, sorted);
     }
 }

@@ -14,7 +14,7 @@ namespace GitAssertions.Checks;
 /// </summary>
 internal static class NoNameClashesCheck
 {
-    private const string Rule = "NoNameClashes";
+    private const string Rule = nameof(GitCheck.NoNameClashes);
 
     public static CheckResult Run(RepositoryContents contents)
     {

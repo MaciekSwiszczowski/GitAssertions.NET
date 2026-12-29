@@ -26,7 +26,7 @@ namespace GitAssertions.Checks;
 /// </summary>
 internal static class NoOperationInProgressCheck
 {
-    private const string Rule = "NoOperationInProgress";
+    private const string Rule = nameof(GitCheck.NoOperationInProgress);
 
     public static CheckResult Run(Repository repository)
     {

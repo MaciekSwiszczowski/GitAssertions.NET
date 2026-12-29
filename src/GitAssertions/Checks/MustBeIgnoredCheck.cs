@@ -13,7 +13,7 @@ namespace GitAssertions.Checks;
 /// </summary>
 internal static class MustBeIgnoredCheck
 {
-    private const string Rule = "MustBeIgnored";
+    private const string Rule = nameof(RunAllOptions.MustBeIgnored);
 
     /// <summary>
     /// Stands for any file in a folder. For the folder itself, libgit2 and Git disagree when the rules are
@@ -32,13 +32,14 @@ internal static class MustBeIgnoredCheck
         FixStep.TextOnly("Do not add their files to Git, even if another message offers git add."),
     ];
 
-    public static CheckResult Run(RepositoryContents contents, IReadOnlyCollection<string> paths)
+    public static CheckResult Run(RepositoryContents contents, IReadOnlyCollection<GitPath> paths)
     {
         DroppedIgnoreRules.GiveBack(contents.Repository, contents.TrackedPaths);
         var ignoredFolders = new IgnoredFolders(contents.Repository);
-        string[] notIgnored =
+        GitPath[] notIgnored =
         [
-            .. paths.Where(path => !ignoredFolders.IsIgnored(path.EndsWith('/') ? path + AnyFile : path)),
+            .. paths.Where(path =>
+                !ignoredFolders.IsIgnored(path.IsFolder ? new GitPath(path.Value + AnyFile) : path)),
         ];
         if (notIgnored.Length == 0)
         {

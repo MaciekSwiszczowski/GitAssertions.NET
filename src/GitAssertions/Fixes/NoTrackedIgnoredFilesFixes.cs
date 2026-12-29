@@ -55,7 +55,8 @@ internal static class NoTrackedIgnoredFilesFixes
     {
         var path = committed.Select(static entry => entry.EntryPath)
             .Where(CommandPath.IsShellSafe)
-            .Order(StringComparer.Ordinal)
+            .Order(GitPath.Ordinal)
+            .Select(static path => path.Value)
             .FirstOrDefault();
 
         if (committed.Count == 1 && path is not null)

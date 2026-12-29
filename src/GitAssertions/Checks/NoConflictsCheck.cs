@@ -15,7 +15,7 @@ namespace GitAssertions.Checks;
 /// </summary>
 internal static class NoConflictsCheck
 {
-    private const string Rule = "NoConflicts";
+    private const string Rule = nameof(GitCheck.NoConflicts);
 
     // git add resolves every kind of conflict: it stages the file as it is on disk, or its removal when the resolution
     // was to delete it.
@@ -33,12 +33,12 @@ internal static class NoConflictsCheck
             return CheckResult.Healthy(Rule);
         }
 
-        string[] paths = [.. repository.Index.Conflicts.Select(PathOf)];
+        GitPath[] paths = [.. repository.Index.Conflicts.Select(PathOf)];
         var summary = paths.Length == 1
             ? "1 file has unresolved conflicts."
             : string.Create(CultureInfo.InvariantCulture, $"{paths.Length} files have unresolved conflicts.");
 
-        FailureEntry[] entries = [.. paths.Select(static path => FailureEntry.Change("conflicted", path))];
+        FailureEntry[] entries = [.. paths.Select(static path => FailureEntry.Change(EntryKind.Conflicted, path))];
         return CheckResult.Failing(Rule, summary, entries, Fixes, paths);
     }
 
@@ -47,8 +47,8 @@ internal static class NoConflictsCheck
     /// missing: a file both sides added has no common ancestor, and a file one side deleted has no version from that
     /// side.
     /// </summary>
-    private static string PathOf(Conflict conflict)
+    private static GitPath PathOf(Conflict conflict)
     {
-        return (conflict.Ancestor ?? conflict.Ours ?? conflict.Theirs).Path;
+        return new GitPath((conflict.Ancestor ?? conflict.Ours ?? conflict.Theirs).Path);
     }
 }

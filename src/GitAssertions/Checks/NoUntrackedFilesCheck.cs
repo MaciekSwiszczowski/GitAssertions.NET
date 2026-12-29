@@ -12,7 +12,7 @@ namespace GitAssertions.Checks;
 /// </summary>
 internal static class NoUntrackedFilesCheck
 {
-    private const string Rule = "NoUntrackedFiles";
+    private const string Rule = nameof(GitCheck.NoUntrackedFiles);
 
     private static readonly IReadOnlyList<FixStep> Fixes =
     [

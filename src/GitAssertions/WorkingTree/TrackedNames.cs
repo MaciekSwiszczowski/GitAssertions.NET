@@ -12,36 +12,33 @@ namespace GitAssertions.WorkingTree;
 /// </remarks>
 internal sealed class TrackedNames
 {
-    private readonly HashSet<string> _files;
+    private readonly HashSet<GitPath> _files;
 
-    private readonly HashSet<string> _folders = new(StringComparer.Ordinal);
+    private readonly HashSet<GitPath> _folders = [];
 
-    /// <summary>Every file and folder, under its path without regard to letter case.</summary>
-    private readonly ILookup<string, string> _spellings;
+    /// <summary>
+    /// Every file and folder, under its path without regard to letter case. The slash of a folder is left out there,
+    /// because a file and a folder can clash too.
+    /// </summary>
+    private readonly ILookup<string, GitPath> _spellings;
 
     /// <summary>Collects the names from the paths in the index.</summary>
     /// <param name="trackedPaths">The paths in the index. A conflicted file may be there more than once.</param>
-    public TrackedNames(IEnumerable<string> trackedPaths)
+    public TrackedNames(IEnumerable<GitPath> trackedPaths)
     {
-        _files = trackedPaths.ToHashSet(StringComparer.Ordinal);
+        _files = trackedPaths.ToHashSet();
         foreach (var file in _files)
         {
             // The folders above one that is there already are there too.
-            var folder = FolderOf(file);
-            while (folder.Length > 0 && _folders.Add(folder))
+            var folder = file.Parent;
+            while (folder.IsFolder && _folders.Add(folder))
             {
-                folder = FolderOf(folder);
+                folder = folder.Parent;
             }
         }
 
-        _spellings = _files.Concat(_folders).ToLookup(static name => name, StringComparer.OrdinalIgnoreCase);
-    }
-
-    /// <summary>The folder that holds a file or a folder, without a slash at the end; empty for the root.</summary>
-    public static string FolderOf(string path)
-    {
-        var slash = path.LastIndexOf('/');
-        return slash < 0 ? "" : path[..slash];
+        _spellings = _files.Concat(_folders)
+            .ToLookup(static name => name.WithoutSlash.Value, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -55,31 +52,32 @@ internal sealed class TrackedNames
         // no clash.
         return _spellings
             .Where(static spellings => spellings.Skip(1).Any())
-            .SelectMany(static spellings => spellings.GroupBy(FolderOf, StringComparer.Ordinal))
-            .Select(static siblings => siblings.Distinct(StringComparer.Ordinal).ToArray())
-            .Where(static siblings => siblings.Length > 1)
-            .Select(siblings => new NameClash(siblings.Where(_files.Contains), siblings.Where(_folders.Contains)));
+            .SelectMany(static spellings => spellings.GroupBy(static name => name.Parent))
+            .Where(static siblings => siblings.DistinctBy(static name => name.WithoutSlash).Skip(1).Any())
+            .Select(static siblings => new NameClash(
+                siblings.Where(static name => !name.IsFolder),
+                siblings.Where(static name => name.IsFolder)));
     }
 
-    /// <summary>The tracked files in the folder and in the folders below it, sorted ordinally.</summary>
-    public string[] FilesBelow(string folder)
+    /// <summary>The tracked files in the folder and in the folders below it, sorted.</summary>
+    public GitPath[] FilesBelow(GitPath folder)
     {
         return
         [
-            .. _files.Where(file => file.StartsWith(folder + "/", StringComparison.Ordinal))
-                .Order(StringComparer.Ordinal),
+            .. _files.Where(file => file.Value.StartsWith(folder.Value, StringComparison.Ordinal))
+                .Order(GitPath.Ordinal),
         ];
     }
 
     /// <summary>True when Git tracks a file in the folder, or below it, in exactly this letter case.</summary>
-    public bool HasFolder(string folder)
+    public bool HasFolder(GitPath folder)
     {
         return _folders.Contains(folder);
     }
 
     /// <summary>True when no other tracked file or folder has this path in another letter case.</summary>
-    public bool HasOneSpelling(string path)
+    public bool HasOneSpelling(GitPath path)
     {
-        return _spellings[path].Count() == 1;
+        return _spellings[path.WithoutSlash.Value].Count() == 1;
     }
 }

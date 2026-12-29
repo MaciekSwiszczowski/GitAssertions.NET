@@ -36,7 +36,8 @@ internal static class AllChecks
         // First, so that its message stands above the one of NoUntrackedFiles, which offers to add the files.
         if (options.MustBeIgnored.Count > 0)
         {
-            results.Add(MustBeIgnoredCheck.Run(contents, options.MustBeIgnored));
+            GitPath[] mustBeIgnored = [.. options.MustBeIgnored.Select(static path => new GitPath(path))];
+            results.Add(MustBeIgnoredCheck.Run(contents, mustBeIgnored));
             contents.Repository.Ignore.ResetAllTemporaryRules();
         }
 

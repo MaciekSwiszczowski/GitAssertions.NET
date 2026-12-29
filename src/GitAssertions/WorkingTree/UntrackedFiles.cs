@@ -8,14 +8,14 @@ namespace GitAssertions.WorkingTree;
 /// </summary>
 internal static class UntrackedFiles
 {
-    public static string[] Find(RepositoryContents contents)
+    public static GitPath[] Find(RepositoryContents contents)
     {
         var comparer = GitPathComparer.For(contents.Repository);
-        var tracked = contents.IndexEntries.Select(WorkingTreeWalk.PathOnDisk).ToHashSet(comparer);
+        var tracked = contents.IndexEntries.Select(WorkingTreeWalk.PathInWalk).ToHashSet(comparer);
 
         // Known gap on Linux, not fixed: two names that are not valid UTF-8 and differ only in the invalid bytes read
         // as the same name. When Git tracks one of them, the other is not reported.
-        string[] untracked =
+        GitPath[] untracked =
         [
             .. contents.VisibleFiles.Where(path => !tracked.Contains(path) && !IsInSubmodule(path)),
         ];
@@ -29,26 +29,14 @@ internal static class UntrackedFiles
 
         // The folder of a submodule that was never fetched is a plain folder to the walk. To Git, everything in it
         // belongs to the submodule. Only a submodule has a trailing slash in the set.
-        bool IsInSubmodule(string path)
+        bool IsInSubmodule(GitPath path)
         {
-            for (var slash = path.IndexOf('/', StringComparison.Ordinal);
-                 slash >= 0;
-                 slash = path.IndexOf('/', slash + 1))
-            {
-                if (tracked.Contains(path[..(slash + 1)]))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return path.Folders().Any(tracked.Contains);
         }
 
-        bool HoldsTrackedFile(string path)
+        bool HoldsTrackedFile(GitPath path)
         {
-            // Stryker disable once Equality: a tracked path as long as this one would be it, and this one is untracked.
-            return path.EndsWith('/')
-                && tracked.Any(file => file.Length > path.Length && comparer.Equals(file[..path.Length], path));
+            return path.IsFolder && tracked.Any(file => file.Folders().Contains(path, comparer));
         }
     }
 
@@ -56,7 +44,7 @@ internal static class UntrackedFiles
     /// The same files, found by comparing the working tree with the real index, as <c>git status</c> does. Slower when
     /// the index is stale, because libgit2 then reads the tracked files.
     /// </summary>
-    private static string[] FindWithIndex(Repository repository, IEnumerable<string> trackedPaths)
+    private static GitPath[] FindWithIndex(Repository repository, IEnumerable<GitPath> trackedPaths)
     {
         DroppedIgnoreRules.GiveBack(repository, trackedPaths);
         var ignoredFolders = new IgnoredFolders(repository);

@@ -134,9 +134,9 @@ public sealed class FailureMessageSafetyTests
         var result = CheckResult.Failing(
             Rule,
             Summary,
-            [FailureEntry.Path("$(touch pwned).txt"), FailureEntry.Path("a;b.txt")],
+            [FailureEntry.Path(new GitPath("$(touch pwned).txt")), FailureEntry.Path(new GitPath("a;b.txt"))],
             [FixStep.WithPaths("Fix:", "git add"), FixStep.WithPaths("Or stop tracking them:", "git rm --cached")],
-            ["$(touch pwned).txt", "a;b.txt"]);
+            [new GitPath("$(touch pwned).txt"), new GitPath("a;b.txt")]);
 
         // Assert
         result.Message.ShouldBe(
@@ -157,7 +157,11 @@ public sealed class FailureMessageSafetyTests
     {
         // Act
         var result = CheckResult.Failing(
-            Rule, Summary, [FailureEntry.Path("a;b.txt")], [FixStep.WithCommand("Fix:", "git commit")], ["a;b.txt"]);
+            Rule,
+            Summary,
+            [FailureEntry.Path(new GitPath("a;b.txt"))],
+            [FixStep.WithCommand("Fix:", "git commit")],
+            [new GitPath("a;b.txt")]);
 
         // Assert
         result.Message.ShouldBe(
@@ -178,9 +182,9 @@ public sealed class FailureMessageSafetyTests
         var result = CheckResult.Failing(
             Rule,
             Summary,
-            [FailureEntry.Folder("$(touch pwned)/", 3), FailureEntry.Folder("bin/", 12)],
+            [FailureEntry.Folder(new GitPath("$(touch pwned)/"), 3), FailureEntry.Folder(new GitPath("bin/"), 12)],
             [FixStep.WithPaths("Fix:", "git rm -r --cached")],
-            ["$(touch pwned)/a.txt", "bin/b.txt"]);
+            [new GitPath("$(touch pwned)/a.txt"), new GitPath("bin/b.txt")]);
 
         // Assert
         result.Message.ShouldBe(
@@ -352,8 +356,9 @@ public sealed class FailureMessageSafetyTests
 
     private static CheckResult Fail(params string[] paths)
     {
+        GitPath[] files = [.. paths.Select(static path => new GitPath(path))];
         return CheckResult.Failing(
-            Rule, Summary, [.. paths.Select(FailureEntry.Path)], [FixStep.WithPaths("Fix:", "git add")], paths);
+            Rule, Summary, [.. files.Select(FailureEntry.Path)], [FixStep.WithPaths("Fix:", "git add")], files);
     }
 
     /// <summary>
@@ -384,10 +389,10 @@ public sealed class FailureMessageSafetyTests
     /// </remarks>
     private static CheckResult FailWithEntriesThatFillTheLimit(int lastPathLength, string summary = Summary)
     {
-        string[] paths =
+        GitPath[] paths =
         [
-            .. "abcdefghij".Select(static letter => new string('‮', 199) + letter),
-            new string('z', lastPathLength),
+            .. "abcdefghij".Select(static letter => new GitPath(new string('‮', 199) + letter)),
+            new GitPath(new string('z', lastPathLength)),
         ];
         return CheckResult.Failing(Rule, summary, [.. paths.Select(FailureEntry.Path)], [], paths);
     }

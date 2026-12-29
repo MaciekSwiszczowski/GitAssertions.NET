@@ -40,7 +40,7 @@ public sealed class CommandPathTests
     public void IsShellSafe_OrdinaryName_IsTrue(string path)
     {
         // Assert
-        CommandPath.IsShellSafe(path).ShouldBeTrue();
+        CommandPath.IsShellSafe(new GitPath(path)).ShouldBeTrue();
     }
 
     // Trigger: A file name holds one character that is not allowed, first, in the middle or last: an ASCII character
@@ -85,7 +85,7 @@ public sealed class CommandPathTests
     public void IsShellSafe_OneCharacterNotAllowed_IsFalse(string path)
     {
         // Assert
-        CommandPath.IsShellSafe(path).ShouldBeFalse();
+        CommandPath.IsShellSafe(new GitPath(path)).ShouldBeFalse();
     }
 
     // Trigger: A file name on Windows holds half of a surrogate pair, the two UTF-16 characters that together make one
@@ -96,8 +96,8 @@ public sealed class CommandPathTests
     public void IsShellSafe_HalfOfASurrogatePair_IsFalse()
     {
         // Assert
-        CommandPath.IsShellSafe("a\uD840b.txt").ShouldBeFalse();
-        CommandPath.IsShellSafe("a\uDC00b.txt").ShouldBeFalse();
+        CommandPath.IsShellSafe(new GitPath("a\uD840b.txt")).ShouldBeFalse();
+        CommandPath.IsShellSafe(new GitPath("a\uDC00b.txt")).ShouldBeFalse();
     }
 
     // Trigger: A path of plain letters is as long as a message prints whole, or one character longer.
@@ -113,7 +113,7 @@ public sealed class CommandPathTests
         var path = new string('a', length);
 
         // Assert
-        CommandPath.IsShellSafe(path).ShouldBe(expected);
+        CommandPath.IsShellSafe(new GitPath(path)).ShouldBe(expected);
     }
 
     // Trigger: A check reports a shell-safe path that holds a character other than an ASCII letter, a digit, ".", "_",
@@ -136,7 +136,7 @@ public sealed class CommandPathTests
     public void Format_AnyShellSafePath_QuotedUnlessPlain(string path, string expected)
     {
         // Assert
-        CommandPath.Format(path).ShouldBe(expected);
+        CommandPath.Format(new GitPath(path)).ShouldBe(expected);
     }
 
     // Trigger: A check reports a path at the root whose first character is punctuation, such as _config.yml or @types/.
@@ -155,6 +155,6 @@ public sealed class CommandPathTests
     public void Format_PathBeginsWithPunctuation_NeverReadAsMoreMagic(string path, string expected)
     {
         // Assert
-        CommandPath.Format(path).ShouldBe(expected);
+        CommandPath.Format(new GitPath(path)).ShouldBe(expected);
     }
 }

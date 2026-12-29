@@ -31,9 +31,9 @@ internal static class PrintedPath
     /// hex code point. So one path stays on one line, and no escape sequence reaches a terminal. The shortening comes
     /// first, so it never cuts an escape in two.
     /// </summary>
-    public static string Format(string path)
+    public static string Format(GitPath path)
     {
-        var shown = path.Length > LongestWholePath ? Shorten(path) : path;
+        var shown = path.Length > LongestWholePath ? Shorten(path.Value) : path.Value;
         var text = new StringBuilder(shown.Length);
         foreach (var rune in shown.AsSpan().EnumerateRunes())
         {

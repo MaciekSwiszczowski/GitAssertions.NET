@@ -58,72 +58,67 @@ internal static class GitScript
 
         for (var index = 0; index < lines.Length; index++)
         {
-            var line = lines[index].Trim();
-            var where = $"{Path.GetFileName(scriptFile)} line {index + 1}";
-
-            if (line.Length == 0 || line.StartsWith('#'))
+            var text = lines[index].Trim();
+            if (text.Length == 0 || text.StartsWith('#'))
             {
                 continue;
             }
 
-            var space = line.IndexOf(' ');
-            var instruction = space < 0 ? line : line[..space];
-            var arguments = space < 0 ? string.Empty : line[(space + 1)..];
-
-            switch (instruction)
+            var line = new ScriptLine(scriptFile, index + 1, text);
+            switch (line.Instruction)
             {
                 case "git":
-                    await RunGitAsync(where, line, arguments, workingDirectory);
+                    await RunGitAsync(line, workingDirectory);
                     break;
 
                 case "echo":
                 {
-                    var words = ScriptLine.ReadWords(where, line, arguments, "echo <content> <path>", 2);
+                    var words = line.ReadWords("echo <content> <path>", 2);
                     await WriteTextAsync(workingDirectory, words[1], words[0], append: false, cancellation);
                     break;
                 }
 
                 case "append":
                 {
-                    var words = ScriptLine.ReadWords(where, line, arguments, "append <content> <path>", 2);
+                    var words = line.ReadWords("append <content> <path>", 2);
                     await WriteTextAsync(workingDirectory, words[1], words[0], append: true, cancellation);
                     break;
                 }
 
                 case "unix2dos":
                 {
-                    var words = ScriptLine.ReadWords(where, line, arguments, "unix2dos <path>", 1);
-                    await ConvertLineBreaksAsync(where, line, workingDirectory, words[0], toCrlf: true, cancellation);
+                    var words = line.ReadWords("unix2dos <path>", 1);
+                    await ConvertLineBreaksAsync(line, workingDirectory, words[0], toCrlf: true, cancellation);
                     break;
                 }
 
                 case "dos2unix":
                 {
-                    var words = ScriptLine.ReadWords(where, line, arguments, "dos2unix <path>", 1);
-                    await ConvertLineBreaksAsync(where, line, workingDirectory, words[0], toCrlf: false, cancellation);
+                    var words = line.ReadWords("dos2unix <path>", 1);
+                    await ConvertLineBreaksAsync(line, workingDirectory, words[0], toCrlf: false, cancellation);
                     break;
                 }
 
                 default:
                     throw new InvalidOperationException(
-                        $"{where}: expected \"git <arguments>\", \"echo <content> <path>\", "
+                        $"{line.Where}: expected \"git <arguments>\", \"echo <content> <path>\", "
                         + "\"append <content> <path>\", \"unix2dos <path>\" or \"dos2unix <path>\", "
-                        + $"got \"{line}\".");
+                        + $"got \"{line.Text}\".");
             }
         }
     }
 
-    private static async Task RunGitAsync(string where, string line, string arguments, string workingDirectory)
+    private static async Task RunGitAsync(ScriptLine line, string workingDirectory)
     {
-        if (arguments.Length == 0)
+        if (line.Arguments.Length == 0)
         {
-            throw ScriptLine.ExpectedForm(where, "git <arguments>", line);
+            throw line.ExpectedForm("git <arguments>");
         }
 
         var run = await GitCli.RunLineAsync(
-            workingDirectory, arguments, TempRepo.GitCliSignature, TestContext.Current.CancellationToken);
+            workingDirectory, line.Arguments, TempRepo.GitCliSignature, TestContext.Current.CancellationToken);
         TestContext.Current.TestOutputHelper?.WriteLine(
-            $"{where}: {line}{Environment.NewLine}exit code {run.ExitCode}{Environment.NewLine}"
+            $"{line.Where}: {line.Text}{Environment.NewLine}exit code {run.ExitCode}{Environment.NewLine}"
             + $"{run.StandardOutput}{run.StandardError}");
     }
 
@@ -145,8 +140,7 @@ internal static class GitScript
     /// unconditional: the file gets a new write time even when no byte changes.
     /// </summary>
     private static async Task ConvertLineBreaksAsync(
-        string where,
-        string line,
+        ScriptLine line,
         string workingDirectory,
         string relativePath,
         bool toCrlf,
@@ -156,7 +150,7 @@ internal static class GitScript
         if (!File.Exists(path))
         {
             throw new InvalidOperationException(
-                $"{where}: \"{line}\" cannot convert \"{relativePath}\", because the file does not exist.");
+                $"{line.Where}: \"{line.Text}\" cannot convert \"{relativePath}\", because the file does not exist.");
         }
 
         var content = await File.ReadAllBytesAsync(path, cancellation);

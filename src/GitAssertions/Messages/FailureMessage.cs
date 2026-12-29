@@ -109,8 +109,20 @@ internal static class FailureMessage
     /// </summary>
     private static string EntryLine(FailureEntry entry)
     {
-        var path = entry.PrintedPaths;
-        var line = entry.Detail is null ? path : $"{path} {entry.Detail}";
-        return entry.Kind is null ? line : $"{entry.Kind}: {line}";
+        var paths = entry.PrintedPaths;
+        var line = entry.Detail is null ? paths : $"{paths} {entry.Detail}";
+        return entry.Kind is { } kind ? $"{InWords(kind)}: {line}" : line;
+    }
+
+    private static string InWords(EntryKind kind)
+    {
+        return kind switch
+        {
+            EntryKind.Modified => "modified",
+            EntryKind.Deleted => "deleted",
+            EntryKind.Conflicted => "conflicted",
+            EntryKind.IntentToAdd => "new (intent to add)",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "This kind has no words yet."),
+        };
     }
 }
