@@ -24,13 +24,14 @@ namespace GitAssertions.Benchmarks;
 /// </remarks>
 [MemoryDiagnoser]
 [MedianColumn]
-[MaxIterationCount(BenchmarkRepositories.MaxIterations)]
 [HideColumns(
-    Column.InvocationCount, Column.IterationCount, Column.LaunchCount, Column.MaxIterationCount, Column.RunStrategy,
-    Column.UnrollFactor, Column.WarmupCount)]
-[SimpleJob(id: "WarmedUp")]
+    Column.InvocationCount, Column.IterationCount, Column.LaunchCount, Column.RunStrategy, Column.UnrollFactor,
+    Column.WarmupCount)]
 [SimpleJob(
-    RunStrategy.ColdStart, launchCount: 10, warmupCount: 0, iterationCount: 1, invocationCount: 1, id: "FirstCall")]
+    RunStrategy.Monitoring, warmupCount: Repetitions.WarmUp, iterationCount: Repetitions.Measured, id: "WarmedUp")]
+[SimpleJob(
+    RunStrategy.ColdStart, launchCount: Repetitions.FirstCallProcesses, warmupCount: 0, iterationCount: 1,
+    invocationCount: 1, id: "FirstCall")]
 public class GitCliBenchmarks
 {
     private const int Calls = 8;

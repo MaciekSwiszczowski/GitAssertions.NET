@@ -1,0 +1,14 @@
+# Somebody keeps the settings in their home folder in Git. .git/info/exclude ignores everything, and the .gitignore
+# brings the few files back that belong to the repository. .profile is one of them, but nobody has added it yet.
+# libgit2 throws the "!" rules away (https://github.com/libgit2/libgit2/issues/7284), and does not even list .profile as
+# an ignored file, because to it the rule * ignores the root folder too.
+git init
+echo * .git/info/exclude
+echo !.gitignore .gitignore
+append !.bashrc .gitignore
+append !.profile .gitignore
+echo alias .bashrc
+git add .gitignore .bashrc
+git commit -m "Add the settings"
+echo path .profile
+echo letter letter.txt

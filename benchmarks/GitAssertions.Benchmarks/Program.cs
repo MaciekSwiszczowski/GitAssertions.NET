@@ -9,6 +9,12 @@ using Meziantou.Framework;
 using var folder = TemporaryDirectory.Create();
 await BenchmarkRepositories.CreateAsync(folder.FullPath).ConfigureAwait(false);
 
-await BenchmarkSwitcher.FromAssembly(typeof(CheckBenchmarks).Assembly)
+Type[] benchmarks =
+[
+    typeof(CheckBenchmarks), typeof(NegatedRuleBenchmarks), typeof(UnusualRepositoryBenchmarks),
+    typeof(ParallelRunAllBenchmarks), typeof(GitCliBenchmarks),
+    .. RealRepositoryBenchmarks.CanRun ? [typeof(RealRepositoryBenchmarks)] : Type.EmptyTypes,
+];
+await BenchmarkSwitcher.FromTypes(benchmarks)
     .RunAsync(args, BenchmarkConfig.Create())
     .ConfigureAwait(false);

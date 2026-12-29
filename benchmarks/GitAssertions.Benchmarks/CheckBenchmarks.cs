@@ -7,8 +7,8 @@ namespace GitAssertions.Benchmarks;
 /// <summary>
 /// <see cref="GitAssert.Open"/>, each check, and <see cref="GitAssert.RunAll()"/> on a healthy repository, measured
 /// twice: warmed up (the <c>WarmedUp</c> job), and as the first call of a process (<c>FirstCall</c>), which is what a
-/// test run pays. That job starts ten processes and takes one time in each, so read its median: one process that the
-/// machine held up moves the mean far.
+/// test run pays. That job starts a few processes and takes one time in each. Read the medians: one call that the
+/// machine held up moves the mean far (<see cref="Repetitions"/>).
 /// </summary>
 /// <remarks>
 /// The first call of a check is the first after <see cref="GitAssert.Open"/>, which every caller needs and which has
@@ -19,15 +19,18 @@ namespace GitAssertions.Benchmarks;
 /// </remarks>
 [MemoryDiagnoser]
 [MedianColumn]
-[MaxIterationCount(BenchmarkRepositories.MaxIterations)]
 [HideColumns(
-    Column.InvocationCount, Column.IterationCount, Column.LaunchCount, Column.MaxIterationCount, Column.RunStrategy,
-    Column.UnrollFactor, Column.WarmupCount)]
-[SimpleJob(id: "WarmedUp")]
+    Column.InvocationCount, Column.IterationCount, Column.LaunchCount, Column.RunStrategy, Column.UnrollFactor,
+    Column.WarmupCount)]
 [SimpleJob(
-    RunStrategy.ColdStart, launchCount: 10, warmupCount: 0, iterationCount: 1, invocationCount: 1, id: "FirstCall")]
+    RunStrategy.Monitoring, warmupCount: Repetitions.WarmUp, iterationCount: Repetitions.Measured, id: "WarmedUp")]
+[SimpleJob(
+    RunStrategy.ColdStart, launchCount: Repetitions.FirstCallProcesses, warmupCount: 0, iterationCount: 1,
+    invocationCount: 1, id: "FirstCall")]
 public class CheckBenchmarks
 {
+    private static readonly RunAllOptions OneFolder = new() { Folders = [BenchmarkRepositories.OneFolder] };
+
     private string _root = "";
 
     private GitAssert _git = null!;
@@ -98,6 +101,16 @@ public class CheckBenchmarks
     public RunAllResult RunAll()
     {
         return _git.RunAll();
+    }
+
+    /// <summary>
+    /// What <see cref="RunAll"/> takes when it is limited to one of the folders in the root, with about a tenth of the
+    /// files. Compare it with that row.
+    /// </summary>
+    [Benchmark]
+    public RunAllResult RunAllInOneFolder()
+    {
+        return _git.RunAll(OneFolder);
     }
 
     /// <summary>

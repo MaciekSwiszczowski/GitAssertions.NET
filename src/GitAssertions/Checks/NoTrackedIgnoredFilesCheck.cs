@@ -2,6 +2,7 @@ using System.Globalization;
 
 using GitAssertions.Findings;
 using GitAssertions.Fixes;
+using GitAssertions.IgnoreRules;
 using GitAssertions.WorkingTree;
 
 using LibGit2Sharp;
@@ -36,34 +37,32 @@ internal static class NoTrackedIgnoredFilesCheck
     {
         var repository = contents.Repository;
 
-        // A file the walk finds is not ignored. That leaves the ignored files, and those the walk has no answer about,
-        // such as one deleted from disk or left out by a sparse checkout. A conflicted file has up to three index
-        // entries under one path.
-        var visible = contents.VisibleFiles.ToHashSet(GitPathComparer.For(repository));
-        GitPath[] ignored =
-        [
-            .. contents.IndexEntries.Where(entry => !visible.Contains(WorkingTreeWalk.PathInWalk(entry)))
-                .Select(static entry => new GitPath(entry.Path))
-                .Distinct(),
-        ];
+        // In a healthy repository this leaves none, and libgit2 is not asked at all. A conflicted file has up to three
+        // index entries under one path.
+        var matching = contents.IndexEntries
+            .Where(entry => contents.PossibleIgnoreRules.MayIgnore(RepositoryContents.PathForRules(entry)))
+            .Select(static entry => new GitPath(entry.Path))
+            .Distinct();
 
         // Without the "!" rules it drops, libgit2 ignores too much and never too little, so only the files it ignores
-        // are asked about again below. Asking about every file with the rules given back took 2.7 s instead of 1.9, for
-        // the 10,000 files that a sparse checkout left out, with the .gitignore of "dotnet new gitignore". With a
-        // misread rule libgit2 can ignore too little as well, so this first question is left out.
+        // are asked about again below. With a misread rule libgit2 can ignore too little as well, so this first question
+        // is left out.
         if (!contents.DroppedIgnoreRules.HasMisreadRule)
         {
-            ignored = [.. ignored.Where(new IgnoredFolders(repository).IsIgnored)];
+            matching = matching.Where(new IgnoredFolders(repository).IsIgnored);
         }
 
-        if (ignored.Length == 0)
+        // An array, because the rules that come into memory next change what libgit2 answers.
+        GitPath[] mayBeIgnored = [.. matching];
+        if (mayBeIgnored.Length == 0)
         {
             return CheckResult.Healthy(Rule);
         }
 
         contents.DroppedIgnoreRules.GiveBack(repository);
         var ignoredFolders = new IgnoredFolders(repository);
-        ignored = [.. ignored.Where(ignoredFolders.IsIgnored)];
+        GitPath[] ignored =
+            [.. WithWholeFolders(mayBeIgnored.Where(ignoredFolders.IsIgnored), ignoredFolders, contents)];
         if (ignored.Length == 0)
         {
             return CheckResult.Healthy(Rule);
@@ -75,6 +74,29 @@ internal static class NoTrackedIgnoredFilesCheck
             : string.Create(CultureInfo.InvariantCulture, $"{findings.Count} tracked paths match ignore rules.");
 
         return CheckResult.Failing(Rule, summary, findings, NoTrackedIgnoredFilesFixes.For(committed), ignored);
+    }
+
+    /// <summary>
+    /// The ignored files, with every other tracked file in the same ignored folders. There are others only when the check
+    /// is limited to a part of such a folder (<see cref="RunAllOptions.Folders"/>). The folder is still one finding, and
+    /// the commands in the message take all of it, so the message has to count all of it.
+    /// </summary>
+    private static IEnumerable<GitPath> WithWholeFolders(
+        IEnumerable<GitPath> ignored,
+        IgnoredFolders ignoredFolders,
+        RepositoryContents contents)
+    {
+        if (contents.Whole == contents)
+        {
+            return ignored;
+        }
+
+        var found = ignored.ToHashSet();
+        GitPath[] folders = [.. found.Select(ignoredFolders.TopmostAbove).OfType<GitPath>().Distinct()];
+        return contents.Whole.TrackedPaths
+            .Where(path => found.Contains(path) || Array.Exists(
+                folders, folder => path.AsSpan().StartsWith(folder.AsSpan(), StringComparison.Ordinal)))
+            .Distinct();
     }
 
     /// <summary>

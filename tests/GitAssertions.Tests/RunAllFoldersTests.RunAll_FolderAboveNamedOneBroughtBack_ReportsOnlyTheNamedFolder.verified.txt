@@ -1,0 +1,21 @@
+﻿IsHealthy: False
+Results (6):
+  NoUntrackedFiles: IsHealthy False, Files (1):
+    tools/bin/pack/run.ps1
+  NoUnstagedChanges: IsHealthy True, Files (0):
+  NoConflicts: IsHealthy True, Files (0):
+  NoOperationInProgress: IsHealthy True, Files (0):
+  NoTrackedIgnoredFiles: IsHealthy True, Files (0):
+  NoNameClashes: IsHealthy True, Files (0):
+Failures (1):
+  NoUntrackedFiles
+Message:
+1 of 6 Git checks failed.
+Only in tools/bin/pack/ and directly in the folders above: NoUntrackedFiles, NoUnstagedChanges, NoTrackedIgnoredFiles.
+
+NoUntrackedFiles: 1 untracked file found.
+  tools/bin/pack/run.ps1
+Fix:
+  git add -- :/tools/bin/pack/run.ps1
+Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
+Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.

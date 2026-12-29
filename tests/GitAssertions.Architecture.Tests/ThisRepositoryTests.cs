@@ -27,6 +27,12 @@ namespace GitAssertions.Architecture.Tests;
 public sealed class ThisRepositoryTests
 {
     /// <summary>
+    /// Longer than the default, for Ubuntu in WSL on a folder that Windows wrote. The index does not match the files
+    /// there, so four of these tests read every file of the repository over a slow drive, all at the same time.
+    /// </summary>
+    private const int TimeoutMilliseconds = 2 * TestTimeouts.DefaultMilliseconds;
+
+    /// <summary>
     /// The repository root, written into the test assembly by the test project file at build time, so the tests never
     /// search the disk for a .git folder and cannot end up checking some other repository.
     /// </summary>
@@ -39,7 +45,7 @@ public sealed class ThisRepositoryTests
     // Behavior: The suite fails, and the failure names the file and the commands that fix it.
     // Assertion: The shared healthy snapshot: a healthy result with no files. On a failure, the received file holds
     //            the check's whole result.
-    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [Fact(Timeout = TimeoutMilliseconds)]
     public Task NoUntrackedFiles_ThisRepository_IsHealthy()
     {
         // Act
@@ -53,7 +59,7 @@ public sealed class ThisRepositoryTests
     // Behavior: The suite fails, and the failure names the file and the commands that fix it.
     // Assertion: The shared healthy snapshot: a healthy result with no files. On a failure, the received file holds
     //            the check's whole result.
-    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [Fact(Timeout = TimeoutMilliseconds)]
     public Task NoUnstagedChanges_ThisRepository_IsHealthy()
     {
         // Act
@@ -68,7 +74,7 @@ public sealed class ThisRepositoryTests
     // Behavior: The suite fails, and the failure names the file and the command that stages it once resolved.
     // Assertion: The shared healthy snapshot: a healthy result with no files. On a failure, the received file holds
     //            the check's whole result.
-    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [Fact(Timeout = TimeoutMilliseconds)]
     public Task NoConflicts_ThisRepository_IsHealthy()
     {
         // Act
@@ -83,7 +89,7 @@ public sealed class ThisRepositoryTests
     // Behavior: The suite fails, and the failure names the operation and the commands that finish or abort it.
     // Assertion: The shared healthy snapshot: a healthy result with no files. On a failure, the received file holds
     //            the check's whole result.
-    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [Fact(Timeout = TimeoutMilliseconds)]
     public Task NoOperationInProgress_ThisRepository_IsHealthy()
     {
         // Act
@@ -98,7 +104,7 @@ public sealed class ThisRepositoryTests
     // Behavior: The suite fails, and the failure names the file, or the folder, and the command that untracks it.
     // Assertion: The shared healthy snapshot: a healthy result with no files. On a failure, the received file holds
     //            the check's whole result.
-    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [Fact(Timeout = TimeoutMilliseconds)]
     public Task NoTrackedIgnoredFiles_ThisRepository_IsHealthy()
     {
         // Act
@@ -113,7 +119,7 @@ public sealed class ThisRepositoryTests
     // Behavior: The suite fails, on every system, and the failure names both spellings and how to rename one.
     // Assertion: The shared healthy snapshot: a healthy result with no files. On a failure, the received file holds
     //            the check's whole result.
-    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [Fact(Timeout = TimeoutMilliseconds)]
     public Task NoNameClashes_ThisRepository_IsHealthy()
     {
         // Act
@@ -127,7 +133,7 @@ public sealed class ThisRepositoryTests
     // Behavior: The suite fails, and the failure names every broken rule at once, each with its files and fix commands.
     // Assertion: The shared healthy snapshot: six healthy results, no failures, and the message
     //            "All Git checks passed.". On a failure, the received file holds the whole result.
-    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [Fact(Timeout = TimeoutMilliseconds)]
     public Task RunAll_ThisRepository_IsHealthy()
     {
         // Act

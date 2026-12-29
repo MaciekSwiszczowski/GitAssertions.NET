@@ -125,6 +125,25 @@ took the discussion for a go, and downloaded 31 repositories to `D:` while it ra
 stayed at 100% and the machine was unusable. When told to stop, the agent scanned all the downloaded files for their
 size, which kept the disk and the CPU busy still longer.
 
+## A performance task starts and ends with a benchmark
+
+A task is about performance when its reason, or what it claims, is less time or less memory. Only
+`benchmarks/GitAssertions.Benchmarks` can prove such a claim.
+
+- **The benchmark comes first.** Before you change the library, find the benchmark that shows the problem. If there is
+  none, add one, or extend one, as part of the task: the repository, the check or the option that is slow.
+- **Measure before the change, and again after each stage of it,** old and new code in turn, twice. Keep the reports in
+  `Results/<date>-<task>/`, and put the numbers in the task.
+- **A program on the side proves nothing.** You may write one to find out where the time goes. Its numbers are never
+  the reason to choose a solution, and never stand in a plan, a task or a report as a gain. If a number is worth
+  telling, make a benchmark of it.
+- **A plan for such a task names the benchmarks:** which exist, which are new, and when each one runs.
+- The runs load the machine, so ask for them once, with the plan (the section above).
+
+**Why:** on 2026-12-29 T11.11 was reported done with numbers from a program that was then deleted, and the benchmarks
+later showed that one of its two gains was noise. The same day a plan for the next performance task again rested on
+such a program, and named no benchmark before the change.
+
 ## Keep Git healthy while you work
 
 When you finish, every change you made is staged, and nothing is left untracked or unstaged. The developer reviews
@@ -148,10 +167,11 @@ replaced the earlier rule, which staged only new files and left edits and delete
 ## The repository's own tests are a ratchet
 
 `GitAssertions.Architecture.Tests` holds rules about this repository, not tests of the library: today the library's
-checks, run on this repository itself (`ThisRepositoryTests`), and the rule that every GitHub Action is pinned to a
-commit (`WorkflowPinTests`). An agent may add a rule there. Only a person may change, weaken, or delete one: an
-allow-list entry, a looser pattern, a skip, and a removed assertion are all changes. A change needs a task in
-`docs/tasks.md` that names it, or the user's own request.
+checks, run on this repository itself (`ThisRepositoryTests`), the rule that every GitHub Action is pinned to a commit
+(`WorkflowPinTests`), and the rule that one class of the library asks libgit2 for a status (`OneWalkTests`). An agent
+may add a rule there. Only a person may change, weaken, or delete one: an allow-list entry, a looser pattern, a skip,
+and a removed assertion are all changes. A change needs a task in `docs/tasks.md` that names it, or the user's own
+request.
 
 - If your work fails one of these tests, fix the work, not the test.
 - If you believe a rule is wrong, say so and stop.
@@ -175,14 +195,17 @@ editing the test, and the guard would be gone without anyone deciding it (2026-1
 - `Fixes`: what a failing check advises, and how a command in it is written. A check whose advice outgrows its class
   gets a `<Check>Fixes` class here;
 - `FailureMessages`: what prints the message of a failing check, and the message of `RunAll`;
-- `WorkingTree`: what the checks read from a repository and its ignore rules.
+- `IgnoreRules`: the ignore rules: where they are, what one matches, and where libgit2 reads them differently from Git.
+  A class about a rule, or about a part of one, has `IgnoreRule` in its name, not another word such as `Pattern`;
+- `WorkingTree`: what else the checks read from a repository: its index and its files on disk.
 
 `tests/GitAssertions.Tests` has the same folders, and a test class goes into the folder of the type it tests. A test of
 a public type, of `RunAll`, or of the library as a whole stays in the root. `Infrastructure` holds the test helpers and
 their own tests, and `Scripts` the script scenarios. Helpers that serve one test class only get a subfolder of
 `Infrastructure`, as `RealRepositories` has those of `RealRepositoriesManualTests`.
 
-- `FailureMessages` uses `Fixes`, and both use `Findings`, never the other way round, not even in a `cref`.
+- `FailureMessages` uses `Fixes`, and both use `Findings`, never the other way round, not even in a `cref`. The same
+  goes for `WorkingTree`, which uses `IgnoreRules`.
 - A public type never moves into a folder's namespace: that breaks the code of every user.
 - A verified file moves with its test class, because Verify looks for it beside the class. So the tests of one check
   stay in one folder, where they share its `<Check>.IsHealthy.verified.txt`.
@@ -316,7 +339,7 @@ public static IgnoreRule? Parse(ReadOnlySpan<char> line)  // a string only for a
 ```
 
 **Why:** the code went back and forth between strings and spans: a method took a string, turned it into a span several
-times, and cut new strings from it to compare them once. The user found it in `MistypedPattern` and `GitPath` on
+times, and cut new strings from it to compare them once. The user found it in `MistypedIgnoreRule` and `GitPath` on
 2026-12-29. It is a rule about clear code first: most of what `RunAll` allocates comes from LibGit2Sharp, so claim a
 gain in speed only with the benchmarks.
 

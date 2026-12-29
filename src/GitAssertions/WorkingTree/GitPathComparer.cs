@@ -8,7 +8,8 @@ namespace GitAssertions.WorkingTree;
 /// </summary>
 internal sealed class GitPathComparer : IEqualityComparer<GitPath>
 {
-    private static readonly GitPathComparer ByCase = new(ignoresCase: false);
+    /// <summary>Tells names apart by their case, as Git does by default on Linux.</summary>
+    public static readonly GitPathComparer ByCase = new(ignoresCase: false);
 
     private static readonly GitPathComparer IgnoringCase = new(ignoresCase: true);
 

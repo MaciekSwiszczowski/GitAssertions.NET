@@ -34,15 +34,15 @@ internal static class NoUntrackedFilesCheck
 
     public static CheckResult Run(RepositoryContents contents)
     {
-        var paths = UntrackedFiles.Find(contents);
-        if (paths.Length == 0)
+        var paths = contents.UntrackedFiles.Files;
+        if (paths.Count == 0)
         {
             return CheckResult.Healthy(Rule);
         }
 
-        var summary = paths.Length == 1
+        var summary = paths.Count == 1
             ? "1 untracked file found."
-            : string.Create(CultureInfo.InvariantCulture, $"{paths.Length} untracked files found.");
+            : string.Create(CultureInfo.InvariantCulture, $"{paths.Count} untracked files found.");
 
         return CheckResult.Failing(Rule, summary, [.. paths.Select(Finding.Of)], Fixes, paths);
     }

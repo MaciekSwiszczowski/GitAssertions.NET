@@ -1,4 +1,4 @@
-namespace GitAssertions.WorkingTree;
+namespace GitAssertions.IgnoreRules;
 
 /// <summary>
 /// Knows the typing errors at the end of an ignore rule that make it match nothing in Git, while libgit2, the library
@@ -9,7 +9,7 @@ namespace GitAssertions.WorkingTree;
 /// To Git, a tab, a vertical tab and a form feed are part of the name. Known gap on Linux, not fixed: a file whose name
 /// holds one there is not taken for ignored.
 /// </remarks>
-internal static class MistypedPattern
+internal static class MistypedIgnoreRule
 {
     /// <summary>
     /// What libgit2 reads from a <paramref name="pattern"/> that matches nothing in Git; null when both read the same.

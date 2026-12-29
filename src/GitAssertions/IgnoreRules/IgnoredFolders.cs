@@ -1,6 +1,6 @@
 using LibGit2Sharp;
 
-namespace GitAssertions.WorkingTree;
+namespace GitAssertions.IgnoreRules;
 
 /// <summary>
 /// Tells which folders of an open repository are ignored. In Git an ignored folder decides for everything in it, and

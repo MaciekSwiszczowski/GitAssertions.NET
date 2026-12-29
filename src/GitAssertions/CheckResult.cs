@@ -61,7 +61,7 @@ public sealed class CheckResult
         string summary,
         IReadOnlyList<Finding> findings,
         IReadOnlyList<FixStep> fixes,
-        IReadOnlyList<GitPath> files)
+        IEnumerable<GitPath> files)
     {
         var message = FailureMessage.Format(rule, summary, findings, fixes);
 

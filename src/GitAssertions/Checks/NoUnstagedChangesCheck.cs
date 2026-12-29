@@ -16,6 +16,10 @@ namespace GitAssertions.Checks;
 /// A file recorded with <c>git add -N</c> (intent to add) has a kind of its own, and when it is the only kind, that
 /// sentence is left out: Git holds the file with no content, so discarding its change would empty it.
 /// </para>
+/// <para>
+/// A conflict is left to <see cref="NoConflictsCheck"/>. Known gap, not fixed: <c>git status</c> also lists a file that
+/// was replaced by one of another type, such as a symbolic link, and no check does.
+/// </para>
 /// </summary>
 internal static class NoUnstagedChangesCheck
 {
@@ -34,13 +38,12 @@ internal static class NoUnstagedChangesCheck
             static finding => finding.Kind != FindingKind.IntentToAdd),
     ];
 
-    public static CheckResult Run(Repository repository)
+    public static CheckResult Run(RepositoryContents contents)
     {
         Finding[] findings =
         [
-            .. repository.RetrieveStatus(CreateStatusOptions())
-                .Select(entry => ToFinding(repository, entry))
-                .OfType<Finding>(),
+            .. contents.Walk.Modified.Select(path => ToFinding(contents.Repository, path)),
+            .. contents.Walk.Deleted.Select(static path => Finding.Change(FindingKind.Deleted, path)),
         ];
 
         if (findings.Length == 0)
@@ -52,51 +55,13 @@ internal static class NoUnstagedChangesCheck
             ? "1 file has unstaged changes."
             : string.Create(CultureInfo.InvariantCulture, $"{findings.Length} files have unstaged changes.");
 
-        GitPath[] files = [.. findings.Select(static finding => finding.Path)];
-        return CheckResult.Failing(Rule, summary, findings, Fixes, files);
+        return CheckResult.Failing(
+            Rule, summary, findings, Fixes, findings.Select(static finding => finding.Path));
     }
 
-    /// <summary>
-    /// The finding for an edit, a delete, or an intent-to-add file, and null for anything else this status reports:
-    /// <list type="bullet">
-    /// <item>a conflict, which <see cref="NoConflictsCheck"/> reports;</item>
-    /// <item>a file replaced by one of another type, such as a symbolic link
-    /// (<see cref="FileStatus.TypeChangeInWorkdir"/>). Known gap, not fixed: <c>git status</c> lists it, and no check
-    /// does.</item>
-    /// </list>
-    /// </summary>
-    private static Finding? ToFinding(Repository repository, StatusEntry entry)
+    private static Finding ToFinding(Repository repository, GitPath modified)
     {
-        var state = entry.State;
-        var path = new GitPath(entry.FilePath);
-        if (state.HasFlag(FileStatus.ModifiedInWorkdir))
-        {
-            var kind = IntentToAdd.IsRecordedFor(repository, path) ? FindingKind.IntentToAdd : FindingKind.Modified;
-            return Finding.Change(kind, path);
-        }
-
-        return state.HasFlag(FileStatus.DeletedFromWorkdir) ? Finding.Change(FindingKind.Deleted, path) : null;
-    }
-
-    /// <summary>
-    /// A new instance per read: <see cref="StatusOptions"/> is mutable, and one <see cref="GitAssert"/> may be shared
-    /// by tests that run in parallel, so no two reads may use the same instance.
-    /// </summary>
-    private static StatusOptions CreateStatusOptions()
-    {
-        return new StatusOptions
-        {
-            // An unstaged change shows when the working tree is compared with the index. Comparing HEAD with the index
-            // is not needed.
-            Show = StatusShowOption.WorkDirOnly,
-
-            // Untracked files are left to NoUntrackedFiles. Off, libgit2 does not walk new folders at all.
-            IncludeUntracked = false,
-            IncludeIgnored = false,
-
-            // git status lists a file moved without git mv as a deleted path plus an untracked one. With rename
-            // detection on, libgit2 would pair the two, and the old path would no longer read as deleted.
-            DetectRenamesInWorkDir = false,
-        };
+        var kind = IntentToAdd.IsRecordedFor(repository, modified) ? FindingKind.IntentToAdd : FindingKind.Modified;
+        return Finding.Change(kind, modified);
     }
 }

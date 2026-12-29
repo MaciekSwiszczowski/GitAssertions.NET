@@ -1,0 +1,20 @@
+﻿IsHealthy: False
+Results (6):
+  NoUntrackedFiles: IsHealthy True, Files (0):
+  NoUnstagedChanges: IsHealthy False, Files (1):
+    src/Billing/Invoice.cs
+  NoConflicts: IsHealthy True, Files (0):
+  NoOperationInProgress: IsHealthy True, Files (0):
+  NoTrackedIgnoredFiles: IsHealthy True, Files (0):
+  NoNameClashes: IsHealthy True, Files (0):
+Failures (1):
+  NoUnstagedChanges
+Message:
+1 of 6 Git checks failed.
+Only in src/Billing/ and directly in the folders above: NoUntrackedFiles, NoUnstagedChanges, NoTrackedIgnoredFiles.
+
+NoUnstagedChanges: 1 file has unstaged changes.
+  deleted: src/Billing/Invoice.cs
+Fix:
+  git add -- :/src/Billing/Invoice.cs
+Or discard the changes, if they are not needed. Discarding cannot be undone, so an agent may need a person to confirm it.

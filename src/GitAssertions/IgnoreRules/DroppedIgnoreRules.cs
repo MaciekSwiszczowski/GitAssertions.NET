@@ -1,8 +1,6 @@
-using System.Text;
-
 using LibGit2Sharp;
 
-namespace GitAssertions.WorkingTree;
+namespace GitAssertions.IgnoreRules;
 
 /// <summary>
 /// The rules of a repository's <c>.gitignore</c> files, to repair two errors of libgit2, the C library that reads the
@@ -18,9 +16,9 @@ namespace GitAssertions.WorkingTree;
 /// report the tracked files in that folder, and miss the untracked ones.
 /// </para>
 /// <para>
-/// A rule such as <c>secrets\</c>, with a backslash at its end instead of a slash, matches nothing in Git. libgit2 takes
-/// it for <c>secrets</c>, or joins it with the rule in the next line (<see cref="IgnoreRule.IsMisread"/>). A check would
-/// then miss an untracked key in that folder.
+/// A rule such as <c>secrets\</c>, with a backslash at its end instead of a slash, matches nothing in Git. libgit2
+/// takes it for <c>secrets</c>, or joins it with the rule in the next line (<see cref="IgnoreRule.IsMisread"/>). A
+/// check would then miss an untracked key in that folder.
 /// </para>
 /// <para>
 /// Only <c>.gitignore</c> files are repaired. A rule dropped from <c>.git/info/exclude</c>, or from the file
@@ -33,9 +31,6 @@ namespace GitAssertions.WorkingTree;
 /// </summary>
 internal sealed class DroppedIgnoreRules
 {
-    // Known gap on Windows, not fixed: Git also reads a file named ".GitIgnore" there, and this class does not.
-    private const string FileName = ".gitignore";
-
     private readonly IgnoreRule[] _rules;
 
     /// <summary>The last name in each <c>!</c> rule, for <see cref="MayBringBack"/>.</summary>
@@ -61,41 +56,42 @@ internal sealed class DroppedIgnoreRules
     /// </summary>
     public bool HasMisreadRule { get; }
 
+    /// <summary>Whether there is a <c>!</c> rule at all. Without one, nothing is ever brought back.</summary>
+    public bool HasNegatedRule => _negatedNames.Count > 0;
+
     /// <summary>Reads the rules from disk. It changes nothing in how libgit2 answers.</summary>
-    /// <param name="repository">The repository the check has open.</param>
+    /// <param name="files">Reads the rules of one file.</param>
     /// <param name="trackedPaths">
     /// Every path in the index, which names the <c>.gitignore</c> files without a walk through the working tree. So a
     /// <c>.gitignore</c> that is not in the index yet is not repaired.
     /// </param>
-    public static DroppedIgnoreRules Read(Repository repository, IEnumerable<GitPath> trackedPaths)
+    public static DroppedIgnoreRules Read(IgnoreFiles files, IEnumerable<GitPath> trackedPaths)
     {
         // The last match wins, and in Git a deeper file wins over the ones above it, so the root file goes first. The
         // folders are sorted, not the paths: "src/(app)/.gitignore" sorts before "src/.gitignore".
         // Known defect on Windows, not fixed: when the index spells one folder both "src/" and "Src/", "Src/sub/" sorts
         // before its parent "src/", because capital letters sort first, and the parent's rules win.
+        // Known gap on Windows, not fixed: Git also reads a file named ".GitIgnore" there, and this class does not.
         var folders = trackedPaths
-            .Where(static path => Path.GetFileName(path.AsSpan()) is FileName)
+            .Where(static path => Path.GetFileName(path.AsSpan()) is IgnoreFiles.FileName)
             .Select(static path => path.Parent)
             .Distinct()
             .Order(GitPath.Ordinal);
 
-        var root = repository.Info.WorkingDirectory;
         return new DroppedIgnoreRules(
         [
-            .. folders
-                .SelectMany(folder => ReadRules(Path.Combine(root, folder.Value, FileName))
-                    .Select(rule => rule.MovedToRootFrom(folder))),
+            .. folders.SelectMany(folder => files.RulesOf(folder).Select(rule => rule.MovedToRootFrom(folder))),
         ]);
     }
 
     /// <summary>
     /// Adds rules in the memory of the open <paramref name="repository"/> only, so that libgit2 answers as Git does.
     /// <list type="bullet">
-    /// <item>Every rule again, from the first <c>!</c> rule on. The dropped rules alone are not enough: a rule in memory
-    /// beats every file, so a later or deeper rule that ignores the path again would lose. The rules before the first
-    /// <c>!</c> need nothing, because libgit2 asks the files when no rule in memory matches.</item>
-    /// <item>With a misread rule, first a <c>!</c> rule for what libgit2 takes for ignored by it, and then every rule but
-    /// the misread ones. In memory a misread rule would be misread too, and could swallow the one after it.</item>
+    /// <item>Every rule again, from the first <c>!</c> rule on. The dropped rules alone are not enough: a rule in
+    /// memory beats every file, so a later or deeper rule that ignores the path again would lose. The rules before the
+    /// first <c>!</c> need nothing, because libgit2 asks the files when no rule in memory matches.</item>
+    /// <item>With a misread rule, first a <c>!</c> rule for what libgit2 takes for ignored by it, and then every rule
+    /// but the misread ones. In memory a misread rule would be misread too, and could swallow the one after it.</item>
     /// </list>
     /// Known gap, not fixed: the <c>!</c> rule for a misread one also beats <c>.git/info/exclude</c> and the file
     /// <c>core.excludesFile</c> names. A path that such a file ignores by the same rule, typed right, then reads as not
@@ -126,9 +122,9 @@ internal sealed class DroppedIgnoreRules
     /// matches nothing that is not called <c>bin</c>. It can say yes too often, but never no by mistake. So a caller
     /// with thousands of ignored paths asks libgit2, which takes about 0.15 ms each time, only about a few.
     /// </summary>
-    public bool MayBringBack(GitPath path)
+    public bool MayBringBack(ReadOnlySpan<char> path)
     {
-        return _negatedNames.GetAlternateLookup<ReadOnlySpan<char>>().Contains(LastName(path.AsSpan()));
+        return _negatedNames.GetAlternateLookup<ReadOnlySpan<char>>().Contains(LastName(path));
     }
 
     /// <summary>
@@ -149,36 +145,5 @@ internal sealed class DroppedIgnoreRules
     private static string[] LinesInMemory(IgnoreRule rule)
     {
         return rule.IsNegated ? [rule.Pattern, $"!{rule.Pattern}"] : [rule.Pattern];
-    }
-
-    /// <summary>
-    /// The rules in <paramref name="file"/>, a <c>.gitignore</c> on disk, in their order. None when it cannot be read,
-    /// such as one deleted from the working tree: Git and libgit2 take no rule from it either, and go on.
-    /// </summary>
-    private static List<IgnoreRule> ReadRules(string file)
-    {
-        List<IgnoreRule> rules = [];
-        try
-        {
-            // Not File.ReadLines, which recognizes UTF-16, and would find rules where Git finds none.
-            var text = Encoding.UTF8.GetString(File.ReadAllBytes(file)).AsSpan().TrimStart('\uFEFF');
-
-            // Not EnumerateLines, which ends a line at a form feed too, among others. Git ends it at a line feed only.
-            foreach (var range in text.Split(LineBreak.Lf))
-            {
-                var line = text[range];
-                var hasCr = line.EndsWith(LineBreak.Cr, StringComparison.Ordinal);
-                if (IgnoreRule.Parse(hasCr ? line[..^1] : line) is { } rule)
-                {
-                    rules.Add(rule);
-                }
-            }
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // The list is still empty: only reading the file throws.
-        }
-
-        return rules;
     }
 }

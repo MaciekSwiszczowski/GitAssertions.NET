@@ -1,10 +1,11 @@
 # Every log file is ignored but src/run.log, which was forced in. Somebody deletes it without staging that, and writes a
 # src/.gitignore that brings log files back, but does not add it to Git yet. Git reads the new file all the same, so
 # src/run.log matches no rule any more. They also run git init in sub, a folder whose files are tracked.
-# Because of sub, NoUntrackedFiles adds the rules of the tracked .gitignore in memory, where they beat src/.gitignore.
-# NoTrackedIgnoredFiles, which reads the same open repository in RunAll, must not see them.
+# Because keep.log is ignored although a "!" rule names it, NoUntrackedFiles adds the rules of the tracked .gitignore in
+# memory, where they beat src/.gitignore. NoTrackedIgnoredFiles, which reads the same open repository in RunAll, must not
+# see them.
 git init
-echo !keep.txt .gitignore
+echo !keep.log .gitignore
 append *.log .gitignore
 echo base sub/a.txt
 echo base src/run.log
@@ -14,4 +15,5 @@ git commit -m "Add two files"
 git rm src/run.log
 git reset
 echo !*.log src/.gitignore
+echo notes keep.log
 git init sub

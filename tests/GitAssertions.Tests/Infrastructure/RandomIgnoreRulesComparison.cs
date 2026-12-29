@@ -1,4 +1,4 @@
-using GitAssertions.Tests.WorkingTree;
+using GitAssertions.Tests.IgnoreRules;
 
 namespace GitAssertions.Tests.Infrastructure;
 

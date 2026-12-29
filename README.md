@@ -95,6 +95,14 @@ RunAllResult all = git.RunAll(new RunAllOptions { MustBeIgnored = ["secrets/", "
 
 `RunAll` then runs one more check, `MustBeIgnored`, before the others. It fails when Git does not ignore one of the paths, whether a rule was removed or a `!` rule brings the path back, and it goes on failing after that edit is committed. How the rule is written does not matter, and neither does whether the path exists, so it works on CI too. End a folder with a slash: without it, a folder that is not on disk is taken for a file. Ignore the folder with `secrets/` and not with `secrets/*`: after the second, a rule such as `!secrets/key.txt` brings one file back, and the check, which asks about the folder as a whole, still passes.
 
+In a large repository, or one that several teams share, name the folders you work in:
+
+```csharp
+RunAllResult all = git.RunAll(new RunAllOptions { Folders = ["src/Billing/", "tests/Billing/"] });
+```
+
+`NoUntrackedFiles`, `NoUnstagedChanges` and `NoTrackedIgnoredFiles` then look only in these folders, and at the files directly in the folders above, such as `Directory.Packages.props` in the root. No other folder is opened, so the run is faster, and a file that another team left behind does not fail your test. The other checks still look at the whole repository. `Message` names the folders, also when everything is healthy. A folder that does not exist throws an `ArgumentException`, because with a typing mistake the checks would look at nothing and pass.
+
 `NoUnstagedChanges` reads line endings and the executable bit as `git status` does, from the `core.autocrlf` and `core.filemode` settings:
 
 - With `core.autocrlf=true`, a file Git checked out with CRLF line endings and saved again unchanged is not a change. A file rewritten with only its line endings changed, CRLF to LF, is listed as modified, as `git status` lists it, although `git diff` shows nothing; `git add` clears it and stages nothing.
@@ -143,10 +151,10 @@ Integration tests run the real `git` CLI to set up what libgit2 cannot (`TempRep
 dotnet test --project tests/GitAssertions.Tests -- --explicit only --filter-class "*RandomIgnoreRulesManualTests"
 ```
 
-Property tests say what must hold for any input, and [CsCheck](https://github.com/AnthonyLloyd/CsCheck) makes the input, a new one in every run. `TrackedNamesTests` and `WorkingTreeWalkTests` compare a shortcut of the library with the longer way that needs none, and a plain run includes them. When one fails, CsCheck looks for the smallest input that still fails, and the message holds that input and a seed. The next run can pass, because it tries other input, but the test is not flaky: it found an error, which can be older than your change. The seed repeats the failure, until somebody changes how the test makes its input:
+Property tests say what must hold for any input, and [CsCheck](https://github.com/AnthonyLloyd/CsCheck) makes the input, a new one in every run. `TrackedNamesTests`, `UntrackedFilesTests`, `PossibleIgnoreRulesTests` and `CheckedFoldersTests` compare a shortcut of the library with the longer way that needs none, and a plain run includes them. When one fails, CsCheck looks for the smallest input that still fails, and the message holds that input and a seed. The next run can pass, because it tries other input, but the test is not flaky: it found an error, which can be older than your change. The seed repeats the failure, until somebody changes how the test makes its input:
 
 ```
-dotnet test --project tests/GitAssertions.Tests -e CsCheck_Seed=<seed> -- --filter-class "*WorkingTreeWalkTests"
+dotnet test --project tests/GitAssertions.Tests -e CsCheck_Seed=<seed> -- --filter-class "*UntrackedFilesTests"
 ```
 
 `MistypedIgnoreRulesManualTests` is a property test too, with git as the judge: for a minute it tries ignore rules with a typing error. It runs by hand; run it too after a change to how the checks read ignore rules:
@@ -171,8 +179,8 @@ Two test projects: `GitAssertions.Tests` builds throwaway repositories and cuts 
 
 Speed is measured by hand, never on CI, with nothing else running. Both tools generate their repositories under the temp folder with the real `git`, and delete them at the end:
 
-- `GitAssertions.Benchmarks` runs `Open`, each check, and `RunAll` on 200 and 10,000 tracked files with [BenchmarkDotNet](https://benchmarkdotnet.org), warmed up and as the first call of a process. `GitCliBenchmarks` does the same for a call of `GitCli`, the runner in `GitAssertions.Testing`; on Windows, run it from PowerShell or cmd, because in Git Bash it cannot show the cost of Git for Windows' launcher. Run it before and after a change that is about speed. All of it takes about twelve minutes; `--filter "*CheckBenchmarks.RunAll*"` runs a part. It is cut off from your Git config and global ignore file; Git's system-wide config is still read.
-- To keep a full run, copy the `.md` reports from `BenchmarkDotNet.Artifacts/results/`, which is ignored, to `benchmarks/GitAssertions.Benchmarks/Results/<date>-<task>/` and commit them. Compare a new run only with one from the same machine, which each report names, and compare first calls by their median.
+- `GitAssertions.Benchmarks` runs `Open`, each check, and `RunAll` on 200 and 10,000 tracked files with [BenchmarkDotNet](https://benchmarkdotnet.org), warmed up and as the first call of a process. `UnusualRepositoryBenchmarks` measures repositories that are more work, such as a sparse checkout. `RealRepositoryBenchmarks` runs `RunAll` on the clones of `microsoft/vscode` and `dotnet/runtime` that `RealRepositoriesManualTests` made (above), whole and limited to one folder, for about a minute more, and only when `GITASSERTIONS_REAL_REPOSITORIES` names their folder. `GitCliBenchmarks` does the same for a call of `GitCli`, the runner in `GitAssertions.Testing`; on Windows, run it from PowerShell or cmd, because in Git Bash it cannot show the cost of Git for Windows' launcher. Run it before and after a change that is about speed. All of it takes a few minutes; `--filter "*CheckBenchmarks.RunAll*"` runs a part. Each benchmark is repeated only a few times (`Repetitions`), because the drive is never steady, so take only a large difference for a change. It is cut off from your Git config and global ignore file; Git's system-wide config is still read.
+- To keep a full run, copy the `.md` reports from `BenchmarkDotNet.Artifacts/results/`, which is ignored, to `benchmarks/GitAssertions.Benchmarks/Results/<date>-<task>/` and commit them. Compare a new run only with one from the same machine, which each report names, and compare the medians.
 - `PerformanceManualTests` runs the checks on 100,000 tracked files, and on four other large repositories, and fails when one takes more than 10 s on the first, or 30 s on the others. The tests are explicit, so a plain `dotnet test` lists them as not run. `--output Detailed` prints the times.
 - One test of that class has a category of its own, `PerformanceExtreme`, because its checks alone take minutes: a copied repository of 100,000 files, where libgit2 has to read every file again. It has no time limit, and fails when `RunAll` reports a problem that is not there. Run it with the last command below.
 

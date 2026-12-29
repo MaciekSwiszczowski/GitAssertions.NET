@@ -564,6 +564,56 @@ public sealed class NoTrackedIgnoredFilesTests
         await CheckResultSnapshot.Verify(result);
     }
 
+    // Trigger: Somebody works in a linked worktree, a second working folder that git worktree add made. notes.tmp was
+    //          committed, and the rule *.tmp sits only in .git/info/exclude of the first one.
+    // Behavior: Git reads that file for all worktrees of a repository, so the check fails and lists notes.tmp.
+    // Assertion: The snapshot lists notes.tmp in Files and the one-path message.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_RuleOnlyInInfoExcludeOfMainWorktree_FailsAndListsFile()
+    {
+        // Arrange
+        // info/exclude is one of the files that all worktrees share:
+        // https://git-scm.com/docs/gitrepository-layout#Documentation/gitrepository-layout.txt-infoexclude
+        using var repo = TempRepo.Create();
+        repo.AddFile("notes.tmp").Stage("notes.tmp").Commit("Add notes");
+        await File.AppendAllTextAsync(
+            Path.Combine(repo.Root, ".git", "info", "exclude"),
+            $"*.tmp{Lf}",
+            TestContext.Current.CancellationToken);
+        await repo.GitAsync("worktree", "add", "second");
+
+        // Act
+        var result = BothWays.Run(Path.Combine(repo.Root, "second"), static git => git.NoTrackedIgnoredFiles());
+
+        // Assert
+        await CheckResultSnapshot.Verify(result);
+    }
+
+    // Trigger: secrets/key.txt was committed before the rule for its folder. A sparse checkout leaves the folder out, so
+    //          the file is in the index but not on disk.
+    // Behavior: Git goes by the index here, as git ls-files -i -c --exclude-standard does, so the check fails and lists
+    //           the folder.
+    // Assertion: The snapshot lists secrets/key.txt in Files and one line for the folder in the message.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_IgnoredFileLeftOutBySparseCheckout_FailsAndListsIt()
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.AddFile("src/a.txt").AddFile("secrets/key.txt").Stage("src/a.txt", "secrets/key.txt").Commit("Add files");
+        IgnoreAfterTheFact(repo, "secrets/");
+
+        // With --cone, the default since Git 2.37, the files in the root stay, .gitignore among them:
+        // https://git-scm.com/docs/git-sparse-checkout
+        await repo.GitAsync("sparse-checkout", "init", "--cone");
+        await repo.GitAsync("sparse-checkout", "set", "src");
+
+        // Act
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
+
+        // Assert
+        await CheckResultSnapshot.Verify(result);
+    }
+
     // Trigger: cache.bak was committed, and the rule *.bak sits only in the file core.excludesFile names, the user's
     //          own ignore file for every repository.
     // Behavior: The check reads every ignore source git ls-files -i -c --exclude-standard reads, so it fails and lists

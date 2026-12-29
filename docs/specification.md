@@ -120,7 +120,7 @@ A third package, `GitAssertions.Logging`, made from `src/GitAssertions.Logging/G
   - The order of the checks stays the fixed one, whatever the order in `Skip`, and a check listed twice is skipped once.
   - When every check is skipped, none failed: the result is healthy, `Results` is empty, and `Message` says that no check ran. The repository is still opened, and its index read for `TrackedFileCount`, so one that cannot be read throws.
   - `Skip` belongs to `RunAll`. A check that is called by itself always runs.
-- `MustBeIgnored`, the other option, lists paths that Git must go on ignoring. When it lists any, `RunAll` runs one more check, [MustBeIgnored](#mustbeignored), before all others:
+- `MustBeIgnored`, another option, lists paths that Git must go on ignoring. When it lists any, `RunAll` runs one more check, [MustBeIgnored](#mustbeignored), before all others:
 
   ```csharp
   var all = git.RunAll(new RunAllOptions { MustBeIgnored = ["secrets/", ".env"] });
@@ -129,6 +129,19 @@ A third package, `GitAssertions.Logging`, made from `src/GitAssertions.Logging/G
   - It guards `.gitignore`: an agent that removes a rule to get a file in, or by mistake, makes the check fail.
   - Its result is the first in `Results`, so its message comes before the one of NoUntrackedFiles, which offers to add the files that nothing ignores any more.
   - It has no method of its own and no `GitCheck` member: an owner who does not want it leaves the option empty. `Skip` does not change it.
+- `Folders`, the third option, limits the run to parts of the repository, for a large one or one that several teams share:
+
+  ```csharp
+  var all = git.RunAll(new RunAllOptions { Folders = ["src/Billing/", "tests/Billing/"] });
+  ```
+
+  - NoUntrackedFiles, NoUnstagedChanges and NoTrackedIgnoredFiles look only in these folders, and at the files directly in a folder above one: here those in `src/`, in `tests/` and in the root, but not those in `src/Shipping/`. Whoever works in `src/Billing/` edits a file such as `Directory.Packages.props` too. No other folder is opened.
+  - The other checks look at the whole repository, whatever the option says. They read little, and an unresolved conflict or an unfinished merge blocks every commit, wherever it is.
+  - The rules in the `.gitignore` files above a folder count in it, as in Git. When a rule ignores a folder that holds a named one, NoTrackedIgnoredFiles reports that folder whole, because the commands in its message take all of it.
+  - `Message` names the folders and the checks that looked only there, healthy or not, so a limited run never passes for a full one. `TrackedFileCount` is still that of the repository.
+  - A path is written with `/`, on Windows too, and the slash at its end can be left out. Its characters have no special meaning, so `app/[id]/` is the folder of that name.
+  - A folder that is neither on disk nor in the index throws an `ArgumentException`, also when every check is skipped. With a typing mistake in it, the checks would look at nothing and pass. A folder that somebody deleted is still in the index, and its files are reported.
+  - `RunAll` does not find the folders with changes by itself, because nothing in Git's data says where an unstaged or untracked file is.
 - Later: options for allow-lists and the expected branch.
 
 ## Run log
@@ -166,10 +179,10 @@ Every check is tested against a throwaway repository in a temp folder that is de
 
 Each check's "Fix" below is the suggestion printed in its failure message, not something the library does. The exact v1 message for each check is under [Failure messages](#failure-messages).
 
-1. **NoUntrackedFiles**: no untracked files that aren't ignored. Detect: the files that [one walk over the working tree](#one-walk-over-the-working-tree) lists and the index does not hold.
+1. **NoUntrackedFiles**: no untracked files that aren't ignored. Detect: the files that [one walk over the working tree](#one-walk-over-the-working-tree) finds untracked.
    - Fix: `git add` the files if they belong, or add them to .gitignore, which the message says to do for any file with a password or a key in it. A last sentence says that they can be deleted if they are not needed, that deleting cannot be undone, and that an agent may need a person to confirm it. It gives no command (see [Common format](#common-format)).
    - Tests: clean repo passes; a repository with no commits passes; new file in root fails and lists its path; new file in a nested untracked folder fails and lists the file (not just the folder); file matching .gitignore passes; new file in a folder that a `!` rule brings back fails, with the rule in the same `.gitignore` or in a nested one; new file in an ignored folder passes even when a `!` rule matches it and the folder holds a tracked file; empty folders pass; edits, deletes, and staged new files pass (NoUnstagedChanges reports the edits and deletes); a file moved without `git mv` lists its new path, as `git status` does; on Windows, a file or folder whose name differs from the index in letter case only passes, and one that differs in the case of an accented letter fails, as in `git status`; a new file is listed when the Git data is outside the working folder; a file in the folder of a submodule that was never fetched passes, and a new file in a folder with a `.git` of its own whose files the index holds fails (both real Git, as scripts); allow-listed path passes *(later)*.
-2. **NoUnstagedChanges**: no modified or deleted files left unstaged. Detect with `ModifiedInWorkdir`, `DeletedFromWorkdir`. The check reports what `git status` reports, so a file moved without `git mv` is its old path, deleted (its new path is untracked, for NoUntrackedFiles), and a change of line endings only is reported when `git status` reports it. A tracked file replaced by another type, such as a symlink, which `git status` prints as `typechange`, is not reported in v1 (later). A file recorded with `git add -N` (intent to add), which `git status` prints as ` A` and lists as `new file`, is a kind of its own, `new (intent to add)`. LibGit2Sharp does not expose the intent-to-add flag, so the file is recognized by its state: not in HEAD, the empty blob in the index, and changed in the working tree. An empty file staged with a plain `git add` and written afterwards (`AM`) has the same state, and gets the same kind. A known gap, accepted: an empty file recorded with `git add -N` matches the empty blob in the index, so nothing marks it as changed, and the check passes it where `git status` prints ` A`; no content can be lost.
+2. **NoUnstagedChanges**: no modified or deleted files left unstaged. Detect with `ModifiedInWorkdir`, `DeletedFromWorkdir`, from the same [walk](#one-walk-over-the-working-tree). The check reports what `git status` reports, so a file moved without `git mv` is its old path, deleted (its new path is untracked, for NoUntrackedFiles), and a change of line endings only is reported when `git status` reports it. A tracked file replaced by another type, such as a symlink, which `git status` prints as `typechange`, is not reported in v1 (later). A file recorded with `git add -N` (intent to add), which `git status` prints as ` A` and lists as `new file`, is a kind of its own, `new (intent to add)`. LibGit2Sharp does not expose the intent-to-add flag, so the file is recognized by its state: not in HEAD, the empty blob in the index, and changed in the working tree. An empty file staged with a plain `git add` and written afterwards (`AM`) has the same state, and gets the same kind. A known gap, accepted: an empty file recorded with `git add -N` matches the empty blob in the index, so nothing marks it as changed, and the check passes it where `git status` prints ` A`; no content can be lost.
    - Fix: `git add <file>` to stage the change. A last sentence says that the changes can be discarded if they are not needed, that discarding cannot be undone, and that an agent may need a person to confirm it. It gives no command (see [Common format](#common-format)). The sentence is left out when every entry is an intent-to-add file: the index holds it with no content, so discarding it would empty it and leave it ` A`.
    - Tests: clean repo passes; a repository with no commits passes; edited tracked file fails; deleted tracked file fails; a file moved without `git mv` lists the old path as deleted; a file staged and then edited again fails as modified (`MM`, `AM`), and one staged and then deleted fails as deleted (`AD`); line-ending-only change with autocrlf set behaves as documented (set up with LibGit2Sharp, and checked against the real git CLI as scripts, with `.gitattributes` and `core.autocrlf=input` too); file mode change on Windows does not fail; an unresolved conflict passes (NoConflicts reports it); a file recorded with `git add -N` fails as `new (intent to add)` and is offered `git add` and no discard sentence (real Git, as a script); the same file next to an edited tracked file is listed with it, and the discard sentence is printed, because the edited file can be discarded (real Git, as a script); an empty file staged and then written fails as `new (intent to add)` too, also in a repository with no commits; a committed empty file that was written fails as `modified` and still gets the discard sentence, because HEAD holds it; an empty file recorded with `git add -N` passes, the known gap above (real Git, as a script, with the disagreement between git's block and the `RunAll` result recorded in its comment).
 3. **NoMixedStaging** *(later)*: no file both staged and changed again. Narrower than NoUnstagedChanges, which reports these files too, and the only check for someone who keeps other unstaged edits on purpose. Called on its own, not part of the default `RunAll`.
@@ -190,7 +203,7 @@ Each check's "Fix" below is the suggestion printed in its failure message, not s
 8. **OnExpectedBranch**: HEAD is on the configured branch (optional).
    - Fix: `git switch <expected-branch>`.
    - Tests: matching branch passes; other branch fails and shows both names; not configured means the check is skipped; detached HEAD fails with a clear message.
-9. **NoTrackedIgnoredFiles**: no tracked files that match ignore rules. Detect: ask `repo.Ignore.IsPathIgnored` about the tracked files that [one walk over the working tree](#one-walk-over-the-working-tree) does not list, and about the folders above them (see [Ignore rules](#ignore-rules)). The check reads every ignore source that `git ls-files -i -c --exclude-standard` reads: the repository's `.gitignore` files, `.git/info/exclude`, and the file named by `core.excludesFile`.
+9. **NoTrackedIgnoredFiles**: no tracked files that match ignore rules. Detect: ask `repo.Ignore.IsPathIgnored` about the tracked files that [a rule may ignore](#which-tracked-files-a-rule-may-ignore), and about the folders above them (see [Ignore rules](#ignore-rules)). The check reads every ignore source that `git ls-files -i -c --exclude-standard` reads: the repository's `.gitignore` files, `.git/info/exclude`, and the file named by `core.excludesFile`.
    - Fix: it depends on whether HEAD holds the file.
      - A file that is only staged: `git rm --cached <file>` (the file stays on disk), then commit. Nobody else has it, so this harms nobody.
      - A committed file: the message gives a command that shows which rule matches, because libgit2 does not report it. Then it says how to keep the file, with a `!` rule, and how to stop tracking it. Often the rule is wrong and not the file, such as `[Dd]ebug/` for the source folder `src/Debug/`. Stopping is said in words only, because the next pull deletes the file from everyone else's disk.
@@ -222,7 +235,7 @@ Cross-cutting tests: `RunAll` reports every failing check at once (two broken ru
 NoUntrackedFiles, NoTrackedIgnoredFiles and MustBeIgnored read ignore rules as Git does, where libgit2 differs in three ways:
 
 - **Dropped `!` rules.** libgit2 throws a `!` rule without a wildcard away when it finds no earlier rule in the same file that the rule negates. It overlooks earlier rules such as `[Bb]in/`, and never looks in another file, so `!/tools/bin/` after `[Bb]in/` does nothing, and neither does `!packages/` in a nested `.gitignore` ([libgit2 issue 7284](https://github.com/libgit2/libgit2/issues/7284)). The checks give such rules back: from the first `!` rule on, every rule is added again in memory, in Git's order of precedence, the root `.gitignore` first. They cannot add the dropped ones alone, because a rule in memory beats every file, so a later or deeper rule that ignores the path again would lose. This goes away once LibGit2Sharp ships a libgit2 that keeps the rules.
-- **Files below an ignored folder.** In Git nothing brings back a file whose folder is ignored. libgit2 lets a `!` rule do it, so whoever asks it about one file asks about the folders above it too. The walk below never enters an ignored folder, so it needs no such question.
+- **Files below an ignored folder.** In Git nothing brings back a file whose folder is ignored. libgit2 lets a `!` rule do it, so whoever asks it about one file asks about the folders above it too. The [walk](#one-walk-over-the-working-tree) enters an ignored folder that holds a tracked file, so NoUntrackedFiles asks too.
 - **Rules with a typing error at the end.** To Git, a rule that ends in a backslash matches nothing, and a tab, a vertical tab or a form feed is part of the name. So neither `secrets\` nor `secrets/` and a tab ignores the folder. libgit2 reads another rule from the line:
 
   | `.gitignore` | libgit2 |
@@ -237,26 +250,41 @@ Not covered: a dropped `!` rule in `.git/info/exclude` or in the file `core.excl
 
 ### One walk over the working tree
 
-NoUntrackedFiles and NoTrackedIgnoredFiles both need to know which files on disk no rule ignores. libgit2 can list them in one walk, when the repository is opened a second time with an index file that does not exist: nothing is tracked then, so every such file is listed as untracked. The real index says which of them are tracked:
+libgit2 goes through the working tree once and compares it with the index, as `git status` does. That is most of the time of `RunAll` on a large repository, so every check takes its part from the one answer:
 
-| The walk | Tracked in the real index | Not tracked |
-|---|---|---|
-| lists the file | healthy | NoUntrackedFiles reports it |
-| does not list it | NoTrackedIgnoredFiles asks about it | healthy |
+| The walk finds | Used by |
+|---|---|
+| a file that is neither tracked nor ignored | NoUntrackedFiles, which reports it |
+| a tracked file that is edited or deleted | NoUnstagedChanges, which reports it |
+| a `.gitignore` that is not in the index | NoTrackedIgnoredFiles, because Git reads its rules all the same |
+| an ignored file or folder | the walk itself, when a `!` rule may bring it back |
 
-- **Why a walk.** Asking libgit2 about one tracked file at a time costs the same for each file, and most of the time of `RunAll` on a large repository went there. The walk reads the rules of a folder once. It also reads no file, whereas a comparison with a stale index, such as that of a copied repository, reads every tracked file.
-- **Dropped `!` rules.** Each rule given back in memory makes every question to libgit2 dearer, so the walk runs without them. A dropped `!` rule can only make libgit2 ignore too much, so only what the walk ignored is asked about again, with the rules in memory, and of that only a path whose last name is the last name in a `!` rule: `!/tools/bin/` can bring back nothing that is not called `bin`. That is little, even in a repository with thousands of ignored files beside its sources. When a rule brings one of these back, the walk runs once more, with the rules in memory.
-- **Rules with a typing error.** With [such a rule](#ignore-rules), libgit2 can also ignore too little. Then there is only one walk, with the rules in memory from the start, and NoTrackedIgnoredFiles leaves out its first question below.
-- **Files it does not list.** Most are ignored, but a tracked file can also be deleted from disk or left out by a sparse checkout. So NoTrackedIgnoredFiles asks libgit2 about each of these few, by its path in the index: first without the rules in memory, and then with them about those that are ignored.
-- **Letter case.** Names on disk are matched to the index as Git matches them: with `core.ignorecase`, the case of the letters A to Z does not count, and that of any other letter does.
-- **Folders with a repository in them.** A submodule is one entry, `lib/`. When it was never fetched, its folder is a plain one, and what is in it still belongs to the submodule. A folder with a `.git` of its own whose files the index holds is not a submodule: Git looks into it for untracked files, and the walk does not. Only then does NoUntrackedFiles compare the working tree with the real index instead.
-- **Nothing is written.** libgit2 creates the missing index file only when it is told to write an index, and the library never does that.
+One class does this, `WorkingTreeWalk`, and `UntrackedFiles` corrects its answer where libgit2 reads a rule differently from Git. A test of this repository (`OneWalkTests`) fails when any other class of the library asks libgit2 for a status.
 
-Not covered: on Linux, two names that are not valid UTF-8 and differ only in the invalid bytes read as the same name. When Git tracks one of them, NoUntrackedFiles does not report the other.
+- **Dropped `!` rules.** Each rule given back in memory makes every question to libgit2 dearer, so the walk runs without them. A dropped `!` rule can only make libgit2 ignore too much, so only what the walk ignored is asked about again, with the rules in memory, and of that only a path whose last name is the last name in a `!` rule: `!/tools/bin/` can bring back nothing that is not called `bin`. That is little, even in a repository with thousands of ignored files beside its sources. When a rule brings one of these back, libgit2 looks into that file or folder alone, with the rules in memory.
+- **Ignored paths that libgit2 leaves out.** An ignored folder is one entry in its answer. But it walks into an ignored folder that holds a tracked file, and says nothing about the ignored files there. It takes the root for such a folder too, when a rule such as `*` matches it. So the folders of the tracked files and the names in the root are asked about as well, when a `!` rule has their name.
+- **Rules with a typing error.** With [such a rule](#ignore-rules), libgit2 can also ignore too little, so nothing in its answer is sure. Then it goes through everything a second time, with the rules in memory.
+- **Named folders.** With the option `Folders`, the walk goes only through the named folders and looks at the files directly above them. Everything else here holds for that part.
+- **A folder with a wildcard in its name.** libgit2 reads the paths it is told to look at as patterns, but only to choose which repositories and ignored folders it reports. So it would miss a repository in `app/[id]/`. The pattern `.` beside the paths lets every folder through, and it still walks only where it is told to.
+- **Folders with a repository in them.** A submodule is one entry, `lib/`. When it was never fetched, its folder is a plain one, and what is in it still belongs to the submodule. A folder with a `.git` of its own whose files the index holds is not a submodule, so its untracked files are listed. Any other repository in the working tree is one untracked entry, `lib/`.
+- **A stale index.** The index of a copied repository does not know the files on disk, so libgit2 reads every tracked file, at 1 to 2 ms each. The same happens when Linux opens a repository in a Windows folder, as WSL does under `/mnt/c`, and reading a file takes much longer there. Each of the three checks pays that when it is called by itself, and `RunAll` pays it once. `git status`, run once, repairs the index for the system it runs on.
+
+Not covered: a repository in the working tree that holds nothing but its `.git`. Git lists it as untracked, and libgit2 does not.
+
+### Which tracked files a rule may ignore
+
+NoTrackedIgnoredFiles needs an answer for every tracked file, and asking libgit2 costs the same for each. So the library first compares the paths in the index with the ignore rules by itself (`PossibleIgnoreRules`), and asks libgit2 only about the files that a rule may match. In a healthy repository that is none.
+
+- **Only its no counts.** A yes is a question to libgit2. A wrong no would hide an ignored file, so whatever is not certain is a yes: a rule that ignores may match too much, and a `!` rule counts only when it matches for sure. Property tests compare it with libgit2 on random rules.
+- **The same rules as Git.** It goes down the folders of a path, and reads the global ignore file, `.git/info/exclude`, and each `.gitignore`, in the index or not. The last rule that matches decides, and nothing brings a file in an ignored folder back.
+- **Letter case.** An ignoring rule matches whatever the case. A `!` rule has to match in the same case, and one with a capital letter in brackets or after a backslash does not count: with `core.ignorecase`, Git matches such a letter with nothing.
+- **It goes by the index.** So a file that is deleted from disk, or left out by a sparse checkout, is asked about like any other.
+
+Not covered: a `.gitignore` that a sparse checkout leaves out. Git reads it from the index then, and the library reads the files on disk only.
 
 ### One repository for all checks
 
-`RunAll` opens the repository once, and all its checks read that one. What more than one of them needs, the entries of the index and [the walk](#one-walk-over-the-working-tree), is read when the first check asks for it and kept until `RunAll` returns. A check that is called by itself opens the repository for itself.
+`RunAll` opens the repository once, and all its checks read that one. What more than one of them needs, the entries of the index, [the walk](#one-walk-over-the-working-tree) and the rules, is read when the first check asks for it and kept until `RunAll` returns. A check that is called by itself opens the repository for itself.
 
 - **Same answers.** So a check can run in two ways, and both must give the same answer. The tests of the checks run each one both ways, on every repository they build, and so do the scripts.
 - **Nothing passes from one check to the next** but what was read. A check that adds [ignore rules](#ignore-rules) in memory changes how libgit2 answers from then on, so `RunAll` removes them after each check. Left there, they beat a `.gitignore` that is not in the index yet, and the next check could report a file that Git does not ignore.
@@ -271,9 +299,9 @@ Not covered: on Linux, two names that are not valid UTF-8 and differ only in the
 - The CLI tests run git through `GitCli`, the runner the `GitAssertions.Testing` package ships (see [Packaging](#gitassertionstesting)), on CliWrap, with a timeout that kills git's whole process tree, so no process is left running. Git is cut off from the machine's and the user's config, as libgit2 is in the unit tests. The tests are tagged as integration tests and run on CI with the others, on every platform CI runs. A missing git, or one older than 2.32, fails them instead of skipping them, so they cannot drop out unnoticed.
 - A script scenario's verified file holds git's own answer about the repository (`git status --porcelain --untracked-files=all` and `git ls-files -i -c --exclude-standard`) above the `RunAll` result, so a disagreement between the library and git shows in one file, and a git version that answers differently fails the test.
 - A random test lets git judge the [ignore rules](#ignore-rules): it writes random rule sets, from a fixed seed, into a small repository, and the files NoUntrackedFiles and NoTrackedIgnoredFiles report, by themselves and in `RunAll`, must be those of `git ls-files -o --exclude-standard` and `git ls-files -i -c --exclude-standard`. A plain run takes a few seconds; a longer one is explicit, for a change to how the checks read ignore rules.
-- Property tests say what must hold for any input, and [CsCheck](https://github.com/AnthonyLloyd/CsCheck) makes other random input in every run. Two of them compare a shortcut with the longer way that needs none: the quick look for name clashes with the thorough one, and the [walk](#one-walk-over-the-working-tree) with one that has the dropped `!` rules from the start. A wrong shortcut would make a check pass by mistake. In the third, git judges ignore rules with a typing error; it takes a minute, so it is explicit. A failure prints the smallest input found that fails, and a seed that repeats it (README, Build).
+- Property tests say what must hold for any input, and [CsCheck](https://github.com/AnthonyLloyd/CsCheck) makes other random input in every run. Four of them compare a shortcut with the longer way that needs none: the quick look for name clashes with the thorough one, the [walk](#one-walk-over-the-working-tree) with one that has the dropped `!` rules from the start, the comparison of [paths with rules](#which-tracked-files-a-rule-may-ignore) with asking libgit2 about every file, and a run limited to some folders with that part of a full one. A wrong shortcut would make a check pass by mistake. In the fifth, git judges ignore rules with a typing error; it takes a minute, so it is explicit. A failure prints the smallest input found that fails, and a seed that repeats it (README, Build).
 - `RealRepositoriesManualTests` lets git judge the checks on popular public repositories, on the fresh clone and after random changes. It is run by hand and never on CI, because it downloads several GB (README, Build).
-- Speed is measured by hand, never on CI, whose shared machines give no steady times. `GitAssertions.Benchmarks` (BenchmarkDotNet) measures `Open`, each check, and `RunAll` on 200 and 10,000 tracked files, warmed up and as the first call of a process, and a call of `GitCli` in the same two ways, and is built with the solution so that it cannot go stale. Its processes are cut off from the user's git config with environment variables, because doing it through libgit2, as the unit tests do, would load libgit2 before the first call it measures. The Markdown reports of the full runs worth comparing with are committed in its `Results` folder, one folder for each run. `PerformanceManualTests` in `GitAssertions.Tests` runs the checks on 100,000 tracked files and on four other large repositories, and asserts that each check stays within a limit: a test's usual deadline of 30 s, and on the 100,000 files 10 s, with NoTrackedIgnoredFiles at most 6 times as long as NoUnstagedChanges. The same ratio holds NoUntrackedFiles too where 10,000 ignored files lie beside as many tracked ones. A copied repository of 100,000 files, the worst case, has no limit and a category of its own: its test writes the times and asserts that `RunAll` is healthy. All tests of the class are explicit, so a plain run lists them as not run, and they run alone.
+- Speed is measured by hand, never on CI, whose shared machines give no steady times. `GitAssertions.Benchmarks` (BenchmarkDotNet) measures `Open`, each check, and `RunAll` on 200 and 10,000 tracked files, warmed up and as the first call of a process, and a call of `GitCli` in the same two ways, and is built with the solution so that it cannot go stale. Other benchmarks measure repositories that are not generated (`microsoft/vscode` and `dotnet/runtime`), and generated ones that are unusual: a folder that a `!` rule brings back, a sparse checkout, and a stale index. Its processes are cut off from the user's git config with environment variables, because doing it through libgit2, as the unit tests do, would load libgit2 before the first call it measures. The Markdown reports of the full runs worth comparing with are committed in its `Results` folder, one folder for each run. `PerformanceManualTests` in `GitAssertions.Tests` runs the checks on 100,000 tracked files and on four other large repositories, and asserts that each check stays within a limit: a test's usual deadline of 30 s, and on the 100,000 files 10 s, with NoTrackedIgnoredFiles at most 6 times as long as NoUnstagedChanges. The same ratio holds NoUntrackedFiles too where 10,000 ignored files lie beside as many tracked ones. A copied repository of 100,000 files, the worst case, has no limit and a category of its own: its test writes the times and asserts that `RunAll` is healthy. All tests of the class are explicit, so a plain run lists them as not run, and they run alone.
 
 ### Platforms
 
@@ -282,7 +310,7 @@ Not covered: on Linux, two names that are not valid UTF-8 and differ only in the
 
 ## Configuration
 
-`RunAll` takes the checks to skip, and the paths that must be ignored, in `RunAllOptions` (see [Public API](#public-api)). `RunAll()` runs every check, and individual checks take no options.
+`RunAll` takes the checks to skip, the paths that must be ignored, and the folders to look in, in `RunAllOptions` (see [Public API](#public-api)). `RunAll()` runs every check, and individual checks take no options.
 
 Later:
 
@@ -637,6 +665,28 @@ Or delete them, if they are not needed. Deleting cannot be undone, so an agent m
 
 When every check is skipped, the first line is `No Git checks ran.`
 
+When the option `Folders` limits the run, the next line names the folders, in the order of the option, and the checks that looked only there. A skipped check is not among them, and when none is left the line is not printed:
+
+```text
+2 of 6 Git checks failed.
+Only in src/Billing/ and directly in the folders above: NoUntrackedFiles, NoUnstagedChanges, NoTrackedIgnoredFiles.
+
+NoUntrackedFiles: 2 untracked files found.
+  src/Billing/New.cs
+  todo.txt
+Fix:
+  git add -- :/src/Billing/New.cs :/todo.txt
+Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
+Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.
+
+NoUnstagedChanges: 2 files have unstaged changes.
+  modified: src/Billing/Invoice.cs
+  modified: src/Directory.Build.props
+Fix:
+  git add -- :/src/Billing/Invoice.cs :/src/Directory.Build.props
+Or discard the changes, if they are not needed. Discarding cannot be undone, so an agent may need a person to confirm it.
+```
+
 No message suggests skipping a check: an agent told to make the tests pass would do that first, instead of fixing the repository. The README explains the option.
 
 Later checks will follow the same common format when they are added.
@@ -702,7 +752,7 @@ Messages usually end up in test output and CI logs, so they reveal file names, w
 
 ## Implementation notes and catches
 
-- Always dispose `Repository` (wrap it in `using`). Leaked handles can lock files in .git on Windows. `GitAssert` opens one per call, of a check or of `RunAll`, and a second one for the [walk](#one-walk-over-the-working-tree), and disposes them before returning; it never keeps one in a field, because a shared handle disposed on one thread while another reads it is a native access violation that ends the test run.
+- Always dispose `Repository` (wrap it in `using`). Leaked handles can lock files in .git on Windows. `GitAssert` opens one per call, of a check or of `RunAll`, and disposes it before returning; it never keeps one in a field, because a shared handle disposed on one thread while another reads it is a native access violation that ends the test run.
 - Make sure the right native libgit2 binary is copied to the output on every build agent and platform.
 - Status can differ a little from `git status` because of autocrlf / line endings, file mode, and some gitignore edge cases; the script scenarios check the known ones against real Git (see [Test tooling](#test-tooling)). Turn on `RecurseUntrackedDirs` when listing untracked files. `IncludeIgnored` is on only for the first pass of the [walk](#one-walk-over-the-working-tree), which asks again about some of what it ignored.
 - LibGit2Sharp is maintained but releases slowly, so a libgit2 fix can take weeks to reach this library. It arrives through Dependabot (see [Supply chain](#supply-chain)).

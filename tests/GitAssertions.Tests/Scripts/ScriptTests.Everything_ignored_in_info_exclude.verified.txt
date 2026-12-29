@@ -1,0 +1,24 @@
+﻿git status --porcelain --untracked-files=all:
+  ?? .profile
+git ls-files -i -c --exclude-standard:
+---
+IsHealthy: False
+Results (6):
+  NoUntrackedFiles: IsHealthy False, Files (1):
+    .profile
+  NoUnstagedChanges: IsHealthy True, Files (0):
+  NoConflicts: IsHealthy True, Files (0):
+  NoOperationInProgress: IsHealthy True, Files (0):
+  NoTrackedIgnoredFiles: IsHealthy True, Files (0):
+  NoNameClashes: IsHealthy True, Files (0):
+Failures (1):
+  NoUntrackedFiles
+Message:
+1 of 6 Git checks failed.
+
+NoUntrackedFiles: 1 untracked file found.
+  .profile
+Fix:
+  git add -- :/.profile
+Or ignore them: add the paths to .gitignore. Do this for any file with a password or a key in it.
+Or delete them, if they are not needed. Deleting cannot be undone, so an agent may need a person to confirm it.

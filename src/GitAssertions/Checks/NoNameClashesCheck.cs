@@ -37,6 +37,6 @@ internal static class NoNameClashesCheck
             summary,
             [.. clashes.Keys],
             NoNameClashesFixes.For(clashes, names),
-            [.. clashes.Values.SelectMany(static clash => clash.Names)]);
+            clashes.Values.SelectMany(static clash => clash.Names));
     }
 }

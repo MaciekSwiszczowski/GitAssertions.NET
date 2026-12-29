@@ -2,6 +2,7 @@ using System.Globalization;
 
 using GitAssertions.Findings;
 using GitAssertions.Fixes;
+using GitAssertions.IgnoreRules;
 using GitAssertions.WorkingTree;
 
 namespace GitAssertions.Checks;
@@ -32,7 +33,7 @@ internal static class MustBeIgnoredCheck
         FixStep.TextOnly("Do not add their files to Git, even if another message offers git add."),
     ];
 
-    public static CheckResult Run(RepositoryContents contents, IReadOnlyCollection<GitPath> paths)
+    public static CheckResult Run(RepositoryContents contents, IEnumerable<GitPath> paths)
     {
         contents.DroppedIgnoreRules.GiveBack(contents.Repository);
         var ignoredFolders = new IgnoredFolders(contents.Repository);

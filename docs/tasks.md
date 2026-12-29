@@ -26,7 +26,7 @@ A task is read by someone who has not read the code: the owner, who picks the ne
 - One task is one small change, with a commit of its own (INVEST: Independent, Negotiable, Valuable, Estimable, Small, Testable). The generic behavior comes first. Each corner case, such as one more operation named in a message, is a later task.
 - A feature goes red, green, refactor: failing tests from the spec first, then the simplest code that passes, then cleanup.
 - A done task is ticked and stays, because commits name it. It says what was wrong, what changed and why, in the same plain words. It keeps its measurements and the gaps that were accepted, and names the later task that changed its result.
-- An ID is never used twice, because commits name it. A task that moves to another phase gets the next free number there, unless a commit names the one it has. These are used up and have no task below: T2.5, T3.3, T3.7, T7.3 to T7.6, T7.8, T7.9, T7.13, T8.3 to T8.14, T9.1 to T9.7, T9.10 to T9.12, T9.15, T9.17, T9.27 to T9.29, T9.31, T10.1 to T10.20, T11.7, T12.4.
+- An ID is never used twice, because commits name it. A task that moves to another phase gets the next free number there, unless a commit names the one it has. These are used up and have no task below: T2.5, T3.3, T3.7, T7.3 to T7.6, T7.8, T7.9, T7.13, T8.3 to T8.14, T9.1 to T9.7, T9.10 to T9.12, T9.15, T9.17, T9.27 to T9.29, T9.31, T10.1 to T10.20, T11.7, T12.4, T13.19.
 
 ## Where a security finding goes
 
@@ -830,7 +830,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
   - **Why no exception.** `Path.Combine("secrets", "key.txt")` gives a slash on Linux and a backslash on Windows. An exception would break a test on Windows that is right on Linux.
   - **Left as it is.** An absolute path still fails as not ignored. The option takes paths relative to the root, and its comment says so.
   - **Proof.** Snapshot tests: on Windows, `secrets\key.txt` and `secrets\` with the rule in place are healthy, and `secrets\key.txt` without the rule fails and prints `secrets/key.txt`. On Linux, `secrets\key.txt` fails under the rule `secrets/`.
-- [ ] **T9.51 One class runs the steps that make libgit2 read ignore rules as Git does, `IgnoreRules`.** Whoever writes the next check that asks about ignored files cannot leave out a step.
+- [ ] **T9.51 One class runs the steps that make libgit2 read ignore rules as Git does, `CorrectedIgnoreRules`.** Whoever writes the next check that asks about ignored files cannot leave out a step.
   - **What is wrong.** libgit2 drops some `!` rules (T9.22), so the question whether Git ignores a path takes three steps, in this order:
 
     ```csharp
@@ -840,17 +840,17 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     ```
 
     - Without the first, libgit2 ignores too much. Without the third, the next check sees rules that beat every `.gitignore`.
-    - No class is responsible for the steps. The first two are repeated in `MustBeIgnoredCheck`, `NoTrackedIgnoredFilesCheck`, `UntrackedFiles` and `WorkingTreeWalk`, and the third is in `AllChecks`.
-    - All of them do it right today, so no answer is wrong. But nothing tells the author of a fifth place about the steps, and the compiler accepts code that leaves one out.
-  - **What changes.** A new internal class, `IgnoreRules`, has this one responsibility. Creating it does the first step, it answers the question, and disposing it does the third:
+    - No class is responsible for the steps. The first two are repeated in `MustBeIgnoredCheck`, `NoTrackedIgnoredFilesCheck` and `UntrackedFiles`, and the third is in `AllChecks` and `UntrackedFiles`.
+    - All of them do it right today, so no answer is wrong. But nothing tells the author of a fourth place about the steps, and the compiler accepts code that leaves one out.
+  - **What changes.** A new internal class, `CorrectedIgnoreRules`, has this one responsibility. Creating it does the first step, it answers the question, and disposing it does the third:
 
     ```csharp
-    using var rules = IgnoreRules.AsGitReadsThem(repository, trackedPaths);
+    using var rules = CorrectedIgnoreRules.AsGitReadsThem(repository, trackedPaths);
     ```
 
     - Its comment names the three steps, says that each is obligatory and in this order, and what goes wrong without it.
     - It only runs the steps. `DroppedIgnoreRules` still finds the rules to add, and `IgnoredFolders` still answers for a path and the folders above it.
-    - The four classes use it, and `AllChecks` no longer resets anything.
+    - The three classes use it, and `AllChecks` no longer resets anything.
     - NoTrackedIgnoredFiles also asks libgit2 once before the rules are added, because that is faster. That question stays as it is, with a comment that says why it skips the steps.
   - **Proof.** All tests pass, and no verified file changes. The script scenario `Nested_repository_and_new_ignore_file` fails when the third step is missing. The explicit test that compares random rule sets with real Git (`RandomIgnoreRulesManualTests`) passes.
 - [x] **T9.52 An ignore rule that ends in a backslash or a tab is read as Git reads it.** A key file that Git does not ignore no longer passes the checks because of a typing mistake in `.gitignore`.
@@ -904,9 +904,9 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
 
     libgit2 takes the root itself for a folder that `*/` ignores, and with it every file directly in it. The same happens with `**/`, `/*/` and `/**/`. Files in subfolders are reported correctly, and so are tracked files that a rule ignores.
   - **What changes.** Spec first: "Ignore rules" gets this as one more difference between libgit2 and Git. When the root `.gitignore` holds such a rule, the library asks libgit2 by path about each file directly in the root that the walk left out. Asked by path, libgit2 does not match a folder rule with a file in the root. This is read from its code and not tried out yet. A repository without such a rule keeps its speed.
-  - **Proof.** A script scenario for `*/` with `!src/`, and snapshot tests for the other three forms. `IgnoreRuleSetGenerator` leaves such rules out today (`IgnoresEveryFolder`). That exception goes, and `WorkingTreeWalkTests` still passes. The tree of the random tests, `IgnoreRulesTree`, gets an untracked file in the root. `RandomIgnoreRulesTests` then fails without the change and passes with it, because its rules hold such a rule already.
+  - **Proof.** A script scenario for `*/` with `!src/`, and snapshot tests for the other three forms. `IgnoreRuleSetGenerator` leaves such rules out today (`IgnoresEveryFolder`). That exception goes, and `UntrackedFilesTests` still passes. The tree of the random tests, `IgnoreRulesTree`, gets an untracked file in the root. `RandomIgnoreRulesTests` then fails without the change and passes with it, because its rules hold such a rule already.
 - [ ] **T9.55 The random tests of ignore rules try more kinds of names and files (after T9.52, T9.53 and T9.54).** They can then find a difference from Git that needs a name, a file or a mix of rules that they never write today.
-  - **What is wrong.** The random tests write rules into the `.gitignore` files of one small repository, the `IgnoreRulesTree`, and compare the checks with Git, or a fast way with a slow one. The rules change with each try, but always speak about the same 14 folders and three file names. More time then brings little: a full minute of `WorkingTreeWalkTests`, 6,023 sets of rules, found nothing that its usual 4 seconds had not.
+  - **What is wrong.** The random tests write rules into the `.gitignore` files of one small repository, the `IgnoreRulesTree`, and compare the checks with Git, or a fast way with a slow one. The rules change with each try, but always speak about the same 14 folders and three file names. More time then brings little: a full minute of `UntrackedFilesTests`, 6,023 sets of rules, found nothing that its usual 4 seconds had not.
 
     A gap in the tree also hides errors. The tests with Git as the judge write a rule such as `*/` into the root file in 2 of the 40 sets of a plain run, and in 78 of the 2,000 of the long run. They never found T9.54, because no untracked file lies in the root of the tree. With one there, the rule `*/` alone is enough to fail.
   - **What changes.** Only test code.
@@ -935,13 +935,13 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
   - **Proof.**
     - For each new kind of name and rule, an error is planted in the library that only this kind can show, and a random test turns red.
     - The long run ends without a difference on Windows and on WSL. Each difference found on the way has a script scenario or a C# test, and a task of its own unless the fix is a line or two.
-    - A plain run takes no longer than before: `WorkingTreeWalkTests` still searches for 4 seconds.
+    - A plain run takes no longer than before: `UntrackedFilesTests` still searches for 4 seconds.
 
 ## Phase 11: Performance
 
 Goal: `Open` and `RunAll` together take 32 ms instead of 81 on this repository, and 0.9 s instead of 17.9 on 100,000 files, with LibGit2Sharp's public API alone. Then stop. The [review](review-2026-12-25.md) has the numbers, and the ideas it measured and rejected, with the reasons: ReadyToRun, native calls of our own, `FrozenSet`, a cache between runs, a second thread.
 
-T11.3 to T11.5, T11.11 and T11.12 make the library faster. T11.9 is about GitAssertions.Testing, the package that runs real Git for tests.
+T11.3 to T11.5 and T11.11 to T11.13 make the library faster. T11.9 is about GitAssertions.Testing, the package that runs real Git for tests.
 
 - [x] **T11.1 A benchmark project.** Every later task can show its numbers before and after, measured in the same way.
   - **What changed.** `GitAssertions.Benchmarks`, with BenchmarkDotNet, measures `Open`, each check and `RunAll`, on generated repositories of 200 and of 10,000 tracked files. It is built with the solution, and run by hand and not in CI.
@@ -1120,24 +1120,60 @@ T11.3 to T11.5, T11.11 and T11.12 make the library faster. T11.9 is about GitAss
     - **One run of the first round does not count.** NoUntrackedFiles on 10,000 files took 381 after the change, first call, and 200 warm, while other programs kept the machine busy. The second round did not repeat it.
     - **Two checks allocate a little more** when called by themselves, because of the objects for the paths.
   - **What is left.** On 10,000 files, about 7 of the 9.1 MB are objects that LibGit2Sharp makes, and most of the time is libgit2 reading the disk. More work on strings would gain little.
-- [ ] **T11.12 The second walk goes only through the folders that a `!` rule brings back (after T9.52).** On a large repository with such a rule, `RunAll` takes less than half as long.
-  - **What is wrong.** The first walk runs without the `!` rules that libgit2 drops (T9.22, T11.4). When a dropped rule brings one ignored path back, the library walks the whole repository again, with the rules in memory, and then every question about a file is dearer. `dotnet/runtime` has such a rule, `!src/coreclr/debug`, so for one folder with 270 files the library goes through all 58,000 again. `RunAll` takes about 16 s there on two processor cores, and most of that is the second walk.
-  - **What changes.** `WorkingTreeWalk` keeps the files that the first walk found, and adds those of a second walk that goes only through what came back. libgit2 takes the paths to walk (`StatusOptions.PathSpec`), as plain names and not as patterns (`DisablePathSpecMatch`).
-    - That is enough, because without the dropped rules libgit2 ignores too much and never too little. So a file that the first walk missed can only be in something that it ignored.
-    - A rule that ends in a backslash or a tab breaks that (T9.52). A repository with one still gets the walk over everything.
-    - The spec (the walk, "Dropped `!` rules") says so.
-  - **Tried out** on the 21 clones of T9.40, in a scratch program, in ms. Four of them need a second walk, and both ways gave the same files on each. Other programs were running, so the times are rough:
-
-    | | Files | First walk | Second walk, everything | Second walk, only what came back |
-    |---|---|---|---|---|
-    | `dotnet/runtime` | 57,918 | 6,819 | 11,619 | 107 |
-    | `microsoft/vscode` | 21,771 | 2,529 | 2,875 | 6 |
-    | `python/cpython` | 5,783 | 511 | 553 | 15 |
-    | `dotnet/BenchmarkDotNet` | 1,575 | 233 | 197 | 5 |
-
+- [x] **T11.12 `RunAll` goes through the working tree once.** The first call on `dotnet/runtime`, with 58,000 files, takes 3.6 seconds instead of 14.8, and on `microsoft/vscode` 1.5 instead of 5.2.
+  - **What was wrong.** libgit2 went through every folder up to three times, and that is most of the time of `RunAll` on a large repository:
+    - once with an index that does not exist, for the untracked files. NoTrackedIgnoredFiles needed that walk too;
+    - once with the real index, for the edited and deleted files;
+    - once more without an index, when a `!` rule that libgit2 drops (T9.22, T11.4) brings a path back. `dotnet/runtime` has such a rule, `!src/coreclr/debug`, so for one folder with 270 files the library went through all 58,000 again.
+  - **What changed.** `WorkingTreeWalk` asks libgit2 once, with the real index, and all checks take their part of that answer. A test of this repository fails when another class asks for a status.
+    - `UntrackedFiles` corrects the answer where a `!` rule brings a path back. It looks again, but only into that file or folder. A repository with a rule that ends in a backslash or a tab (T9.52) is still looked at twice.
+    - `PossibleIgnoreRules` compares the paths in the index with the ignore rules, so that libgit2 is asked only about the tracked files that a rule may match. The walk without an index was the shortcut for that before.
+    - NoTrackedIgnoredFiles now reads a `.gitignore` that is not in the index, as Git does.
+    - NoUnstagedChanges by itself reads no ignore rule, so it did not get slower.
+  - **Accepted.** After copying a repository the index does not know the files on disk, and libgit2 reads each of them, at 1 to 2 ms a file. The same happens in WSL on a repository in a Windows folder, where reading a file takes much longer. NoUntrackedFiles and NoTrackedIgnoredFiles, each called by itself, now pay that too. `RunAll` always did. `git status`, run once, ends it for the system it runs on. T13.23 is about the two checks.
   - **Proof.**
-    - **The same answers.** No verified file changes, and `WorkingTreeWalkTests`, the random tests of ignore rules and the test on real repositories pass. New tests: a folder that comes back and still holds an ignored file, two folders that come back, and one whose name is a pattern, such as `[id]/`.
-    - **The benchmark**, before and after, on a repository where a `!` rule brings a folder back.
+    - **The same answers.** No verified file changed. A random test compares the untracked files with those of the way without shortcuts, and another one the new rule class with libgit2. New scenarios: a folder named `[id]/` that comes back, a rule `*` in `.git/info/exclude`, a new `.gitignore` that ignores itself, a sparse checkout, and a second worktree.
+    - **The benchmarks**, before and after, in ms. Each number is the median of three calls: each the first one of its process, or all in one process after a warm-up. The table shows the second of two rounds, for which the machine had little else to do (8% of the processor in use before the old code ran, 20% before the new). The first round shows the same gains. The reports are in `benchmarks/GitAssertions.Benchmarks/Results/2026-12-29-T11.12`.
+
+      | `RunAll` on | first call, before | after | warm, before | after |
+      |---|---|---|---|---|
+      | `dotnet/runtime` | 14,798 | 3,573 | 14,784 | 2,734 |
+      | `microsoft/vscode` | 5,159 | 1,527 | 5,173 | 1,358 |
+      | 10,000 files | 356 | 207 | 326 | 160 |
+      | 200 files | 48 | 47 | 17 | 9 |
+      | 10,000 files, a `!` rule brings a folder back | | | 494 | 153 |
+      | 10,000 files, a sparse checkout | | | 693 | 66 |
+
+    - **The same code twice** differed by 8% in the middle, by 17% for three in four benchmarks, and by 71% at most. So only a large difference in these reports counts.
+    - **The accepted loss**, on a copied repository of 1,000 files, warm: NoUntrackedFiles 38 before and 2,224 after, NoTrackedIgnoredFiles 30 and 2,192. `RunAll` took 2,933 before and 2,187 after.
+- [x] **T11.13 `RunAll` can be limited to named folders.** The first call on `dotnet/runtime` takes 0.5 seconds for one folder instead of 3.6 for all of it, and a team that shares a repository with others is not stopped by their files.
+  - **What was wrong.** `RunAll` always went through the whole repository, also when a team works in one folder of it. It walked every folder for untracked files, and compared every tracked file with the disk. On a small repository nobody notices.
+  - **What changed.** The owner of the test names the folders:
+
+    ```csharp
+    RunAllResult all = git.RunAll(new RunAllOptions { Folders = ["src/Billing/", "tests/Billing/"] });
+    ```
+
+    - NoUntrackedFiles, NoUnstagedChanges and NoTrackedIgnoredFiles look only there, and no other folder is opened. The files that lie directly in a folder above, such as `Directory.Packages.props` in the root, are checked too: whoever works in `src/Billing/` edits them as well.
+    - The other checks still look at the whole repository, because they read little and concern the whole repository: a conflict or an unfinished merge blocks every commit, a name can clash in a folder above, and `MustBeIgnored` names its own paths.
+    - The rules in the `.gitignore` files above a folder still count in it.
+    - The message names the folders, also when all is healthy, as it names the skipped checks. A folder that is neither on disk nor in the index is an error, or a typing mistake would check nothing and pass.
+    - **Not done: finding the folders with changes by itself.** Nothing in Git's data says where an unstaged or untracked file is. The index and the commits of the branch know the folders that were worked on, and miss a file left in any other. The time of a folder shows a file that was added or deleted, and misses one that was edited in place. So each source can overlook the forgotten file that the library is there to find.
+  - **Accepted.** A submodule that lies directly in a folder above a named one is not checked, because it is a folder of its own.
+  - **Proof.**
+    - **Snapshot tests**: an untracked, an unstaged and an ignored tracked file, each inside and outside the named folders; a rule in the root that ignores a file in a named folder; a folder that does not exist.
+    - **A random test** compares the limited walk with that part of the whole one. It found a mistake in the first version: when a `!` rule brought back a folder above a named one, all of that folder was checked. That case has a test of its own.
+    - **The benchmarks**, in ms, whole repository and one folder in the same run. Each number is the median of three calls, as in T11.12, from the second of two rounds. The first round shows the same gains for the three large ones. The reports are in `benchmarks/GitAssertions.Benchmarks/Results/2026-12-29-T11.13`.
+
+      | `RunAll` on | first call, whole | one folder | warm, whole | one folder |
+      |---|---|---|---|---|
+      | `dotnet/runtime`, `src/libraries/System.Text.Json/` with 1,019 files | 3,573 | 519 | 2,809 | 348 |
+      | `microsoft/vscode`, `src/vs/editor/` with 1,355 files | 1,673 | 277 | 1,381 | 210 |
+      | 10,000 files | 217 | 110 | 148 | 43 |
+      | 200 files | 50 | 60 | 9 | 10 |
+
+    - **On a small repository the option saves no time.**
+    - **Without the option** nothing got slower: no benchmark was clearly slower than the code of T11.12 in both rounds. Other programs used 9% to 29% of the processor before the runs, so only a large difference counts.
 
 ## Phase 12: Options and file names
 
@@ -1372,31 +1408,47 @@ A new check here stays out of `RunAll()`, because after 1.0 it would turn a gree
     - one folder spelled in two ways, with the two rules as above, and swapped;
     - a `.GitIgnore`, on Windows and on Linux;
     - on Linux, two folders that differ only in case, each with a `.gitignore` of its own. This one passes already, because `Distinct` keeps both folders, and that must stay so.
-- [ ] **T13.19 `RunAll` can leave out the folders where nothing changed.** On a large repository a test then answers sooner, and a team that shares a repository with others is not stopped by their files.
-  - **What is wrong.** `RunAll` always goes through the whole repository, also when one file changed. It walks every folder for untracked files, and compares every tracked file with the disk. On a small repository nobody notices. On two processor cores it took about 5 s on `microsoft/vscode` (22,000 files) and 16 s on `dotnet/runtime` (58,000 files). Part of the time on the second has another cause: a second walk over all files, for one folder that a `!` rule brings back.
-  - **What changes.** A draft, to be worked out before the code. Spec first.
-    - An owner can name the folders to check:
-
-      ```csharp
-      RunAllResult all = git.RunAll(new RunAllOptions { Folders = ["src/Billing/", "tests/Billing/"] });
-      ```
-
-    - Without the option, `RunAll` finds the folders with changed files by itself and leaves out the rest. This is the goal, and the hard part: nothing in Git's data says where an unstaged or untracked file is. That takes a look at the disk, which is the work to be saved. What can be known without it:
-
-      | Source | What it finds | What it misses |
-      |---|---|---|
-      | The index compared with the last commit | folders with staged changes | a folder where nothing is staged |
-      | The commits of the branch compared with `main` | folders the branch worked on | a file left in any other folder |
-      | The time of last change of each folder | folders where a file was added or deleted | a file that was edited in place |
-
-      So each source can overlook the forgotten file that the library is there to find. It becomes the default only if it finds every file that `git status` lists. Otherwise the owner has to ask for it.
-    - Only NoUntrackedFiles, NoUnstagedChanges and NoTrackedIgnoredFiles are limited. The others stay as they are, because they read little and concern the whole repository: a conflict or an unfinished merge blocks every commit, a name can clash in a folder above, and `MustBeIgnored` names its own paths.
-    - The rules in the `.gitignore` files above a folder still count in it.
-    - The message names the folders that were checked, also when all is healthy, as it names the skipped checks. A folder that does not exist is an error, or a typing mistake would check nothing and pass.
-  - **Proof.** Snapshot tests: an untracked, an unstaged and an ignored tracked file, each inside and outside the named folders; a rule in the root that ignores a file in a named folder; a folder that does not exist. The benchmark project shows the time with and without the option. For the default, the test on real repositories (T9.40) finds no difference from git.
 - [ ] **T13.20 A rule that starts with a vertical tab or a form feed does not hang the tests.** Today NoUntrackedFiles never returns, and a test run waits until someone stops it.
   - **What is wrong.** A vertical tab and a form feed are control characters that most editors do not show. One can get into a `.gitignore` with pasted text. Git reads it as part of the name, so the rule matches nothing useful. libgit2 goes round in an endless loop at a line that starts with one. The loop is in native code, so not even the timeout of a test stops it. This is rare: no real repository with such a line is known.
   - **What changes.** To be worked out before the code.
     - Report it to libgit2, with the smallest file that shows it. The real fix belongs there.
     - Until a fixed libgit2 ships in LibGit2Sharp, the library can look for such a line before libgit2 reads the file, and throw an error that names the file and the line. It has to look at every `.gitignore` on disk, tracked or not, so measure first what that costs.
   - **Proof.** A test for each of the two characters gets the error instead of a hang. `IgnoreRuleSetGenerator` leaves both out of its typing errors today. Once libgit2 is fixed they go in, and `MistypedIgnoreRulesManualTests` ends in time.
+- [ ] **T13.21 An empty repository inside the repository is reported (after T9.23).** Git calls it untracked, and today every check passes.
+  - **What is wrong.** An agent runs `git init` in the wrong folder, such as `lib/`, and leaves it there. The folder then holds nothing but its `.git`:
+
+    | | Answer |
+    |---|---|
+    | `git status` | `?? lib/` |
+    | NoUntrackedFiles | healthy |
+
+    libgit2 says nothing about a folder without a file, and does not see that this one is a repository. Nested repositories that hold a file are reported already. This is rare, and no work is lost.
+  - **What changes.**
+    - NoUntrackedFiles lists `lib/`. To be worked out first: how to find such a folder without a second walk over the working tree, which would cost more than the gap is worth. If there is no cheap way, the gap stays, and the spec already names it.
+    - The message does not offer `git add` for it, because that fails: `'lib/' does not have a commit checked out`. T9.23 brings the text for a nested repository, which fits here too.
+  - **Proof.** A script scenario with `git init lib`, where git's block and the `RunAll` result both name `lib/`. The benchmarks of `RunAll` are not slower.
+- [ ] **T13.22 A `.gitignore` that a sparse checkout leaves out still counts.** Today NoTrackedIgnoredFiles can miss a file that its rules ignore, and NoUntrackedFiles can report one.
+  - **What is wrong.** After `git sparse-checkout set src`, only `src/` and the files in the root are on disk, and the index still holds the rest. When a `.gitignore` is not on disk for that reason, Git reads it from the index. The library, and libgit2, read the disk only:
+
+    | In the index, but not on disk | |
+    |---|---|
+    | `tools/.gitignore` | has the rule `*.txt` |
+    | `tools/key.txt` | was added with `git add -f` |
+
+    `git ls-files -i -c --exclude-standard` lists `tools/key.txt`, and NoTrackedIgnoredFiles is healthy. With `git sparse-checkout set --no-cone`, even the `.gitignore` in the root can be left out, and its rules count for the files that are on disk. NoUntrackedFiles then reports a new `src/new.txt`, which Git ignores.
+  - **What changes.** `IgnoreFiles` takes the rules of such a file from the index, and the checks give them to libgit2 in memory, as they do with the `!` rules that it drops. To be worked out: how to tell such a file from one that somebody deleted, whose rules Git does not read. Git marks the first kind in the index (`S` in `git ls-files -t`), and it has to be tried whether LibGit2Sharp shows that mark.
+  - **Proof.** Script scenarios with `git sparse-checkout`: the example above, a `.gitignore` in the root that is left out, and a deleted `.gitignore` without a sparse checkout, whose rules do not count.
+- [ ] **T13.23 NoUntrackedFiles and NoTrackedIgnoredFiles read no file that they do not need (after T11.12).** On a copied repository, or in WSL on a Windows folder, each of them takes many times longer than it has to.
+  - **What is wrong.** The index holds the size and the times of every tracked file, so that Git reads only a file that looks changed. After copying a repository they do not match, and libgit2 reads every tracked file. NoUnstagedChanges needs that, and so does `RunAll`. The other two ask only which files are untracked or ignored, but since T11.12 they get their answer from the same walk. On a copied repository of 1,000 files, in ms, each check called by itself:
+
+    | | before T11.12 | today |
+    |---|---|---|
+    | NoUntrackedFiles | 38 | 2,224 |
+    | NoTrackedIgnoredFiles | 30 | 2,192 |
+
+    The same happens to someone who works on Windows and runs the tests in WSL, in the same folder under `/mnt/c`. Reading a file takes much longer there, so the tests that check this repository need a longer timeout. `git status` in WSL helps only until Git on Windows writes the index again, because each system makes it stale for the other.
+  - **What changes.** To be worked out before the code.
+    - Before T11.12 these two checks gave libgit2 an index that does not exist, so it compared nothing, and the library took the tracked files out of the answer. `WorkingTreeWalk` can do that again when one of them is called by itself.
+    - That way is slower and takes more memory when the index does match, which is the usual case: 193 ms and 8 MB instead of 147 ms and 5 MB for NoUntrackedFiles on 10,000 files. So find out first whether the library can tell cheaply that the index is stale, and take that way only then. If it cannot, weigh the one loss against the other.
+    - `RunAll` and NoUnstagedChanges stay as they are.
+  - **Proof.** The benchmarks of a copied repository (`stale-index`) come close to the times before T11.12, and no other benchmark is slower. The tests of T11.12 give the same answers both ways, and `OneWalkTests` still passes.

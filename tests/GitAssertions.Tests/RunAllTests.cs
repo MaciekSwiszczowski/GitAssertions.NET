@@ -1,3 +1,4 @@
+using GitAssertions.Checks;
 using GitAssertions.Findings;
 using GitAssertions.Fixes;
 using GitAssertions.Tests.Infrastructure;
@@ -357,7 +358,8 @@ public sealed class RunAllTests
         var failing = CheckResult.Failing(
             "FailingRule", "1 path found.", [Finding.Of(new GitPath("a.txt"))],
             [FixStep.WithPaths("Fix:", "git add")], [new GitPath("a.txt")]);
-        var result = RunAllResult.Create([healthy, failing], skipped: [], trackedFileCount: 0, TimeSpan.Zero);
+        var result = RunAllResult.Create(
+            new ChecksRun([healthy, failing], Skipped: [], Folders: [], Limited: []), trackedFileCount: 0, TimeSpan.Zero);
         var results = (IList<CheckResult>)result.Results;
         var failures = (IList<CheckResult>)result.Failures;
 

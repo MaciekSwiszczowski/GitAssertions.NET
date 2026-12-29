@@ -1,6 +1,6 @@
-using GitAssertions.WorkingTree;
+using GitAssertions.IgnoreRules;
 
-namespace GitAssertions.Tests.WorkingTree;
+namespace GitAssertions.Tests.IgnoreRules;
 
 /// <summary>
 /// Pins which lines of a <c>.gitignore</c> file <see cref="IgnoreRule"/> takes for a rule with a typing error at its end,

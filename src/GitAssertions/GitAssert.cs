@@ -90,7 +90,7 @@ public sealed class GitAssert
     /// </exception>
     public CheckResult NoUntrackedFiles()
     {
-        return Read(repository => NoUntrackedFilesCheck.Run(new RepositoryContents(repository, _repoPath)));
+        return Read(static repository => NoUntrackedFilesCheck.Run(new RepositoryContents(repository)));
     }
 
     /// <summary>
@@ -109,7 +109,7 @@ public sealed class GitAssert
     /// </exception>
     public CheckResult NoUnstagedChanges()
     {
-        return Read(NoUnstagedChangesCheck.Run);
+        return Read(static repository => NoUnstagedChangesCheck.Run(new RepositoryContents(repository)));
     }
 
     /// <summary>
@@ -164,7 +164,7 @@ public sealed class GitAssert
     /// </exception>
     public CheckResult NoTrackedIgnoredFiles()
     {
-        return Read(repository => NoTrackedIgnoredFilesCheck.Run(new RepositoryContents(repository, _repoPath)));
+        return Read(static repository => NoTrackedIgnoredFilesCheck.Run(new RepositoryContents(repository)));
     }
 
     /// <summary>
@@ -185,7 +185,7 @@ public sealed class GitAssert
     /// </exception>
     public CheckResult NoNameClashes()
     {
-        return Read(repository => NoNameClashesCheck.Run(new RepositoryContents(repository, _repoPath)));
+        return Read(static repository => NoNameClashesCheck.Run(new RepositoryContents(repository)));
     }
 
     /// <summary>
@@ -214,10 +214,15 @@ public sealed class GitAssert
     /// When <see cref="RunAllOptions.MustBeIgnored"/> lists a path, one more check runs before the others, and fails for
     /// each of its paths that Git does not ignore.
     /// </para>
+    /// <para>
+    /// When <see cref="RunAllOptions.Folders"/> names a folder, <see cref="NoUntrackedFiles"/>,
+    /// <see cref="NoUnstagedChanges"/> and <see cref="NoTrackedIgnoredFiles"/> look only there, and the message says so.
+    /// </para>
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
     /// <exception cref="ArgumentException">
-    /// <see cref="RunAllOptions.MustBeIgnored"/> holds a blank path.
+    /// <see cref="RunAllOptions.MustBeIgnored"/> holds a blank path, or <see cref="RunAllOptions.Folders"/> names a
+    /// folder that is neither on disk nor in the index.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// The repository cannot be read, as for <see cref="RunAll()"/>. That holds when every check is skipped too.
@@ -230,12 +235,11 @@ public sealed class GitAssert
         var start = Stopwatch.GetTimestamp();
         var run = Read(repository =>
         {
-            var contents = new RepositoryContents(repository, _repoPath);
-            var (results, skipped) = AllChecks.Run(contents, options);
-            return (results, skipped, contents.TrackedFileCount);
+            var contents = new RepositoryContents(repository);
+            return (Checks: AllChecks.Run(contents, options), contents.TrackedFileCount);
         });
 
-        return RunAllResult.Create(run.results, run.skipped, run.TrackedFileCount, Stopwatch.GetElapsedTime(start));
+        return RunAllResult.Create(run.Checks, run.TrackedFileCount, Stopwatch.GetElapsedTime(start));
     }
 
     /// <summary>

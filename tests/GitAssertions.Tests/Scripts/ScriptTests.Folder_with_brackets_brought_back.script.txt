@@ -1,0 +1,13 @@
+# Every bin folder is ignored, and a .gitignore in app/[id], a folder of pages in some web frameworks, brings the bin in
+# it back. Somebody adds a page there and starts a repository of its own in lib. Git lists both.
+# libgit2 throws the "!" rule away (https://github.com/libgit2/libgit2/issues/7284), and it takes [id] for a wildcard, so
+# on its own it would list neither.
+git init
+echo bin/ .gitignore
+echo !bin/ app/[id]/.gitignore
+echo page app/[id]/bin/page.tsx
+git add .gitignore app
+git commit -m "Add a page"
+echo draft app/[id]/bin/draft.tsx
+git init app/[id]/bin/lib
+echo code app/[id]/bin/lib/a.ts

@@ -1,0 +1,12 @@
+﻿IsHealthy: True
+Results (5):
+  NoUnstagedChanges: IsHealthy True, Files (0):
+  NoConflicts: IsHealthy True, Files (0):
+  NoOperationInProgress: IsHealthy True, Files (0):
+  NoTrackedIgnoredFiles: IsHealthy True, Files (0):
+  NoNameClashes: IsHealthy True, Files (0):
+Failures (0):
+Message:
+All Git checks passed.
+Skipped: NoUntrackedFiles.
+Only in src/Billing/, tests/ and directly in the folders above: NoUnstagedChanges, NoTrackedIgnoredFiles.

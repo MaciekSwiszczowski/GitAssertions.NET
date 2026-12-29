@@ -1,7 +1,7 @@
+using GitAssertions.IgnoreRules;
 using GitAssertions.Tests.Infrastructure;
-using GitAssertions.WorkingTree;
 
-namespace GitAssertions.Tests.WorkingTree;
+namespace GitAssertions.Tests.IgnoreRules;
 
 /// <summary>
 /// Lets git judge how <see cref="GitAssert.NoUntrackedFiles"/> and <see cref="GitAssert.NoTrackedIgnoredFiles"/> read

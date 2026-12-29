@@ -2,7 +2,7 @@ using CsCheck;
 
 using GitAssertions.Tests.Infrastructure;
 
-namespace GitAssertions.Tests.WorkingTree;
+namespace GitAssertions.Tests.IgnoreRules;
 
 /// <summary>
 /// Looks for a typing error in a <c>.gitignore</c> file that git reads in one way and the checks in another, such as

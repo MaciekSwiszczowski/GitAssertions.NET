@@ -1,6 +1,6 @@
 using GitAssertions.Tests.Infrastructure;
 
-namespace GitAssertions.Tests.WorkingTree;
+namespace GitAssertions.Tests.IgnoreRules;
 
 /// <summary>
 /// The long run of <see cref="RandomIgnoreRulesTests"/>: 2,000 random sets of ignore rules instead of 40, with git as

@@ -1,4 +1,5 @@
 using BenchmarkDotNet.Attributes;
+using BenchmarkDotNet.Engines;
 
 namespace GitAssertions.Benchmarks;
 
@@ -9,7 +10,9 @@ namespace GitAssertions.Benchmarks;
 /// the <c>!</c> rules that libgit2 drops and git keeps.
 /// </summary>
 [MemoryDiagnoser]
-[MaxIterationCount(BenchmarkRepositories.MaxIterations)]
+[MedianColumn]
+[SimpleJob(
+    RunStrategy.Monitoring, warmupCount: Repetitions.WarmUp, iterationCount: Repetitions.Measured, id: "WarmedUp")]
 public class NegatedRuleBenchmarks
 {
     private GitAssert _git = null!;

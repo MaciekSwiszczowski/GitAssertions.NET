@@ -1,4 +1,5 @@
 using BenchmarkDotNet.Attributes;
+using BenchmarkDotNet.Engines;
 
 namespace GitAssertions.Benchmarks;
 
@@ -14,7 +15,9 @@ namespace GitAssertions.Benchmarks;
 /// </para>
 /// </remarks>
 [MemoryDiagnoser]
-[MaxIterationCount(BenchmarkRepositories.MaxIterations)]
+[MedianColumn]
+[SimpleJob(
+    RunStrategy.Monitoring, warmupCount: Repetitions.WarmUp, iterationCount: Repetitions.Measured, id: "WarmedUp")]
 public class ParallelRunAllBenchmarks
 {
     private const int Calls = 8;

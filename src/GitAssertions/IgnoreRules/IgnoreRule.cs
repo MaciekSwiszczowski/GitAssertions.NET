@@ -1,14 +1,14 @@
 using System.Buffers;
 using System.Text;
 
-namespace GitAssertions.WorkingTree;
+namespace GitAssertions.IgnoreRules;
 
 /// <summary>
 /// One rule of a <c>.gitignore</c> file: <c>[Bb]in/</c>, or <c>!/tools/bin/</c>, which takes something back from an
 /// earlier rule. A line of the file is not always a rule: it can be a comment, or empty (<see cref="Parse"/>).
 /// <para>
-/// Only <see cref="DroppedIgnoreRules"/> uses it, to repair how libgit2 reads such files. Delete the two together, and
-/// <see cref="MistypedPattern"/> with them.
+/// <see cref="IgnoreFiles"/> reads the rules, for <see cref="DroppedIgnoreRules"/>, which repairs how libgit2 reads
+/// them, and for <see cref="PossibleIgnoreRules"/>.
 /// </para>
 /// </summary>
 /// <param name="Pattern">
@@ -40,7 +40,7 @@ internal sealed record IgnoreRule(string Pattern, bool IsNegated, bool IsMisread
         // "!" rule, and bringing the folder back would hide that Git still ignores it.
         var isNegated = line.StartsWith('!');
         var pattern = isNegated ? line[1..] : line;
-        if (MistypedPattern.ReadByLibGit2(pattern) is { } misread)
+        if (MistypedIgnoreRule.ReadByLibGit2(pattern) is { } misread)
         {
             // Not null for an empty one: a "\" alone on its line still makes libgit2 lose the rule in the next line.
             return new IgnoreRule(MatchesNothing(misread) ? string.Empty : misread, isNegated, IsMisread: true);

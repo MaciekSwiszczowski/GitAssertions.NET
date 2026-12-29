@@ -1,0 +1,8 @@
+# A tool writes a .gitignore with the rule * into the folder of its reports, so that Git leaves the folder alone. The
+# rule matches the new .gitignore too, so nobody sees it in git status. But summary.txt was committed before, and Git
+# lists it as a tracked file that a rule matches.
+git init
+echo totals reports/summary.txt
+git add reports/summary.txt
+git commit -m "Add the summary"
+echo * reports/.gitignore

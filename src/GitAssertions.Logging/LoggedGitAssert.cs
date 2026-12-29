@@ -47,7 +47,8 @@ public static class LoggedGitAssert
     /// <param name="options">What to do differently, such as the checks to skip.</param>
     /// <exception cref="ArgumentException">
     /// <paramref name="repoPath"/> is null or blank, which is not logged, because there is no run yet. Or it holds no
-    /// Git repository, or a bare one, or <see cref="RunAllOptions.MustBeIgnored"/> holds a blank path.
+    /// Git repository, or a bare one, or <see cref="RunAllOptions.MustBeIgnored"/> holds a blank path, or
+    /// <see cref="RunAllOptions.Folders"/> names a folder that the repository does not have.
     /// </exception>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is null. This is not logged either.</exception>
     /// <exception cref="InvalidOperationException">The repository cannot be read.</exception>

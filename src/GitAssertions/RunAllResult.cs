@@ -1,3 +1,4 @@
+using GitAssertions.Checks;
 using GitAssertions.FailureMessages;
 
 namespace GitAssertions;
@@ -46,6 +47,10 @@ public sealed class RunAllResult
     /// When checks were skipped, the second line names them, healthy or not: <c>Skipped: NoConflicts.</c>. When all of
     /// them were, the first line is <c>No Git checks ran.</c>.
     /// </para>
+    /// <para>
+    /// When <see cref="RunAllOptions.Folders"/> limited the run, the next line names the folders and the checks that
+    /// looked only there, healthy or not.
+    /// </para>
     /// </summary>
     public string Message { get; }
 
@@ -63,21 +68,16 @@ public sealed class RunAllResult
     public TimeSpan Duration { get; }
 
     /// <summary>
-    /// Builds the result from the result of each check that ran, in the order they ran, the checks that were skipped,
-    /// in the order they would have run, and the two numbers about the run.
+    /// Builds the result from what the checks did, and the two numbers about the run.
     /// </summary>
-    internal static RunAllResult Create(
-        IReadOnlyList<CheckResult> results,
-        IReadOnlyList<GitCheck> skipped,
-        int trackedFileCount,
-        TimeSpan duration)
+    internal static RunAllResult Create(ChecksRun run, int trackedFileCount, TimeSpan duration)
     {
         // Both lists are copies, so a later change of the caller's list does not reach the result. They are typed as
         // the read-only interface, so the collection expression builds a list that cannot be cast back and edited, as
         // an array or a List<T> assigned here could be.
-        IReadOnlyList<CheckResult> failures = [.. results.Where(static result => !result.IsHealthy)];
+        IReadOnlyList<CheckResult> failures = [.. run.Results.Where(static result => !result.IsHealthy)];
 
-        var message = RunAllMessage.Format(results.Count, failures, skipped);
-        return new RunAllResult([.. results], failures, message, trackedFileCount, duration);
+        var message = RunAllMessage.Format(run.Results.Count, failures, run.Skipped, run.Folders, run.Limited);
+        return new RunAllResult([.. run.Results], failures, message, trackedFileCount, duration);
     }
 }

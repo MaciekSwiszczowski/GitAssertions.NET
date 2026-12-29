@@ -1,0 +1,26 @@
+﻿IsHealthy: False
+Results (6):
+  NoUntrackedFiles: IsHealthy True, Files (0):
+  NoUnstagedChanges: IsHealthy True, Files (0):
+  NoConflicts: IsHealthy False, Files (1):
+    src/Shipping/Parcel.cs
+  NoOperationInProgress: IsHealthy False, Files (0):
+  NoTrackedIgnoredFiles: IsHealthy True, Files (0):
+  NoNameClashes: IsHealthy True, Files (0):
+Failures (2):
+  NoConflicts
+  NoOperationInProgress
+Message:
+2 of 6 Git checks failed.
+Only in src/Billing/ and directly in the folders above: NoUntrackedFiles, NoUnstagedChanges, NoTrackedIgnoredFiles.
+
+NoConflicts: 1 file has unresolved conflicts.
+  conflicted: src/Shipping/Parcel.cs
+Fix: resolve the conflicts in each file, then run:
+  git add -- :/src/Shipping/Parcel.cs
+
+NoOperationInProgress: a merge is in progress.
+Fix: once any conflicts are resolved and staged, run:
+  git merge --continue
+Or abort it:
+  git merge --abort
