@@ -52,23 +52,9 @@ internal sealed class TrackedNames
         var namesBySpan = names.GetAlternateLookup<ReadOnlySpan<char>>();
         foreach (var path in trackedPaths)
         {
-            // From the file up to the topmost folder, each without its slash.
-            var name = path.AsSpan();
-            while (!name.IsEmpty)
+            if (!TryAddWithFolders(path, namesBySpan))
             {
-                if (namesBySpan.TryGetValue(name, out var known))
-                {
-                    if (!name.SequenceEqual(known))
-                    {
-                        return true;
-                    }
-
-                    // The folders above a name that is there already are there too.
-                    break;
-                }
-
-                names.Add(name.Length == path.Length ? path.Value : name.ToString());
-                name = name[..Math.Max(name.LastIndexOf('/'), 0)];
+                return true;
             }
         }
 
@@ -113,5 +99,27 @@ internal sealed class TrackedNames
     public bool HasOneSpelling(GitPath path)
     {
         return _spellings[path.WithoutSlash.Value].Count() == 1;
+    }
+
+    /// <summary>
+    /// Adds the file and the folders above it to <paramref name="names"/>, each without its slash. False when one of
+    /// them is there already in another letter case.
+    /// </summary>
+    private static bool TryAddWithFolders(GitPath file, HashSet<string>.AlternateLookup<ReadOnlySpan<char>> names)
+    {
+        var name = file.AsSpan();
+        while (!name.IsEmpty)
+        {
+            if (names.TryGetValue(name, out var known))
+            {
+                // The folders above a name that is there already are there too, so there is nothing more to add.
+                return name.SequenceEqual(known);
+            }
+
+            names.Set.Add(name.Length == file.Length ? file.Value : name.ToString());
+            name = name[..Math.Max(name.LastIndexOf('/'), 0)];
+        }
+
+        return true;
     }
 }

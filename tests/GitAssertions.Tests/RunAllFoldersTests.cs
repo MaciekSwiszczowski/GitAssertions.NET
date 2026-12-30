@@ -10,7 +10,7 @@ namespace GitAssertions.Tests;
 /// <remarks>
 /// The tests of what RunAll reports end in a snapshot, and the others are value tests, as in <see cref="RunAllTests"/>.
 /// That the limited checks find all there is to find in a folder is tried with random rules and folders in
-/// <see cref="WorkingTree.CheckedFoldersTests"/>.
+/// <see cref="WorkingTree.CheckedFoldersManualTests"/>.
 /// </remarks>
 public sealed class RunAllFoldersTests
 {
@@ -177,7 +177,7 @@ public sealed class RunAllFoldersTests
     //          Windows, from the wrong place, as a file, or as a folder of a repository that is only cloned into this one.
     // Behavior: The checks would look at nothing there and pass, so RunAll refuses. It does so also when it skips every
     //           check that the option limits.
-    // Assertion: An ArgumentException whose message quotes the folder, with a slash at its end.
+    // Assertion: An ArgumentException whose message quotes the folder, with a slash at its end, and says how to write one.
     [Theory(Timeout = TestTimeouts.DefaultMilliseconds)]
     [InlineData("src/Biling/", "\"src/Biling/\"")]
     [InlineData(@"src\Billing", "\"src\\Billing/\"")]
@@ -199,7 +199,9 @@ public sealed class RunAllFoldersTests
         var options = new RunAllOptions { Folders = [OwnFolder, folder], Skip = Enum.GetValues<GitCheck>() };
 
         // Assert
-        Should.Throw<ArgumentException>(() => git.RunAll(options)).Message.ShouldContain(quoted);
+        var message = Should.Throw<ArgumentException>(() => git.RunAll(options)).Message;
+        message.ShouldContain(quoted);
+        message.ShouldContain("Write the path from the root of the repository, with a / between the names");
     }
 
     // Trigger: A test author prints how many files the repository tracks, and names one folder of it.

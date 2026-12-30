@@ -128,6 +128,8 @@ internal static class FailureMessage
             FindingKind.Deleted => "deleted",
             FindingKind.Conflicted => "conflicted",
             FindingKind.IntentToAdd => "new (intent to add)",
+
+            // Stryker disable once String: every kind has its words, so nothing gets here.
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "This kind has no words yet."),
         };
     }

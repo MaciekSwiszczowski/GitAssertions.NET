@@ -1,35 +1,46 @@
-using CsCheck;
-
 using GitAssertions.WorkingTree;
 
 namespace GitAssertions.Tests.WorkingTree;
 
 /// <summary>
-/// Compares the two ways in which <see cref="TrackedNames"/> looks for names that differ only in letter case. The check
-/// NoNameClashes asks the quick one first, <see cref="TrackedNames.HaveClash"/>, and the thorough one,
-/// <see cref="TrackedNames.FindClashes"/>, only when the quick one says that there is a clash. So a clash that the quick
-/// one overlooks is never reported.
+/// Pins when <see cref="TrackedNames.HaveClash"/> finds tracked names that differ only in letter case. The check
+/// NoNameClashes asks it first, and passes at once on a no, so a clash that it overlooks is never reported.
+/// <see cref="TrackedNamesManualTests"/> compares it with the thorough search on random names.
 /// </summary>
 public sealed class TrackedNamesTests
 {
-    /// <summary>
-    /// Any path of up to three names. There are few names to choose from, so that the paths of a list often meet in one
-    /// folder, in the same letter case or in another.
-    /// </summary>
-    private static readonly Gen<GitPath> AnyPath =
-        Gen.OneOf("a", "b", "A", "é", "É").Array[1, 3].Select(static names => new GitPath(string.Join('/', names)));
-
-    // Trigger: A repository tracks any files, and some names may differ only in letter case, in one folder or in several.
-    // Behavior: The quick look finds a clash exactly when the thorough one does.
-    // Assertion: The two agree on 10,000 random lists of paths. A failure prints the shortest list found on which they
-    //            differ.
-    [Fact]
-    public void HaveClash_AnyTrackedPaths_AgreesWithFindClashes()
+    // Trigger: A repository tracks files whose names, or the names of whose folders, differ only in letter case.
+    // Behavior: That is a clash, at any depth, also between a file and a folder, and after names that do not clash.
+    // Assertion: The answer is yes in every row.
+    [Theory]
+    [InlineData("Notes.txt", "notes.txt")]
+    [InlineData("src/a.txt", "src/b.txt", "Src/c.txt")]
+    [InlineData("src/lib/a.txt", "src/Lib/b.txt")]
+    [InlineData("Src/lib/a.txt", "src/lib/b.txt")]
+    [InlineData("notes", "Notes/a.txt")]
+    public void HaveClash_NamesDifferOnlyInLetterCase_IsTrue(params string[] trackedPaths)
     {
+        // Act
+        var haveClash = TrackedNames.HaveClash([.. trackedPaths.Select(static path => new GitPath(path))]);
+
         // Assert
-        AnyPath.Array[1, 8].Sample(
-            static paths => TrackedNames.HaveClash(paths).ShouldBe(new TrackedNames(paths).FindClashes().Any()),
-            iter: 10_000,
-            threads: 1);
+        haveClash.ShouldBeTrue();
+    }
+
+    // Trigger: A repository tracks files that share folders, or that have one name in different folders, or a file that
+    //          is in the index more than once because of a conflict.
+    // Behavior: A name that comes again in the same letter case is no clash, and neither is one in another folder.
+    // Assertion: The answer is no in every row.
+    [Theory]
+    [InlineData("src/a.txt", "src/b.txt", "src/lib/c.txt")]
+    [InlineData("src/Notes.txt", "lib/notes.txt")]
+    [InlineData("a.txt", "a.txt")]
+    public void HaveClash_NoNameInTwoLetterCases_IsFalse(params string[] trackedPaths)
+    {
+        // Act
+        var haveClash = TrackedNames.HaveClash([.. trackedPaths.Select(static path => new GitPath(path))]);
+
+        // Assert
+        haveClash.ShouldBeFalse();
     }
 }

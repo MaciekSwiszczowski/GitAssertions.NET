@@ -904,9 +904,9 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
 
     libgit2 takes the root itself for a folder that `*/` ignores, and with it every file directly in it. The same happens with `**/`, `/*/` and `/**/`. Files in subfolders are reported correctly, and so are tracked files that a rule ignores.
   - **What changes.** Spec first: "Ignore rules" gets this as one more difference between libgit2 and Git. When the root `.gitignore` holds such a rule, the library asks libgit2 by path about each file directly in the root that the walk left out. Asked by path, libgit2 does not match a folder rule with a file in the root. This is read from its code and not tried out yet. A repository without such a rule keeps its speed.
-  - **Proof.** A script scenario for `*/` with `!src/`, and snapshot tests for the other three forms. `IgnoreRuleSetGenerator` leaves such rules out today (`IgnoresEveryFolder`). That exception goes, and `UntrackedFilesTests` still passes. The tree of the random tests, `IgnoreRulesTree`, gets an untracked file in the root. `RandomIgnoreRulesTests` then fails without the change and passes with it, because its rules hold such a rule already.
+  - **Proof.** A script scenario for `*/` with `!src/`, and snapshot tests for the other three forms. `IgnoreRuleSetGenerator` leaves such rules out today (`IgnoresEveryFolder`). That exception goes, and `UntrackedFilesManualTests` still passes. The tree of the random tests, `IgnoreRulesTree`, gets an untracked file in the root. `RandomIgnoreRulesTests` then fails without the change and passes with it, because its rules hold such a rule already.
 - [ ] **T9.55 The random tests of ignore rules try more kinds of names and files (after T9.52, T9.53 and T9.54).** They can then find a difference from Git that needs a name, a file or a mix of rules that they never write today.
-  - **What is wrong.** The random tests write rules into the `.gitignore` files of one small repository, the `IgnoreRulesTree`, and compare the checks with Git, or a fast way with a slow one. The rules change with each try, but always speak about the same 14 folders and three file names. More time then brings little: a full minute of `UntrackedFilesTests`, 6,023 sets of rules, found nothing that its usual 4 seconds had not.
+  - **What is wrong.** The random tests write rules into the `.gitignore` files of one small repository, the `IgnoreRulesTree`, and compare the checks with Git, or a fast way with a slow one. The rules change with each try, but always speak about the same 14 folders and three file names. More time then brings little: a full minute of `UntrackedFilesManualTests`, 6,023 sets of rules, found nothing that its usual 4 seconds had not.
 
     A gap in the tree also hides errors. The tests with Git as the judge write a rule such as `*/` into the root file in 2 of the 40 sets of a plain run, and in 78 of the 2,000 of the long run. They never found T9.54, because no untracked file lies in the root of the tree. With one there, the rule `*/` alone is enough to fail.
   - **What changes.** Only test code.
@@ -935,7 +935,16 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
   - **Proof.**
     - For each new kind of name and rule, an error is planted in the library that only this kind can show, and a random test turns red.
     - The long run ends without a difference on Windows and on WSL. Each difference found on the way has a script scenario or a C# test, and a task of its own unless the fix is a line or two.
-    - A plain run takes no longer than before: `UntrackedFilesTests` still searches for 4 seconds.
+    - A plain run takes no longer than before, and `UntrackedFilesManualTests` still searches for 4 seconds.
+- [x] **T9.56 Sweep.** The same checks as in T9.48, over the code written since then, without a Codex review: a Release build, `dotnet format`, JetBrains' inspections, a search for things that later tasks had left behind, and Stryker.NET 5.2.0.
+  - **Fixed.**
+    - The documentation of `RunAllResult.Results` left out NoNameClashes, and the specification did not say that the line with the folders of a limited run counts toward the limit of the `RunAll` message.
+    - `SplitIgnoreRule` returned early for a rule with no name in it, such as `//`. The code after it gives the same answer, so the early return is gone.
+    - The inspections gave 29 warnings, none of them about a bug. The code is clearer now, or a comment says why it is right.
+  - **Stryker.** It ran on the 42 library files changed since T9.48. Of 866 mutants 5 survived, and 11 were in code that no test ran. New tests catch 13 of the 16, one went with the early return, and one with a `break` in `TrackedNames.HaveClash` that only saved time and is a `return` with the answer now. The last has a `// Stryker disable` comment with the reason.
+  - **Property tests run by hand.** They try other input in every run, so a plain run could fail on a change that has nothing to do with it. They are explicit now, in classes whose names end in `ManualTests`, and the README has the command. Stryker leaves those classes out. One mutant had only a property test recorded as catching it, and a plain test catches it now.
+  - **A property test that failed for no reason.** `PossibleIgnoreRulesTests` said once that the rule `/bin/` ignores `src/bin/a.txt`. The test kept one repository open while it wrote one set of rules after the other, and libgit2 can keep the old rules when a `.gitignore` gets new ones of the same length right after. In a trial an open repository gave the old answer 123 times of 200, and one opened after the change never did. Three of the property tests kept one open, and now open it again for each set. The library opens the repository for each call, so it is not affected.
+  - **Responsibility.** No class took on a second one.
 
 ## Phase 11: Performance
 

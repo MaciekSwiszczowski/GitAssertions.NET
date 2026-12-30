@@ -27,6 +27,7 @@ internal sealed record RunLogEntry
     private static readonly string LibraryVersion = typeof(GitAssert).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
 
+    // ReSharper disable UnusedAutoPropertyAccessor.Global - the JSON serializer reads the properties
     public required DateTimeOffset Time { get; init; }
 
     public required string Event { get; init; }
@@ -60,6 +61,7 @@ internal sealed record RunLogEntry
 
     /// <summary>The exception with its stack trace, one item for each line.</summary>
     public IReadOnlyList<string>? Exception { get; init; }
+    // ReSharper restore UnusedAutoPropertyAccessor.Global
 
     public static RunLogEntry Started(string repo)
     {

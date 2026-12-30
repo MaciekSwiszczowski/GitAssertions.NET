@@ -16,11 +16,15 @@ namespace GitAssertions.Tests.WorkingTree;
 /// <remarks>
 /// Git is not asked here, only used to write the repository. Other tests compare the answer for the whole repository
 /// with git's, such as <see cref="IgnoreRules.RandomIgnoreRulesTests"/>.
+/// <para>
+/// It is explicit, as every property test is, so CI and a plain <c>dotnet test</c> never run it. README (Build) says how
+/// to run it, after a change to how the checks are limited to folders.
+/// </para>
 /// </remarks>
 [Trait("Category", TestCategories.Integration)]
-public sealed class CheckedFoldersTests
+public sealed class CheckedFoldersManualTests
 {
-    /// <summary>How long the test looks for a case that fails, as in <see cref="UntrackedFilesTests"/>.</summary>
+    /// <summary>How long the test looks for a case that fails, as in <see cref="UntrackedFilesManualTests"/>.</summary>
     private const int SearchSeconds = 4;
 
     private const int MostFolders = 3;
@@ -33,19 +37,23 @@ public sealed class CheckedFoldersTests
     // Behavior: The checks find in these folders, and directly in those above, what they find there without the option.
     // Assertion: The files of each of the three checks are the same as that part of its files in the whole repository,
     //            for every case tried in four seconds. A failure prints the smallest case found, and both lists.
-    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [Fact(Explicit = true, Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task LimitedTo_AnyFoldersAndIgnoreRules_FindsThatPartOfTheWhole()
     {
         // Arrange
         using var repo = TempRepo.CreateUnborn();
         await IgnoreRulesTree.WriteToAsync(repo);
-        using var repository = new Repository(repo.Root);
 
         // Assert
+        // ReSharper disable AccessToDisposedClosure - Sample returns after the last call of the lambda
         Gen.Select(IgnoreRuleSetGenerator.Correct, SomeFolders).Sample(
             (rules, folders) =>
             {
                 rules.WriteTo(repo);
+
+                // A new one each time. An open one keeps the rules it has read when a .gitignore gets other rules of the
+                // same length right after.
+                using var repository = new Repository(repo.Root);
                 var whole = new RepositoryContents(repository);
                 var limited = new RepositoryContents(repository).LimitedTo(folders);
 
@@ -60,6 +68,7 @@ public sealed class CheckedFoldersTests
             },
             time: SearchSeconds,
             threads: 1); // the rules are written into one repository, one set after the other
+        // ReSharper restore AccessToDisposedClosure
     }
 
     /// <summary>

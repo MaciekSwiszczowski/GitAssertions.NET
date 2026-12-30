@@ -100,13 +100,14 @@ public sealed class LoggedGitAssertTests
         using var logFolder = TemporaryDirectory.Create();
         using var repo = TempRepo.Create();
         var root = repo.Root;
+        string log = logFolder;
 
         // Act
         Parallel.For(
             0,
             ParallelRunCount,
             new ParallelOptions { CancellationToken = TestContext.Current.CancellationToken },
-            _ => LoggedGitAssert.RunAll(root, new RunAllOptions(), logFolder));
+            _ => LoggedGitAssert.RunAll(root, new RunAllOptions(), log));
 
         // Assert
         var runs = ReadEntries(logFolder).GroupBy(static entry => Text(entry, "RunId")).ToList();

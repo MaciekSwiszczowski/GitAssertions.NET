@@ -10,8 +10,8 @@ namespace GitAssertions.Tests.Checks;
 /// <remarks>
 /// Every test ends in a snapshot (<see cref="CheckResultSnapshot"/>) and asserts nothing else. The healthy scenarios
 /// share NoNameClashes.IsHealthy.verified.txt. The names are put into the index only
-/// (<see cref="TempRepo.TrackAsync"/>), because a disk on Windows cannot hold them. The check never reads the disk, so the tests are the same on every
-/// system. That the offered commands work is pinned by NameClashCommandsTests.
+/// (<see cref="TempRepo.TrackAsync"/>), because a disk on Windows cannot hold them. The check never reads the disk, so
+/// the tests are the same on every system. That the offered commands work is pinned by NameClashCommandsTests.
 /// </remarks>
 public sealed class NoNameClashesTests
 {

@@ -49,6 +49,26 @@ public sealed class GitPathComparerTests
         result.ShouldBeFalse();
     }
 
+    // Trigger: A developer of the library compares a path with one that may be missing. IEqualityComparer allows a null.
+    // Behavior: A missing path is no file, so it is the same only as another missing one. Nothing is thrown.
+    // Assertion: No for a path and a null, whichever comes first, and yes for two nulls.
+    [Theory]
+    [InlineData("README.md", null, false)]
+    [InlineData(null, "README.md", false)]
+    [InlineData(null, null, true)]
+    public void Equals_PathIsNull_IsTheSameOnlyAsAnotherNull(string? name, string? otherName, bool areSame)
+    {
+        // Arrange
+        var path = name is null ? null : new GitPath(name);
+        var otherPath = otherName is null ? null : new GitPath(otherName);
+
+        // Act
+        var result = GitPathComparer.ByCase.Equals(path, otherPath);
+
+        // Assert
+        result.ShouldBe(areSame);
+    }
+
     // Trigger: A repository holds a submodule in lib/, and a check asks which paths belong to it.
     // Behavior: Every path below the folder does, and the folder itself. Letter case counts only where Git says so.
     // Assertion: The answer in each row; no for a name that only starts like the folder, and for a folder above it.

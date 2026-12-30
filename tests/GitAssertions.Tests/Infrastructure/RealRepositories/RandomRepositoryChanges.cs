@@ -146,7 +146,8 @@ internal sealed class RandomRepositoryChanges
         // A rule with a slash before its end is about one place, and any other about every folder below its file.
         if (!name.TrimEnd('/').Contains('/', StringComparison.Ordinal) && _random.Next(2) == 0)
         {
-            string[] below = [.. _folders.Where(any => folder.Length == 0 || any.StartsWith($"{folder}/", StringComparison.Ordinal))];
+            var start = folder.Length == 0 ? string.Empty : $"{folder}/";
+            string[] below = [.. _folders.Where(any => any.StartsWith(start, StringComparison.Ordinal))];
             folder = below.Length > 0 ? Any(below) : folder;
         }
 

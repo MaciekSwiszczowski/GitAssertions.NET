@@ -1,8 +1,5 @@
-using CsCheck;
-
 using GitAssertions.IgnoreRules;
 using GitAssertions.Tests.Infrastructure;
-using GitAssertions.WorkingTree;
 
 using LibGit2Sharp;
 
@@ -11,45 +8,12 @@ namespace GitAssertions.Tests.IgnoreRules;
 /// <summary>
 /// Tests <see cref="PossibleIgnoreRules"/>, which tells NoTrackedIgnoredFiles by the names alone which tracked files no
 /// ignore rule can match. The check never looks at those files again. So the class may say too often that a rule may
-/// match, which only costs time, but a wrong no would hide an ignored file.
+/// match, which only costs time, but a wrong no would hide an ignored file. <see cref="PossibleIgnoreRulesManualTests"/>
+/// looks for a wrong no with random rules.
 /// </summary>
 [Trait("Category", TestCategories.Integration)]
 public sealed class PossibleIgnoreRulesTests
 {
-    /// <summary>How long the test looks for rules that fail, as in <see cref="WorkingTree.UntrackedFilesTests"/>.</summary>
-    private const int SearchSeconds = 4;
-
-    // Trigger: A repository's .gitignore files hold any rules, with wildcards, "!" rules, and one file below another.
-    // Behavior: A file that libgit2 takes for ignored, with the "!" rules it drops given back, is one that a rule may
-    //           ignore.
-    // Assertion: No file is missed for any set of rules tried in four seconds. A failure prints the smallest set found,
-    //            and the files.
-    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
-    public async Task MayIgnore_AnyIgnoreRules_IsTrueForEveryIgnoredFile()
-    {
-        // Arrange
-        using var repo = TempRepo.CreateUnborn();
-        await IgnoreRulesTree.WriteToAsync(repo);
-        using var repository = new Repository(repo.Root);
-        var trackedPaths = new RepositoryContents(repository).TrackedPaths;
-
-        // Assert
-        IgnoreRuleSetGenerator.Correct.Sample(
-            rules =>
-            {
-                rules.WriteTo(repo);
-                var files = new IgnoreFiles(repo.Root);
-                var possibleRules = PossibleIgnoreRules.Read(repository, files, trackedPaths);
-                repository.Ignore.ResetAllTemporaryRules();
-                DroppedIgnoreRules.Read(files, trackedPaths).GiveBack(repository);
-                var ignoredFolders = new IgnoredFolders(repository);
-                trackedPaths.Where(path => ignoredFolders.IsIgnored(path) && !possibleRules.MayIgnore(path))
-                    .ShouldBeEmpty();
-            },
-            time: SearchSeconds,
-            threads: 1); // the sets are written into one repository, one after the other
-    }
-
     // Trigger: The root .gitignore holds one rule, written in a way that few people use, and Git ignores the path by it.
     // Behavior: The rule may ignore the path, also where the class does not know what each character of it means.
     // Assertion: The answer is yes in every row, as that of "git check-ignore --no-index" is.
@@ -100,6 +64,21 @@ public sealed class PossibleIgnoreRulesTests
         mayIgnore.ShouldBeTrue();
     }
 
+    // Trigger: One rule ignores every .txt file, and a "!" rule takes back those whose name is one digit, written as
+    //          [[:digit:]]. The path is a.txt.
+    // Behavior: The class does not know which names such a bracket matches, so the rule does not count as one that brings
+    //           the file back.
+    // Assertion: The answer is yes, as that of "git check-ignore --no-index" is.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public void MayIgnore_NegatedRuleWithABracketTheClassCannotRead_IsTrue()
+    {
+        // Act
+        var mayIgnore = MayIgnore(["*.txt", "![[:digit:]].txt"], "a.txt");
+
+        // Assert
+        mayIgnore.ShouldBeTrue();
+    }
+
     // Trigger: The root .gitignore holds rules that look like the path, or that ignore it and then take it back.
     // Behavior: No rule can ignore the path, so the check does not have to ask libgit2, which takes far longer.
     // Assertion: The answer is no in every row.
@@ -114,6 +93,8 @@ public sealed class PossibleIgnoreRulesTests
     [InlineData("tools/bin/a.txt", "bin/", "!/tools/bin/")]
     [InlineData("tools/Bin/a.txt", "[Bb]in/", "!/tools/[Bb]in/")]
     [InlineData("a/b/c/d.txt", "*.txt", "!a/**")]
+    [InlineData("a.txt", "//")] // no name at all, which matches nothing
+    [InlineData("src/a.txt", "!lib/[[:alpha:]].txt")] // takes back, and never ignores
     public void MayIgnore_RulesThatDoNotIgnoreThePath_IsFalse(string path, params string[] rules)
     {
         // Act

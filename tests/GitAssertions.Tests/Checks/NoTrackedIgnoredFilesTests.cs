@@ -254,6 +254,29 @@ public sealed class NoTrackedIgnoredFilesTests
         await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
     }
 
+    // Trigger: On Windows, where Git ignores letter case, a repository ignores every bin or Bin folder but brings
+    //          /tools/bin/ back, and tracks a file in the folder, which is called tools/Bin.
+    // Behavior: The rule brings the folder back in any letter case, so its file is not ignored, and the check passes.
+    // Assertion: The shared healthy snapshot: a healthy result with no files.
+    [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
+    public async Task NoTrackedIgnoredFiles_FolderBroughtBackInOtherLetterCase_IsHealthy()
+    {
+        // Arrange
+        // Git ignores letter case where core.ignorecase says so, which git init sets by the file system:
+        // https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreignoreCase
+        // libgit2 throws the second rule away: https://github.com/libgit2/libgit2/issues/7284
+        using var repo = TempRepo.Create();
+        repo.Repo.Config.Set("core.ignorecase", true);
+        repo.AddFile("tools/Bin/run.txt").Stage("tools/Bin/run.txt").Commit("Add a tool");
+        IgnoreAfterTheFact(repo, "[Bb]in/", "!/tools/bin/");
+
+        // Act
+        var result = BothWays.Run(repo.Root, static git => git.NoTrackedIgnoredFiles());
+
+        // Assert
+        await CheckResultSnapshot.VerifyHealthy(nameof(GitAssert.NoTrackedIgnoredFiles), result);
+    }
+
     // Trigger: A repository ignores every bin or Bin folder but brings tools/bin back, and tracks tools/bin/run.txt. An
     //          agent deletes that file from the disk and does not stage the delete.
     // Behavior: The index still holds the file, and no rule ignores it, so the check passes. The delete is the

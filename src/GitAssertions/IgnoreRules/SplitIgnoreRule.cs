@@ -33,8 +33,8 @@ internal sealed class SplitIgnoreRule
     public bool IsTied { get; }
 
     /// <summary>
-    /// Splits <paramref name="rule"/>. Null for one that cannot matter: it matches nothing, or it is a <c>!</c> rule
-    /// that this class cannot read.
+    /// Splits <paramref name="rule"/>. Null for a <c>!</c> rule that this class cannot read: it must not count as one
+    /// that brings a file back.
     /// </summary>
     public static SplitIgnoreRule? From(IgnoreRule rule)
     {
@@ -43,10 +43,6 @@ internal sealed class SplitIgnoreRule
         text = matchesFoldersOnly ? text[..^1] : text;
         var isTied = text.Contains('/');
         text = text.StartsWith('/') ? text[1..] : text;
-        if (text.IsEmpty)
-        {
-            return null;
-        }
 
         List<IgnoreRulePart> parts = [];
         foreach (var range in text.Split('/'))

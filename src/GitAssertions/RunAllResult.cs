@@ -26,8 +26,9 @@ public sealed class RunAllResult
 
     /// <summary>
     /// One result per check that ran, healthy ones included, in a fixed order: NoUntrackedFiles, NoUnstagedChanges,
-    /// NoConflicts, NoOperationInProgress, NoTrackedIgnoredFiles. A check that <see cref="RunAllOptions.Skip"/> lists
-    /// has no result. The check of <see cref="RunAllOptions.MustBeIgnored"/>, when it runs, comes before them all.
+    /// NoConflicts, NoOperationInProgress, NoTrackedIgnoredFiles, NoNameClashes. A check that
+    /// <see cref="RunAllOptions.Skip"/> lists has no result. The check of <see cref="RunAllOptions.MustBeIgnored"/>,
+    /// when it runs, comes before them all.
     /// </summary>
     public IReadOnlyList<CheckResult> Results { get; }
 
