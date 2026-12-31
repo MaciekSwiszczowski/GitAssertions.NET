@@ -92,7 +92,10 @@ internal sealed class FixStep
         return new FixStep(label, command: null, takesPaths: false, commandsFor: commandsFor);
     }
 
-    /// <summary>A command printed as given, with no paths: <c>git commit</c>, <c>git merge --abort</c>.</summary>
+    /// <summary>
+    /// A command printed as given, with no paths: <c>git commit</c>, <c>git bisect reset</c>. Never one that throws work
+    /// away, such as <c>git merge --abort</c>: <see cref="TextOnly"/> says that in words.
+    /// </summary>
     public static FixStep WithCommand(string label, string command)
     {
         return new FixStep(label, command, takesPaths: false);
@@ -103,8 +106,8 @@ internal sealed class FixStep
     /// <list type="bullet">
     /// <item>one that no single command does, such as
     /// <c>Or ignore them: add the paths to .gitignore.</c>;</item>
-    /// <item>one that cannot be undone, such as deleting untracked files. Never give it as a command: an agent told to
-    /// make the tests pass may run whichever line gets there fastest.</item>
+    /// <item>one that throws work away, such as deleting untracked files or aborting a merge. Never give it as a command:
+    /// an agent told to make the tests pass may run whichever line gets there fastest.</item>
     /// </list>
     /// </summary>
     /// <param name="text">The whole sentence.</param>

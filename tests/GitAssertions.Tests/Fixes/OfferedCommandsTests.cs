@@ -3,10 +3,15 @@ using GitAssertions.Tests.Infrastructure;
 namespace GitAssertions.Tests.Fixes;
 
 /// <summary>
-/// Pins that a command offered by a failure message does its work in a subfolder of the repository. Such a command,
-/// <c>git add -- :/src/a.cs</c> for example, is text that the reader of the message may paste into a terminal, open in
-/// any folder. Each test takes the command out of a real message, runs it as printed with real git in <c>src</c>, and
-/// asks git what is left to fix.
+/// Pins that a command offered by a failure message does its work. Such a command, <c>git add -- :/src/a.cs</c> for
+/// example, is only text to the library: the person or the agent who reads the message may paste it into a terminal.
+/// Each test here does the same. It takes the command out of a real message, runs it as printed with real git, and asks
+/// git for the result.
+/// <list type="bullet">
+/// <item>A command with paths runs in the subfolder <c>src</c>, because the terminal may be open in any folder.</item>
+/// <item>The command that finishes a merge, or another operation that stopped, has no path. It runs where git would open
+/// an editor for the commit message, because an agent has no terminal to close one in.</item>
+/// </list>
 /// </summary>
 /// <remarks>
 /// These are value tests, not snapshots: the check runs only to print the command, and the check tests pin its message.
@@ -17,6 +22,8 @@ namespace GitAssertions.Tests.Fixes;
 public sealed class OfferedCommandsTests
 {
     private const string Subfolder = "src";
+
+    private const string Feature = "feature";
 
     private static readonly string[] Paths =
     [
@@ -140,6 +147,40 @@ public sealed class OfferedCommandsTests
         output.ShouldBe($".gitignore:1:bin/\t:/bin/{Lf}");
     }
 
+    // Trigger: Git stops on a conflict. An agent resolves it, stages the file, and pastes the offered command.
+    // Behavior: Git finishes the operation with the message it has prepared for the commit, and opens no editor. The
+    //           editor of this repository fails at once, where a real one would keep the agent waiting. A cherry-pick
+    //           and a revert open an editor only in a terminal, and a test has none, so for these two the test shows
+    //           only that the command finishes them.
+    // Assertion: The last commit has the prepared message: the one given to git merge, the one of the commit that was
+    //            rebased or cherry-picked, or the one git writes for a revert.
+    [Theory(Timeout = TestTimeouts.DefaultMilliseconds)]
+    [InlineData("merge -m \"Bring feature in\" feature", "Bring feature in")]
+    [InlineData("rebase feature", "Change on main")]
+    [InlineData("cherry-pick feature", "Change on feature")]
+    [InlineData("revert feature", "Revert \"Change on feature\"")]
+    public async Task NoOperationInProgress_CommandRunAfterConflictIsResolved_FinishesWithoutAnEditor(
+        string stoppedCommand,
+        string preparedMessage)
+    {
+        // Arrange
+        using var repo = TempRepo.Create();
+        repo.Diverge(
+            Feature,
+            onFeature: static branch => branch.AddFile(TempRepo.InitialFile, $"feature{Lf}").Stage(TempRepo.InitialFile),
+            onMain: static branch => branch.AddFile(TempRepo.InitialFile, $"main{Lf}").Stage(TempRepo.InitialFile));
+        await RunLineAsync(repo.Root, stoppedCommand);
+        repo.AddFile(TempRepo.InitialFile, $"resolved{Lf}").Stage(TempRepo.InitialFile);
+        await repo.GitAsync("config", "core.editor", "false");
+        var message = GitAssert.Open(repo.Root).NoOperationInProgress().Message;
+
+        // Act
+        await RunWithRepositoryEditorAsync(repo, OfferedCommandOf(message));
+
+        // Assert
+        (await repo.GitAsync("log", "-1", "--format=%s")).ShouldBe($"{preparedMessage}{Lf}");
+    }
+
     private static TempRepo AddFiles(TempRepo repo)
     {
         foreach (var path in Paths)
@@ -156,17 +197,38 @@ public sealed class OfferedCommandsTests
     /// </summary>
     private static async Task<string> RunOfferedCommandAsync(TempRepo repo, string message)
     {
-        const string commandStart = "  git ";
-        var command = message.Split(Lf)
-            .Single(static line => line.StartsWith(commandStart, StringComparison.Ordinal));
-
-        var run = await GitCli.RunLineAsync(
-            Path.Combine(repo.Root, Subfolder),
-            command[commandStart.Length..],
-            TempRepo.GitCliSignature,
-            TestContext.Current.CancellationToken);
+        var arguments = OfferedCommandOf(message)["git ".Length..];
+        var run = await RunLineAsync(Path.Combine(repo.Root, Subfolder), arguments);
 
         run.ExitCode.ShouldBe(0, run.StandardError);
         return run.StandardOutput;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="command"/> as printed, with the editor that the config of the repository names, and throws
+    /// with what git said when it fails. <see cref="GitCli"/> sets <c>GIT_EDITOR</c> on every call, and git prefers that
+    /// variable to every config, so no editor would ever open. A git alias that begins with <c>!</c> runs its text in a
+    /// shell, and that shell can remove the variable first.
+    /// </summary>
+    private static Task<string> RunWithRepositoryEditorAsync(TempRepo repo, string command)
+    {
+        return repo.GitAsync("-c", $"alias.offered=!unset GIT_EDITOR; {command}", "offered");
+    }
+
+    /// <summary>The only command line of <paramref name="message"/>, without its indentation.</summary>
+    private static string OfferedCommandOf(string message)
+    {
+        return message.Split(Lf)
+            .Single(static line => line.StartsWith("  git ", StringComparison.Ordinal))
+            .Trim();
+    }
+
+    private static Task<GitRun> RunLineAsync(string folder, string arguments)
+    {
+        return GitCli.RunLineAsync(
+            folder,
+            arguments,
+            TempRepo.GitCliSignature,
+            TestContext.Current.CancellationToken);
     }
 }

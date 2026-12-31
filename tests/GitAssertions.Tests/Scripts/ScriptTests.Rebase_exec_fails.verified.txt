@@ -16,6 +16,5 @@ Message:
 
 NoOperationInProgress: a rebase is in progress.
 Fix: once any conflicts are resolved and staged, run:
-  git rebase --continue
-Or abort it:
-  git rebase --abort
+  git -c core.editor=true rebase --continue
+Or abort it, if it is not wanted. Aborting throws away the conflict resolutions made so far, so an agent may need a person to confirm it.

@@ -5,7 +5,7 @@ namespace GitAssertions.Tests.Checks;
 /// <summary>
 /// Pins <see cref="GitAssert.NoOperationInProgress"/> against real repositories. A merge, rebase, cherry-pick, or
 /// revert that stopped, on a conflict or without one, fails the check until someone finishes or aborts it. The message
-/// names the operation and its own <c>--continue</c> and <c>--abort</c> commands.
+/// names the operation, offers its own <c>--continue</c> command, and says in words what aborting throws away.
 /// </summary>
 /// <remarks>
 /// LibGit2Sharp sets up every operation here, and leaves it in progress as Git does. Each stops on a conflict, except a
@@ -70,8 +70,8 @@ public sealed class NoOperationInProgressTests
 
     // Trigger: A feature branch and main both change the same line of readme.txt, and merging the feature branch stops
     //          on the conflict; nobody finishes or aborts the merge.
-    // Behavior: The check fails, names the merge, and offers git merge --continue once the conflicts are resolved and
-    //           staged, or git merge --abort.
+    // Behavior: The check fails, names the merge, and offers the command that finishes it once the conflicts are
+    //           resolved and staged. Aborting is said in words, because an agent would paste the command for it.
     // Assertion: The snapshot's message is the spec's NoOperationInProgress example character for character, and Files
     //            is empty.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
@@ -90,9 +90,9 @@ public sealed class NoOperationInProgressTests
 
     // Trigger: A feature branch and main both change the same line of readme.txt, and rebasing the feature branch onto
     //          main stops on the conflict; nobody finishes or aborts the rebase.
-    // Behavior: The check fails and names the rebase, although libgit2 calls this state RebaseMerge; the commands are
-    //           git rebase --continue and git rebase --abort.
-    // Assertion: The snapshot's message names "a rebase" and both rebase commands, and Files is empty.
+    // Behavior: The check fails and names the rebase, although libgit2 calls this state RebaseMerge; the command is
+    //           git rebase --continue.
+    // Assertion: The snapshot's message names "a rebase" and the rebase command, and Files is empty.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task NoOperationInProgress_RebaseLeftOpenOnConflict_FailsAsRebase()
     {
@@ -109,8 +109,8 @@ public sealed class NoOperationInProgressTests
 
     // Trigger: A feature branch and main both change the same line of readme.txt, and cherry-picking the feature
     //          branch's commit onto main stops on the conflict; nobody finishes or aborts the cherry-pick.
-    // Behavior: The check fails and names the cherry-pick, with git cherry-pick --continue and git cherry-pick --abort.
-    // Assertion: The snapshot's message names "a cherry-pick" and both cherry-pick commands, and Files is empty.
+    // Behavior: The check fails and names the cherry-pick, with git cherry-pick --continue.
+    // Assertion: The snapshot's message names "a cherry-pick" and the cherry-pick command, and Files is empty.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task NoOperationInProgress_CherryPickLeftOpenOnConflict_FailsAsCherryPick()
     {
@@ -127,8 +127,8 @@ public sealed class NoOperationInProgressTests
 
     // Trigger: An agent reverts a commit that edited a line of readme.txt which a later commit edited again, and the
     //          revert stops on the conflict; nobody finishes or aborts it.
-    // Behavior: The check fails and names the revert, with git revert --continue and git revert --abort.
-    // Assertion: The snapshot's message names "a revert" and both revert commands, and Files is empty.
+    // Behavior: The check fails and names the revert, with git revert --continue.
+    // Assertion: The snapshot's message names "a revert" and the revert command, and Files is empty.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task NoOperationInProgress_RevertLeftOpenOnConflict_FailsAsRevert()
     {
@@ -148,9 +148,9 @@ public sealed class NoOperationInProgressTests
     // Trigger: A feature branch and main each add a file of their own, and merging the feature branch stops before
     //          the merge commit, as git merge --no-commit does; there is no conflict, and nobody commits or aborts it.
     // Behavior: The check fails and names the merge, and its Fix line does not tell the reader to resolve conflicts
-    //           that do not exist: it says "once any conflicts are resolved and staged", with the same two commands.
-    // Assertion: The snapshot's message names "a merge" and "once any conflicts", with git merge --continue and
-    //            git merge --abort, and Files is empty.
+    //           that do not exist: it says "once any conflicts are resolved and staged", with the same command.
+    // Assertion: The snapshot's message names "a merge" and "once any conflicts", with git merge --continue, and Files
+    //            is empty.
     [Fact(Timeout = TestTimeouts.DefaultMilliseconds)]
     public async Task NoOperationInProgress_MergeStoppedBeforeCommit_FailsAsMerge()
     {

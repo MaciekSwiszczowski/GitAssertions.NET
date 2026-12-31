@@ -119,7 +119,7 @@ The five checks of version 1, one task each. Every scenario is a snapshot test. 
 - [x] **T3.1 NoUntrackedFiles.** A test fails when a file was created and neither added to Git nor ignored, such as `tmp/notes.txt` that an agent forgot. Files in a new folder are listed one by one, as `git status --untracked-files=all` does, so the message names the files and not just the folder. Ignored files and empty folders pass. Proof: `NoUntrackedFilesTests`.
 - [x] **T3.2 NoUnstagedChanges.** A test fails when a tracked file was edited or deleted, and the change was not staged. That includes a file that was staged and then changed again: a commit would leave the last change out. Line endings and the executable bit count only when `git status` counts them, so with `core.autocrlf=true` a CRLF file that was saved unchanged passes. Proof: `NoUnstagedChangesTests`.
 - [x] **T3.4 NoConflicts.** A test fails while a merge conflict is not resolved. The check asks Git's index and does not search the files for `<<<<<<<`, so it finds every kind of conflict: both sides edited a file, both added it, one side deleted it, and a binary file, which gets no markers. A file that was staged with the markers still in it passes, because Git counts it as resolved (T9.24). Proof: `NoConflictsTests`.
-- [x] **T3.5 NoOperationInProgress.** A test fails when a merge, a rebase, a cherry-pick or a revert stopped halfway, and nobody finished or aborted it. The message names the operation and its commands. Any other operation gets a general message with libgit2's name for it. T6.1 and T6.2 gave more of them a message of their own, and `git am` is T13.6. Proof: `NoOperationInProgressTests`.
+- [x] **T3.5 NoOperationInProgress.** A test fails when a merge, a rebase, a cherry-pick or a revert stopped halfway, and nobody finished or aborted it. The message names the operation and its commands. Any other operation gets a general message with libgit2's name for it. T6.1 and T6.2 gave more of them a message of their own, and `git am` is T13.6. T9.9 and T9.25 changed the commands. Proof: `NoOperationInProgressTests`.
 - [x] **T3.6 NoTrackedIgnoredFiles.** A test fails when Git tracks a file that an ignore rule matches. An ignore rule does not make Git forget a file: one that was committed before the rule was written, or added with `git add -f`, stays tracked, and shows up in every diff.
   - A build folder is one entry, such as `bin/ (12 files)`. That is only so when the folder itself is ignored and every tracked file in it is reported. Otherwise the offered command would also untrack files that should stay.
   - A file that a `!` rule brings back passes.
@@ -302,7 +302,7 @@ Messages that mislead nobody. Each task gave a name to a state that the checks r
       git rebase --continue
     ```
 
-    One wording serves both cases, because the check cannot tell them apart: libgit2 reports a merge as `Merge` and a plain rebase as `RebaseInteractive`, with a conflict or without. When there is one, NoConflicts reports it and says to resolve it, so nothing is lost.
+    T9.25 changed the command later. One wording serves both cases, because the check cannot tell them apart: libgit2 reports a merge as `Merge` and a plain rebase as `RebaseInteractive`, with a conflict or without. When there is one, NoConflicts reports it and says to resolve it, so nothing is lost.
   - **Proof.** A unit test of `merge --no-commit`, on two branches that both have new commits, because a fast-forward leaves nothing in progress. And the script `Rebase_exec_fails`: `git rebase -x "exit 1" main` stops even when the branch is already up to date with `main` (git 2.56.0 and 2.34.1). It does not use an `edit` step, because no test can edit the steps of a rebase (T5.1).
 - [x] **T6.4 Aborted operation passes.** Two tests show that an operation leaves nothing to report once it is aborted: a rebase, aborted with LibGit2Sharp's `Rebase.Abort()`, and a merge, aborted with `git merge --abort`. The merge is a script, `Merge_conflict_aborted`, because LibGit2Sharp cannot abort one.
 - [x] **T6.5 Unborn HEAD.** A repository without a commit, as `git init` leaves it, passes every check and `RunAll`. Git calls this state an unborn `HEAD`: a branch is checked out, but it has no commit yet. The library was right already, and only NoConflicts had a test for it. Proof: a test for each other check and for `RunAll`, on `TempRepo.CreateUnborn`.
@@ -427,7 +427,7 @@ The smallest step to a package that a project can try: packed, tagged, and kept 
 
 ## Phase 9: Before 1.0
 
-The most urgent tasks. T9.9 comes first. It is critical as defined above, because an agent that pastes the offered command can lose work. Publishing to nuget.org becomes a task here once what starts it is decided. The measurements behind T9.21 to T9.26, T13.16 and T13.17 are in the [review](review-2026-12-25.md).
+The most urgent tasks. T9.41 has the order of those that go into the next release. Publishing to nuget.org becomes a task here once what starts it is decided. The measurements behind T9.21 to T9.26, T13.16 and T13.17 are in the [review](review-2026-12-25.md).
 
 - [x] **T9.8 The message says to ignore a file that holds a password or a key.** An agent that is about to paste the offered command reads, one line below it, which files do not belong in it.
   - **What was wrong.** For an untracked `.env` next to `tmp/notes.txt`, NoUntrackedFiles offers `git add -- .env tmp/notes.txt`. Nothing in the message said that a file with passwords in it should not be added.
@@ -439,8 +439,8 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
 
   - **Left as it is.** The command still offers every file, `.env` too. Leaving secrets out of it would need a list of names, and such a list is a guess: it misses `appsettings.Production.json`, and takes an `.env` that a project commits on purpose for a secret. A check here asks only what Git can answer exactly. Finding secrets is the work of a secret scanner (spec, Non-goals).
   - **Proof.** The verified file of every test with an untracked file changed in this one line, the scripts' too.
-- [ ] **T9.9 Aborting is said in words, not offered as a command (together with T9.25).** Today an agent that wants green tests finds a ready command that throws away the work done so far.
-  - **What is wrong.** A merge that stopped on a conflict gives this message:
+- [x] **T9.9 Aborting is said in words, not offered as a command (together with T9.25).** An agent that wants green tests no longer finds a ready command that throws away the work done so far.
+  - **What was wrong.** A merge that stopped on a conflict gave this message:
 
     ```text
     NoOperationInProgress: a merge is in progress.
@@ -450,15 +450,15 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
       git merge --abort
     ```
 
-    The last line makes the check pass at once, so it is the quickest one to paste. But it throws away every conflict resolved so far, and git's documentation warns that it cannot always bring back changes that were not committed before the merge. After `git rebase --abort`, `git cherry-pick --abort` or `git revert --abort`, the work done in between can be found only through the reflog, git's local list of the commits you were on.
-  - **What changes.** A step that throws work away is said in words and never given as a command, as T7.7 did for `git restore`. The last two lines of the message become one. Spec first (NoOperationInProgress):
+    The last line makes the check pass at once, so it was the quickest one to paste. But it throws away every conflict resolved so far, and git's documentation warns that it cannot always bring back changes that were not committed before the merge. After `git rebase --abort`, `git cherry-pick --abort` or `git revert --abort`, the work done in between can be found only through the reflog, git's local list of the commits you were on.
+  - **What changed.** A step that throws work away is said in words and never given as a command, as T7.7 did for `git restore`. The last two lines of the message became one:
 
     ```text
     Or abort it, if it is not wanted. Aborting throws away the conflict resolutions made so far, so an agent may need a person to confirm it.
     ```
 
     `--continue` stays a command. So does `git bisect reset`, which loses nothing.
-  - **Proof.** The verified file of every operation in progress changes, the scripts' too. Read each diff before accepting it.
+  - **Proof.** The verified file of every operation in progress changed in these lines only, 16 files with those of the scripts.
 - [ ] **T9.13 The README explains the surprises of running the checks in your own tests.** Each of them looks like a bug in the library until you know the reason.
   - **What changes.** A new section for users, with a short point for each:
     - **Not beside other tests.** Other tests write files while they run (snapshots, coverage, logs, test databases), so NoUntrackedFiles beside them fails now and then. Put the Git checks into an xUnit collection with `DisableParallelization = true`, which runs after the parallel tests. This repository needs none: its tests write only `.received.txt` files, which are ignored.
@@ -578,22 +578,25 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
     >>>>>>> feature
     ```
 
-    An agent runs `git add` without editing the file. For git the conflict is now resolved, so NoConflicts passes, and the only Fix left is `git merge --continue`, which commits the file as it is. After a `git stash pop` there is not even that: `RunAll` is healthy right after `git add`.
+    An agent runs `git add` without editing the file. For git the conflict is now resolved, so NoConflicts passes, and the only Fix left is the command that continues the merge, which commits the file as it is. After a `git stash pop` there is not even that: `RunAll` is healthy right after `git add`.
   - **What changes.** NoConflicts also fails for a file that was in conflict and still has the markers. The message says to edit the file first and then to run `git add`. Spec first. The README says today that such a file passes, so it changes too.
     - The check reads only files that were in conflict. The index remembers them ([Resolve undo](https://git-scm.com/docs/index-format)), and LibGit2Sharp lists them in `Index.Conflicts.ResolvedConflicts`. A fresh clone, as on CI, has no such list, so the check works only where the merge was made.
     - The spec says what a marker is: the three kinds of marker line, at the start of a line. A heading underlined with `=======` alone is not one.
     - It is part of NoConflicts and not a check of its own, because such a conflict is not resolved.
   - **Proof.** Snapshot tests with real Git: markers left in and staged; resolved properly and staged; and a file that holds the markers but was never in conflict, which stays healthy.
-- [ ] **T9.25 The `--continue` command does not wait for an editor (together with T9.9).** Today an agent that pastes it can hang.
-  - **What is wrong.** `git merge --continue` and `git rebase --continue` open an editor for the commit message. An agent has no terminal to close it in, and waits there until its timeout.
-  - **What changes.** The command names `true` as the editor, a program that does nothing and ends at once, so git keeps the message it has prepared. Spec first:
+- [x] **T9.25 The `--continue` command does not wait for an editor (together with T9.9).** An agent that pastes the command no longer hangs.
+  - **What was wrong.** `git merge --continue` and `git rebase --continue` open an editor for the commit message. An agent has no terminal to close it in, and waited there until its timeout.
+  - **What changed.** The command names `true` as the editor, a program that does nothing and ends at once, so git keeps the message it has prepared:
 
     ```text
     git -c core.editor=true merge --continue
     ```
 
-    The other operations that take `--continue` get the same. The command works from Git Bash, cmd and PowerShell.
-  - **Proof.** A test with real Git runs the command as printed and gets a merge commit. The verified files that change are those of T9.9, which is why the two are done together.
+    `git cherry-pick --continue` and `git revert --continue` open an editor only when git runs in a terminal. They get the same, because some agents run git in one. The command works from Git Bash, cmd, Windows PowerShell and PowerShell 7.
+  - **Left as it is,** as the spec says:
+    - The editor stays off for every step that this command goes through. When an interactive rebase still has a `reword` or `squash` step to come, that step keeps the prepared message, and git says nothing about it.
+    - An editor named in the variable `GIT_EDITOR` still opens, because git asks that variable first. Some agents set it to `true` themselves.
+  - **Proof.** `OfferedCommandsTests` stops a merge, a rebase, a cherry-pick and a revert with real Git, resolves the conflict, and runs the command as printed in a repository whose own editor fails. The last commit then has the message that git had prepared. With the old command the merge and the rebase fail there. The other two pass with it too, because a test has no terminal.
 - [x] **T9.30 Sweep.** The checks that are too slow or too wide for a single task were run once, over all the code written so far: a Release build, `dotnet format`, JetBrains' inspections, a Codex review, a search for things that later tasks had left behind, and Stryker.NET. That tool changes the code in small ways (mutants) and looks whether a test notices.
   - **Fixed.** A version of YamlDotNet with a known vulnerability (18.1.0). Two settings in `.editorconfig` that contradicted the code, the final newline and the indentation of a block under a `case`, so `dotnet format --verify-no-changes` passes now. `FailureEntry.Rename`, which nothing called. Three findings of the inspections in tests. Six mutants that no test noticed: five have tests now, and one was in the code of `Rename`.
   - **Left.** Eight mutants. Two are in the general message for `git am`, which T13.6 replaces with tests of its own. The others are not worth a test, or cannot have a reliable one: `/dev/null`, which only a run outside Windows uses; the 5 s timeout of the version check, which would make a slow test; the cleanup when the process exits; and a timeout and a cancellation at the same instant, which the tests notice in some runs only.
@@ -612,7 +615,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
   - **Proof.** Each command in the list is run once, and the checks read the repository after it.
 - [ ] **T9.32 A cherry-pick or a revert of several commits that was left half done is found.** Today every check passes, although some of the commits were never applied.
   - **What is wrong.** `git cherry-pick A B` stops on a conflict in A. An agent resolves it and runs `git commit`, where `git cherry-pick --continue` was needed. Now A is applied, and B never is. `git status` says "Cherry-pick currently in progress.", but libgit2 reports no operation, so `RunAll` passes. The same happens with `git revert A B`, and after a `git reset --hard` in the middle (git 2.56.0 and 2.34.1).
-  - **What changes.** When libgit2 reports no operation, NoOperationInProgress looks for `sequencer/todo` in the repository's own Git folder. Git keeps its list of commits there until the last one is applied. The first word in it, `pick` or `revert`, names the operation, and the message is the one of T6.1: both commands that it offers end this state too. Spec first.
+  - **What changes.** When libgit2 reports no operation, NoOperationInProgress looks for `sequencer/todo` in the repository's own Git folder. Git keeps its list of commits there until the last one is applied. The first word in it, `pick` or `revert`, names the operation, and the message is the one of T6.1: the command that it offers ends this state too, and so does aborting. Spec first.
   - **Proof.** Scripts with real Git, made like `Cherry_pick_sequence_conflict` and `Revert_sequence_conflict`, with the conflict resolved by `git add` and `git commit`. One more, finished with `--continue`, is healthy.
 - [ ] **T9.33 The advice for a submodule does not undo a colleague's update.** Today the offered command can put the old version of a submodule back, and after it every check passes.
   - **What is wrong.** A submodule is another repository inside this one, and this one records which commit of it to use. A colleague moves the submodule `lib` to a newer commit. You run `git pull`, but not `git submodule update`, so the files in `lib` are still those of the old commit. The message says:
@@ -722,7 +725,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
       - A report file of the test has what the log does not know. A line with the repository, the SHA and the seed is written before each run, so a run that takes the process down can be found and repeated. For each difference it has the path, both answers, the ignore rule that matches, and the changes that were made.
     - **A difference is made small** before a person looks at it. The test resets the clone and makes only the changes that touch the reported path or a `.gitignore`. While the difference stays, it halves that list. When it does not come back, the report keeps the full list. A library for random tests, such as FsCheck, would do this too, but it tries many more times, and each try on a large repository takes seconds.
   - **Done so far.** The test is there, with 21 repositories, the first two states, the log, the report and the reduced list of changes. Still missing, so this task stays open:
-    - the third state, the offered commands, which T9.9, T9.25 and T12.3 still change;
+    - the third state, the offered commands, which T12.3 still changes;
     - a file replaced by a link, until T9.38 is done;
     - what NoNameClashes finds on a fresh clone is only in the report and the log, and is not compared with the list;
     - in the list, a repository with a folder spelled in two ways, and a check that it has all the other features named above.
@@ -731,7 +734,7 @@ The most urgent tasks. T9.9 comes first. It is critical as defined above, becaus
 - [ ] **T9.41 Release 0.4.0 to the local folder feed.** The projects that test the library get everything since 0.3.0, and new checks meet real work long before 1.0.
   - **Why before 1.0.** 0.3.0 has neither the repaired `!` rules (T9.22), nor the single walk over the disk (T11.4, T11.5), nor the options of `RunAll` (T12.1, T9.35). No other project has run them.
   - **What goes in first,** in this order. The release can be made after any step, and the rest then goes into 0.5.0:
-    1. T9.9 with T9.25: a command that throws work away, and one that hangs an agent.
+    1. T9.9 with T9.25, done: a command that threw work away, and one that hung an agent.
     2. T9.21. T9.39 is done: it changed most verified files, so it came before the other messages.
     3. T9.38, T12.2, then T12.6. They make `RunAll` fail where it passed, so a false alarm has to show up now.
     4. T9.40, on the commit that is released.

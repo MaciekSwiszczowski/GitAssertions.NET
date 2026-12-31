@@ -192,8 +192,8 @@ Each check's "Fix" below is the suggestion printed in its failure message, not s
    - Fix: resolve the conflicts in the file, then `git add <file>`, which also stages a deletion when the resolution was to delete it; then finish the operation (see NoOperationInProgress).
    - Tests: clean repo passes; repository with no commits passes; merge of two branches editing the same line fails and lists the file; conflict resolved and staged passes; delete/modify conflict fails; add/add conflict (both branches created the same file) fails; binary-file conflict fails.
 5. **NoOperationInProgress**: no unfinished merge, rebase, cherry-pick, revert, or bisect. Detect with `repo.Info.CurrentOperation`.
-   - Fix: `git <operation> --continue` once any conflicts are resolved and staged (an operation can stop with none), or `git <operation> --abort`, where `<operation>` is merge, rebase, cherry-pick, or revert; `git bisect reset` for a bisect.
-   - Tests: clean repo passes; a repository with no commits passes; conflicting merge left open fails and names "merge"; conflicting rebase left open fails and names "rebase"; conflicting cherry-pick left open fails and names "cherry-pick"; conflicting revert left open fails and names "revert"; a cherry-pick or revert of several commits fails and names "cherry-pick" or "revert"; a bisect fails and names "bisect"; a merge stopped before its commit (`git merge --no-commit`) fails and names "merge"; a rebase stopped with no conflict, after a failing `--exec` command, fails and names "rebase" (an `edit` step leaves the same state, and needs an edited list of rebase steps, which the script runner cannot pass); a conflicting rebase aborted with LibGit2Sharp's `Rebase.Abort()` passes; a conflicting merge aborted with `git merge --abort` passes (real Git, because LibGit2Sharp has no merge abort).
+   - Fix: `git -c core.editor=true <operation> --continue` once any conflicts are resolved and staged (an operation can stop with none), where `<operation>` is merge, rebase, cherry-pick, or revert; `git bisect reset` for a bisect. A last sentence says that the operation can be aborted if it is not wanted, what aborting throws away, and that an agent may need a person to confirm it. It gives no command (see [Common format](#common-format)).
+   - Tests: clean repo passes; a repository with no commits passes; conflicting merge left open fails and names "merge"; conflicting rebase left open fails and names "rebase"; conflicting cherry-pick left open fails and names "cherry-pick"; conflicting revert left open fails and names "revert"; a cherry-pick or revert of several commits fails and names "cherry-pick" or "revert"; a bisect fails and names "bisect"; a merge stopped before its commit (`git merge --no-commit`) fails and names "merge"; a rebase stopped with no conflict, after a failing `--exec` command, fails and names "rebase" (an `edit` step leaves the same state, and needs an edited list of rebase steps, which the script runner cannot pass); a conflicting rebase aborted with LibGit2Sharp's `Rebase.Abort()` passes; a conflicting merge aborted with `git merge --abort` passes (real Git, because LibGit2Sharp has no merge abort); the offered command finishes a resolved merge, rebase, cherry-pick, and revert with real Git in a repository whose own editor fails.
 6. **NotDetachedHead**: HEAD points to a branch. Detect with `repo.Info.IsHeadDetached`.
    - Fix: `git switch <branch>` (create one with `git switch -c` if the commits must be kept).
    - Tests: on a branch passes; checkout of a commit SHA fails and the message shows the SHA; fresh repo with no commits (unborn HEAD) passes.
@@ -331,7 +331,7 @@ Fix:
   <command>
 Or <alternative description>:
   <command>
-Or <destructive alternative>, if it is not needed. <It> cannot be undone, so an agent may need a person to confirm it.
+Or <destructive alternative>, if it is not needed. <What is lost>, so an agent may need a person to confirm it.
 ```
 
 - **First line:** the rule name, a colon, and a one-sentence summary with the count, e.g. `NoUnstagedChanges: 2 files have unstaged changes.` Use the singular form for one item (`1 file has`).
@@ -340,7 +340,7 @@ Or <destructive alternative>, if it is not needed. <It> cannot be undone, so an 
 - **`Fix:`** one command line, indented two spaces, that fixes exactly the listed entries, in whichever folder of the working tree it is run. NoNameClashes is the exception: it needs a few lines for each entry, and `git mv` works only in the root, so the label says so. Paths are separated from options with `--`.
 - **Paths in a command** start with `:/`, which git reads from the root of the repository in every folder ([pathspec](https://git-scm.com/docs/gitglossary#Documentation/gitglossary.txt-pathspec)): `:/src/a.cs`. The entries above the command have no `:/`. A path whose first character is `-`, `_`, `,`, `=`, or `@` starts with `:/:` instead, e.g. `:/:_config.yml`. Git takes such a character after `:/` for more pathspec magic and stops with `fatal: Unimplemented pathspec magic '_'`; the second colon ends the magic. In the templates below, `<paths>` stands for paths written this way.
 - **`Or ...:`** zero or more alternatives, each with its own command line, or a plain sentence when there is no single command (e.g. editing .gitignore).
-- **A destructive alternative is said in words, never given as a command.** An alternative that cannot be undone, because Git never stored what it destroys (deleting untracked files, discarding unstaged changes), is always a sentence of the form of the last line of the template above, and always the last of the fixes. It names no command, so nothing can be pasted, and an agent told to make the checks pass is not pointed at a command, or at a broader one such as `git clean -fd`. It warns, and it leaves the decision to a person. NoNameClashes is the exception: its `git restore` is part of the only fix that works on every system, and the label above it says what is lost.
+- **A destructive alternative is said in words, never given as a command.** An alternative is destructive when it cannot be undone, because Git never stored what it destroys (deleting untracked files, discarding unstaged changes), or when it throws away the work done so far (aborting a merge). It is always a sentence of the form of the last line of the template above, and always the last of the fixes. It names no command, so nothing can be pasted, and an agent told to make the checks pass is not pointed at a command, or at a broader one such as `git clean -fd`. It warns, and it leaves the decision to a person. NoNameClashes is the exception: its `git restore` is part of the only fix that works on every system, and the label above it says what is lost.
 - **Paths per command:** a command takes the paths of the listed entries it is right for, in entry order. A command that is wrong for a kind of entry leaves those out, and a command with no path left is left out with its label line. So in NoTrackedIgnoredFiles `git rm` takes the staged entries, and `git check-ignore` the committed ones.
 - **Sentences per entry:** a sentence that holds for only some kinds of entry is printed only when some entry is of such a kind (the discard sentence of NoUnstagedChanges).
 - **Quoting:** a path goes into a command only if it is *shell-safe* (see [Shell-safe paths](#shell-safe-paths)). A shell-safe path is wrapped in double quotes when it contains anything other than ASCII letters and digits, `.`, `_`, `-`, and `/`, e.g. `":/docs/my notes.md"` or `":/docs/café.md"`: the quotes go around the `:/` too. The `:/` itself needs none. Inside double quotes, the allowed characters are literal in bash, PowerShell, and cmd.
@@ -445,9 +445,8 @@ No entries; `Files` is empty even on failure. `<operation>` is `merge`, `rebase`
 ```text
 NoOperationInProgress: a <operation> is in progress.
 Fix: once any conflicts are resolved and staged, run:
-  git <operation> --continue
-Or abort it:
-  git <operation> --abort
+  git -c core.editor=true <operation> --continue
+Or abort it, if it is not wanted. Aborting throws away the conflict resolutions made so far, so an agent may need a person to confirm it.
 ```
 
 Example:
@@ -455,12 +454,18 @@ Example:
 ```text
 NoOperationInProgress: a merge is in progress.
 Fix: once any conflicts are resolved and staged, run:
-  git merge --continue
-Or abort it:
-  git merge --abort
+  git -c core.editor=true merge --continue
+Or abort it, if it is not wanted. Aborting throws away the conflict resolutions made so far, so an agent may need a person to confirm it.
 ```
 
-An operation can also stop with no conflict: `git merge --no-commit` stops before the merge commit, and an interactive rebase stops at an `edit` step or after an `--exec` command fails. The check cannot tell the two cases apart, because the state does not: a merge is `Merge` with a conflict or without one, and a rebase stopped on a conflict is `RebaseInteractive`, the same as one stopped without. So every operation has one wording, "once any conflicts are resolved and staged", which is true in both cases, and the commands after it fit both. When there are conflicts, NoConflicts' own block in the `RunAll` message already says to resolve them and to run `git add`.
+Aborting is a destructive alternative (see [Common format](#common-format)). It makes the check pass at once, so as a command it would be the quickest one to paste, and the conflicts resolved so far would be gone. `git bisect reset` below loses nothing, so it stays a command.
+
+`-c core.editor=true` names `true` as the editor, a program that does nothing and ends at once, so git keeps the commit message it has prepared. Without it git opens an editor for the message, and an agent, which has no terminal to close it in, waits there until its timeout. A cherry-pick and a revert open an editor only when git runs in a terminal; they get the same command, because some agents run git in one. Git for Windows brings `true` with it, so the command works from Git Bash, cmd, and PowerShell. It has two limits, both accepted:
+
+- The editor stays off for every step that this command goes through. When an interactive rebase still has a `reword` or `squash` step to come, that step keeps the prepared message too, and git says nothing about it. A person who wants to write a message leaves `-c core.editor=true` out.
+- An editor named in the environment variable `GIT_EDITOR` still opens, because git [asks that variable first](https://git-scm.com/docs/git-var#Documentation/git-var.txt-GITEDITOR).
+
+An operation can also stop with no conflict: `git merge --no-commit` stops before the merge commit, and an interactive rebase stops at an `edit` step or after an `--exec` command fails. The check cannot tell the two cases apart, because the state does not: a merge is `Merge` with a conflict or without one, and a rebase stopped on a conflict is `RebaseInteractive`, the same as one stopped without. So every operation has one wording, "once any conflicts are resolved and staged", which is true in both cases, and the command after it fits both. When there are conflicts, NoConflicts' own block in the `RunAll` message already says to resolve them and to run `git add`.
 
 A bisect, `git bisect start` and every step after it until `git bisect reset`, is named as a bisect. It checks out a commit of its own and keeps its state in the repository until `git bisect reset` ends it and returns to the branch or commit where it started, so that command is the only fix; the message names no file. It is not an operation that stopped on a conflict, so the Fix line does not mention conflicts.
 

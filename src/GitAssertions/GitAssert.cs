@@ -131,9 +131,9 @@ public sealed class GitAssert
     /// the operation belongs to the repository, not to a path.
     /// <list type="bullet">
     /// <item>A merge, rebase, cherry-pick, or revert stops halfway, usually on a conflict. It stays in progress until
-    /// <c>git &lt;operation&gt; --continue</c> finishes it or <c>--abort</c> gives it up, and the failure names both
-    /// commands. A merge stopped before its commit, or a rebase stopped at an <c>edit</c> step, has no conflict and
-    /// fails too.</item>
+    /// <c>git &lt;operation&gt; --continue</c> finishes it or <c>--abort</c> gives it up. The failure offers only the
+    /// first as a command, because aborting throws away the conflicts resolved so far. A merge stopped before its
+    /// commit, or a rebase stopped at an <c>edit</c> step, has no conflict and fails too.</item>
     /// <item>A bisect stays open until <c>git bisect reset</c> ends it.</item>
     /// <item>Any other operation, such as <c>git am</c>, fails with a general message. It gives the name that libgit2,
     /// the library that reads the repository, has for the operation, and points to <c>git status</c>.</item>

@@ -66,10 +66,16 @@ internal static class NoOperationInProgressCheck
             $"a {command} is in progress.",
             findings: [],
             [
+                // git opens an editor for the commit message, and an agent has no terminal to close it in. The editor
+                // "true" does nothing and ends at once, so git keeps the message it has prepared.
                 FixStep.WithCommand(
                     "Fix: once any conflicts are resolved and staged, run:",
-                    $"git {command} --continue"),
-                FixStep.WithCommand("Or abort it:", $"git {command} --abort"),
+                    $"git -c core.editor=true {command} --continue"),
+                // In words only: aborting makes the check pass at once, so an agent would paste a command for it, and
+                // the work done so far would be gone.
+                FixStep.TextOnly(
+                    "Or abort it, if it is not wanted. Aborting throws away the conflict resolutions made so far, " +
+                    "so an agent may need a person to confirm it."),
             ],
             files: []);
     }
