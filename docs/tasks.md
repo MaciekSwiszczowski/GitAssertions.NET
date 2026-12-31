@@ -735,10 +735,11 @@ The most urgent tasks. T9.41 has the order of those that go into the next releas
   - **Why before 1.0.** 0.3.0 has neither the repaired `!` rules (T9.22), nor the single walk over the disk (T11.4, T11.5), nor the options of `RunAll` (T12.1, T9.35). No other project has run them.
   - **What goes in first,** in this order. The release can be made after any step, and the rest then goes into 0.5.0:
     1. T9.9 with T9.25, done: a command that threw work away, and one that hung an agent.
-    2. T9.21. T9.39 is done: it changed most verified files, so it came before the other messages.
-    3. T9.38, T12.2, then T12.6. They make `RunAll` fail where it passed, so a false alarm has to show up now.
-    4. T9.40, on the commit that is released.
-    5. T9.24, T9.32 and T9.23. T9.40 cannot reach them, only daily work can.
+    2. T9.57, a mistake that 0.3.0 does not have.
+    3. T9.21. T9.39 is done: it changed most verified files, so it came before the other messages.
+    4. T9.38, T12.2, then T12.6. They make `RunAll` fail where it passed, so a false alarm has to show up now.
+    5. T9.40, on the commit that is released.
+    6. T9.24, T9.32 and T9.23. T9.40 cannot reach them, only daily work can.
   - **What changes.** As in T8.17: the release commit is tagged `v0.4.0` and packed with `dotnet pack src/GitAssertions -c Release -p:Version=0.4.0 -o <folder>`. GitAssertions.Testing is released with it (T11.9), and so is GitAssertions.Logging (T9.49), under the same version, 0.4.0.
   - **Proof.** A project that tests the library restores 0.4.0 from its `nuget-local/`, on a developer's machine and on CI, and its tests pass or fail for a reason that is true.
 - [ ] **T9.42 The real repositories once more, just before 1.0 (after every other task before 1.0).** T9.40 then covers the code that is published.
@@ -948,6 +949,20 @@ The most urgent tasks. T9.41 has the order of those that go into the next releas
   - **Property tests run by hand.** They try other input in every run, so a plain run could fail on a change that has nothing to do with it. They are explicit now, in classes whose names end in `ManualTests`, and the README has the command. Stryker leaves those classes out. One mutant had only a property test recorded as catching it, and a plain test catches it now.
   - **A property test that failed for no reason.** `PossibleIgnoreRulesTests` said once that the rule `/bin/` ignores `src/bin/a.txt`. The test kept one repository open while it wrote one set of rules after the other, and libgit2 can keep the old rules when a `.gitignore` gets new ones of the same length right after. In a trial an open repository gave the old answer 123 times of 200, and one opened after the change never did. Three of the property tests kept one open, and now open it again for each set. The library opens the repository for each call, so it is not affected.
   - **Responsibility.** No class took on a second one.
+- [ ] **T9.57 A tracked file whose place a folder took is found when a rule ignores that folder.** Today NoTrackedIgnoredFiles passes where Git says that a rule matches the file.
+  - **What is wrong.** A repository tracks a script called `build`, and its `.gitignore` has the rule `build/`. A rule with a slash at its end is about folders only, so the script is not ignored. Then someone deletes the script, and the next build writes its output into a new folder `build/`. Now the rule matches the tracked path too, because Git looks at what is on disk:
+
+    | | Answer |
+    |---|---|
+    | `git ls-files -i -c --exclude-standard` | `build` |
+    | Version 0.3.0 of the library | NoTrackedIgnoredFiles fails and names `build` |
+    | The library today | `NoTrackedIgnoredFiles: OK.` |
+
+    - `PossibleIgnoreRules`, which came with T11.12, picks the tracked files that libgit2 is asked about. It goes by the index, where `build` is still a file, so libgit2 is never asked.
+    - `RunAll` fails all the same, because NoUnstagedChanges reports `build` as deleted. The answer is wrong for whoever calls NoTrackedIgnoredFiles by itself, or skips NoUnstagedChanges.
+    - The test on real repositories (T9.40) found this in NUnit, after one of its random changes had put a folder in the place of `TestResult.cs`, which the rule `[Tt]est[Rr]esult*/` matches.
+  - **What changes.** Spec first: "Which tracked files a rule may ignore" gets this case. `PossibleIgnoreRules` says yes to a tracked file when a rule may ignore its path as a file or as a folder. A yes is only a question to libgit2, which looks at the disk and gave Git's answer in 0.3.0. The class itself still reads no file but the ignore files. A healthy repository keeps its speed: only a file with the name of an ignored folder, such as the script `build`, costs one more question, about 0.15 ms.
+  - **Proof.** A snapshot test in `NoTrackedIgnoredFilesTests`. The tree of the random tests, `IgnoreRulesTree`, gets a tracked file that is a folder on disk, so that Git judges the case under many rules, and `RandomIgnoreRulesTests` has to fail without the change. In the test of T9.40, NUnit passes with seed 23.
 
 ## Phase 11: Performance
 

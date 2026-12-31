@@ -86,7 +86,8 @@ public sealed class ThisRepositoryTests
 
     // Trigger: An agent working on this repository is handed a merge, rebase, cherry-pick, or revert that stopped, and
     //          leaves it unfinished and not aborted.
-    // Behavior: The suite fails, and the failure names the operation and the commands that finish or abort it.
+    // Behavior: The suite fails, and the failure names the operation, gives the command that finishes it, and says in
+    //           words what aborting throws away.
     // Assertion: The shared healthy snapshot: a healthy result with no files. On a failure, the received file holds
     //            the check's whole result.
     [Fact(Timeout = TimeoutMilliseconds)]
