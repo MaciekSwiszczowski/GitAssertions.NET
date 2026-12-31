@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace GitAssertions.Tests.Infrastructure.RealRepositories;
 
 /// <summary>
@@ -8,7 +10,17 @@ namespace GitAssertions.Tests.Infrastructure.RealRepositories;
 /// <param name="Kind">What is done.</param>
 /// <param name="Path">The file it is done to, or the file that is created.</param>
 /// <param name="NewPath">Where the file goes, for the two moves.</param>
-internal sealed record RepositoryChange(RepositoryChangeKind Kind, string Path, string? NewPath = null)
+/// <param name="Rules">The ignore rules that are added or removed, one on each line.</param>
+/// <param name="Then">
+/// A second change, which needs the first one, such as an edit of a file after it was staged. The two are one change
+/// here, so that a part of a list never holds the second without the first.
+/// </param>
+internal sealed record RepositoryChange(
+    RepositoryChangeKind Kind,
+    string Path,
+    string? NewPath = null,
+    string? Rules = null,
+    RepositoryChange? Then = null)
 {
     private const byte Null = 0;
 
@@ -21,7 +33,7 @@ internal sealed record RepositoryChange(RepositoryChangeKind Kind, string Path, 
     /// </summary>
     public bool Concerns(string path)
     {
-        return IsAt(Path) || (NewPath is not null && IsAt(NewPath)) || IsRules(Path);
+        return IsAt(Path) || (NewPath is not null && IsAt(NewPath)) || IsRules(Path) || Then?.Concerns(path) == true;
 
         bool IsAt(string changed) => string.Equals(changed, path, StringComparison.OrdinalIgnoreCase)
             || path.StartsWith($"{changed}/", StringComparison.OrdinalIgnoreCase);
@@ -30,8 +42,32 @@ internal sealed record RepositoryChange(RepositoryChangeKind Kind, string Path, 
             || changed.EndsWith(".gitattributes", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Makes the change in <paramref name="clone"/>.</summary>
+    /// <summary>Whether it leaves a folder where git tracks the file <paramref name="path"/>.</summary>
+    public bool PutsFolderAt(string path)
+    {
+        return (Kind == RepositoryChangeKind.ReplaceWithFolder && string.Equals(Path, path, StringComparison.Ordinal))
+            || Then?.PutsFolderAt(path) == true;
+    }
+
+    /// <summary>Makes the change in <paramref name="clone"/>, and then the second one, if it has one.</summary>
     public async Task MakeAsync(RealClone clone)
+    {
+        await MakeFirstAsync(clone);
+        if (Then is not null)
+        {
+            await Then.MakeAsync(clone);
+        }
+    }
+
+    /// <summary>The line for the report, such as <c>Create bin/new.txt</c>.</summary>
+    public override string ToString()
+    {
+        var details = NewPath is null ? string.Empty : $" -> {NewPath}";
+        details += Rules is null ? string.Empty : $": {Rules.Replace(Lf, " and ", StringComparison.Ordinal)}";
+        return $"{Kind} {Path}{details}{(Then is null ? string.Empty : $", then {Then}")}";
+    }
+
+    private async Task MakeFirstAsync(RealClone clone)
     {
         var file = clone.FullPath(Path);
         switch (Kind)
@@ -87,27 +123,64 @@ internal sealed record RepositoryChange(RepositoryChangeKind Kind, string Path, 
                 await clone.GitAsync("add", "-f", "--", Path);
                 break;
 
+            case RepositoryChangeKind.AddRules:
+                await RewriteAsync(file, content => WithRules(content, Rules!));
+                break;
+
+            case RepositoryChangeKind.RemoveRule:
+                await RewriteAsync(file, content => WithoutRule(content, Rules!));
+                break;
+
+            case RepositoryChangeKind.CreateIgnoreFile:
+                Create(clone, Path, Rules!);
+                break;
+
+            case RepositoryChangeKind.CreateIgnoreFileAndStage:
+                Create(clone, Path, Rules!);
+                await clone.GitAsync("add", "-f", "--", Path);
+                break;
+
             default:
                 throw new InvalidOperationException($"{Kind} is not implemented.");
         }
     }
 
-    /// <summary>The line for the report, such as <c>Create bin/new.txt</c>.</summary>
-    public override string ToString()
-    {
-        return NewPath is null ? $"{Kind} {Path}" : $"{Kind} {Path} -> {NewPath}";
-    }
-
-    private static void Create(RealClone clone, string path)
+    /// <summary>Creates a file, and its folder too, which may be there only after another change.</summary>
+    private static void Create(RealClone clone, string path, string line = "new")
     {
         var file = clone.FullPath(path);
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);
-        File.WriteAllText(file, $"new{Lf}");
+        File.WriteAllText(file, $"{line}{Lf}");
     }
 
     private static async Task RewriteAsync(string file, Func<byte[], byte[]> change)
     {
         await File.WriteAllBytesAsync(file, change(await File.ReadAllBytesAsync(file)));
+    }
+
+    /// <summary>The .gitignore with more rules at its end. They start on a line of their own, as an editor writes
+    /// them.</summary>
+    private static byte[] WithRules(byte[] content, string rules)
+    {
+        var lineBreak = content.Length == 0 || content[^1] == LineFeed ? string.Empty : Lf;
+        return [.. content, .. Encoding.UTF8.GetBytes($"{lineBreak}{rules}{Lf}")];
+    }
+
+    /// <summary>
+    /// The .gitignore without the first line that holds the rule. Latin-1 has a character for every byte, so all other
+    /// lines keep theirs, whatever the encoding of the file is.
+    /// </summary>
+    private static byte[] WithoutRule(byte[] content, string rule)
+    {
+        var wanted = Encoding.Latin1.GetString(Encoding.UTF8.GetBytes(rule));
+        List<string> lines = [.. Encoding.Latin1.GetString(content).Split(Lf)];
+        var index = lines.FindIndex(line => string.Equals(line.Trim(), wanted, StringComparison.Ordinal));
+        if (index >= 0)
+        {
+            lines.RemoveAt(index);
+        }
+
+        return Encoding.Latin1.GetBytes(string.Join(Lf, lines));
     }
 
     /// <summary>The same text with LF for CRLF, or CRLF for LF when it has no CRLF. A binary file stays as it is.</summary>

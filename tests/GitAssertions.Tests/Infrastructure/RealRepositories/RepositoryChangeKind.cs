@@ -38,4 +38,16 @@ internal enum RepositoryChangeKind
 
     /// <summary>Creates a file and stages it with <c>git add -f</c>, which also takes an ignored one.</summary>
     CreateAndStage,
+
+    /// <summary>Adds rules to the end of a tracked .gitignore.</summary>
+    AddRules,
+
+    /// <summary>Deletes a rule from a tracked .gitignore.</summary>
+    RemoveRule,
+
+    /// <summary>Creates a .gitignore with rules in it.</summary>
+    CreateIgnoreFile,
+
+    /// <summary>Creates a .gitignore with rules in it, and stages it.</summary>
+    CreateIgnoreFileAndStage,
 }

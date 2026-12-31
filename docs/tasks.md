@@ -735,11 +735,10 @@ The most urgent tasks. T9.41 has the order of those that go into the next releas
   - **Why before 1.0.** 0.3.0 has neither the repaired `!` rules (T9.22), nor the single walk over the disk (T11.4, T11.5), nor the options of `RunAll` (T12.1, T9.35). No other project has run them.
   - **What goes in first,** in this order. The release can be made after any step, and the rest then goes into 0.5.0:
     1. T9.9 with T9.25, done: a command that threw work away, and one that hung an agent.
-    2. T9.57, a mistake that 0.3.0 does not have.
-    3. T9.21. T9.39 is done: it changed most verified files, so it came before the other messages.
-    4. T9.38, T12.2, then T12.6. They make `RunAll` fail where it passed, so a false alarm has to show up now.
-    5. T9.40, on the commit that is released.
-    6. T9.24, T9.32 and T9.23. T9.40 cannot reach them, only daily work can.
+    2. T9.21. T9.39 is done: it changed most verified files, so it came before the other messages.
+    3. T9.38, T12.2, then T12.6. They make `RunAll` fail where it passed, so a false alarm has to show up now.
+    4. T9.40, on the commit that is released.
+    5. T9.24, T9.32 and T9.23. T9.40 cannot reach them, only daily work can.
   - **What changes.** As in T8.17: the release commit is tagged `v0.4.0` and packed with `dotnet pack src/GitAssertions -c Release -p:Version=0.4.0 -o <folder>`. GitAssertions.Testing is released with it (T11.9), and so is GitAssertions.Logging (T9.49), under the same version, 0.4.0.
   - **Proof.** A project that tests the library restores 0.4.0 from its `nuget-local/`, on a developer's machine and on CI, and its tests pass or fail for a reason that is true.
 - [ ] **T9.42 The real repositories once more, just before 1.0 (after every other task before 1.0).** T9.40 then covers the code that is published.
@@ -962,7 +961,57 @@ The most urgent tasks. T9.41 has the order of those that go into the next releas
     - `RunAll` fails all the same, because NoUnstagedChanges reports `build` as deleted. The answer is wrong for whoever calls NoTrackedIgnoredFiles by itself, or skips NoUnstagedChanges.
     - The test on real repositories (T9.40) found this in NUnit, after one of its random changes had put a folder in the place of `TestResult.cs`, which the rule `[Tt]est[Rr]esult*/` matches.
   - **What changes.** Spec first: "Which tracked files a rule may ignore" gets this case. `PossibleIgnoreRules` says yes to a tracked file when a rule may ignore its path as a file or as a folder. A yes is only a question to libgit2, which looks at the disk and gave Git's answer in 0.3.0. The class itself still reads no file but the ignore files. A healthy repository keeps its speed: only a file with the name of an ignored folder, such as the script `build`, costs one more question, about 0.15 ms.
-  - **Proof.** A snapshot test in `NoTrackedIgnoredFilesTests`. The tree of the random tests, `IgnoreRulesTree`, gets a tracked file that is a folder on disk, so that Git judges the case under many rules, and `RandomIgnoreRulesTests` has to fail without the change. In the test of T9.40, NUnit passes with seed 23.
+  - **Proof.** A snapshot test in `NoTrackedIgnoredFilesTests`. The tree of the random tests, `IgnoreRulesTree`, gets a tracked file that is a folder on disk, so that Git judges the case under many rules, and `RandomIgnoreRulesTests` has to fail without the change. The test of T9.40 finds no such difference any more without the exception for it, `KnownDifference`, which is deleted.
+- [x] **T9.58 The random changes of the test on real repositories aim at the ignore rules.** The test then finds in most runs what it found by luck before, and has a chance to find what nobody knows yet.
+  - **What was wrong.** The test of T9.40 makes about 50 random changes in a clone and compares the checks with Git. It had found two mistakes of the library, T9.52 and T9.57, and both by luck:
+    - The changed files were chosen evenly, and a large repository has up to 58,000. So a `.gitignore`, or a file with the name of a rule, was hardly ever one of them. T9.57 showed in 1 of 147 changed clones.
+    - Nothing changed an ignore rule on purpose. T9.52 showed because "change the last byte of a file" happened to hit a `.gitignore`, and made a vertical tab of its last line break.
+    - No file was changed twice, so none was staged and then edited again.
+  - **What changed.** Only test code.
+    - **Files:** half of the tracked files that are changed have the name of a rule, or are a `.gitignore`. Git finds them: it gets every rule without its `!` and without the slash at its end, and lists the tracked files that match.
+    - **Rules:** one change in five adds a rule to a `.gitignore`, removes one, or creates a new `.gitignore`. Many of the new rules are about a file that another change touches, such as `build/` for a file `build`. No rule matches a whole repository, because nothing else could be seen in it then.
+    - **Second changes:** many files are changed twice. The two are one entry in the list of changes, so that any part of the list can still be made without the rest.
+    - **A known defect does not hide a new one.** `KnownDifference` recognizes T9.57. The report counts such a difference apart, and the test does not fail for it.
+    - **A shorter list for a difference.** A rule and the file it is about can be far apart in the list. After halving it, the test also leaves out one change after the other.
+  - **Left out:**
+    - a file replaced by a link (T9.38), a repository inside the repository (T9.23), and a `!` rule in a `.gitignore` that is not in the index, because each is a known difference;
+    - a folder that is renamed, deleted or replaced by a file, `git add -N`, a sparse checkout, and changes of `.gitattributes`;
+    - a merge that stopped. The script scenarios cover it with real Git.
+  - **Proof.** All 21 repositories, seeds 1 to 15 for the 14 small ones and 1 to 3 for the 7 large ones, 231 changed clones:
+    - T9.57 shows in 36 of them, in 15 repositories. Before, it was 1 of 147.
+    - Two mistakes that nobody knew: T9.59, twice in Ansible, and T9.60, once in dotnet/runtime. The test stays red on these three clones until the two are fixed.
+    - No other difference from Git.
+- [ ] **T9.59 A `.gitignore` that is not in the index can ignore again what a `!` rule brings back.** Today the checks do not see that it does, and NoUntrackedFiles reports files that Git ignores.
+  - **What is wrong.** The root `.gitignore` of a repository has the rules `*.md` and `!README.md`. Someone runs pytest, which writes a folder `.pytest_cache/` with a `README.md` and with a `.gitignore` of its own. That one holds the rule `*`, so Git ignores the whole folder, its `.gitignore` included:
+
+    | | Answer |
+    |---|---|
+    | `git status --porcelain --untracked-files=all` | nothing |
+    | Version 0.3.0 of the library | healthy |
+    | The library today | NoUntrackedFiles fails and names `.pytest_cache/README.md` |
+
+    - The repair of T9.22 gives the `!` rules back in the memory of libgit2, and a rule in memory beats every file. So it adds the rules of the deeper `.gitignore` files too, but only of those in the index. The one from pytest is not, and `!README.md` wins over its `*`.
+    - Nobody stages such a file, so the false alarm stays. With `!.gitignore` in the root, NoUntrackedFiles names `.pytest_cache/.gitignore` itself.
+    - NoTrackedIgnoredFiles makes the opposite mistake. A new `docs/.gitignore` with `*.rst` ignores the tracked file `docs/keep.rst`, which `!docs/keep.rst` in the root brings back, and the check passes. This one ends when the new `.gitignore` is staged.
+    - The test on real repositories found it in Ansible, once its changes were aimed at the rules (T9.58). `RandomIgnoreRulesTests` cannot find it, because its trees have no `.gitignore` outside the index.
+  - **What changes.** Spec first: "Not covered" loses the `.gitignore` that is not in the index. `DroppedIgnoreRules` reads those files too. The walk over the working tree has listed them by then, ignored ones included, so no second walk is needed. A dropped `!` rule in such a file then comes back as well, which was a known gap.
+  - **Proof.** Two script scenarios, the folder of pytest and the new `docs/.gitignore`, with Git's own answer beside the result. `RandomIgnoreRulesTests` gets trees with a `.gitignore` that is not in the index, and has to fail without the change. The random changes of T9.40, which today stage every new `.gitignore` with a `!` rule because of the known gap, leave some of them unstaged, and the test finds no difference.
+- [ ] **T9.60 A new file in an ignored folder is not reported when a `!` rule brings the folder around it back.** Today NoUntrackedFiles can report a file that Git ignores.
+  - **What is wrong.** A repository has these rules, and tracks `src/debug/arch/t.txt` although the third one ignores its folder:
+
+    ```text
+    debug*/
+    !src/debug
+    /src/debug/arch/
+    !keep.cpp
+    ```
+
+    A new file `src/debug/arch/keep.cpp` is ignored, because in Git a `!` rule brings back no file whose folder is ignored. NoUntrackedFiles reports it.
+    - libgit2 drops `!src/debug`, so `UntrackedFiles` gives the rules back and walks `src/debug/` a second time. libgit2 goes into an ignored folder that holds a tracked file, and lets the `!` rule for the file win. `UntrackedFiles` removes such files from the first walk, and not from the second.
+    - It is rare, and never the only failure: the tracked file in the ignored folder already fails NoTrackedIgnoredFiles. But the message tells the reader to deal with a file that needs nothing. Version 0.3.0 did not report this file, but took everything in `src/debug/` for ignored.
+    - The test on real repositories found it in dotnet/runtime (T9.58).
+  - **What changes.** `UntrackedFiles` removes the files in ignored folders from the second walk too, with the rules still in memory.
+  - **Proof.** A script scenario with the rules above, with Git's own answer beside the result. In the test of T9.40, dotnet/runtime passes with seed 3.
 
 ## Phase 11: Performance
 

@@ -3,7 +3,8 @@ namespace GitAssertions.Tests.Infrastructure.RealRepositories;
 /// <summary>
 /// Looks for the few changes of a long list that already make a check and git disagree, so that a person does not have
 /// to read all 50. It makes parts of the list again, each in a clone that was reset, and keeps a part that still shows
-/// the difference.
+/// the difference: first one half of the list after the other, which is fast, and then the list without one change after
+/// the other, because a rule and the file it is about can be in different halves.
 /// </summary>
 internal static class ChangeReducer
 {
@@ -37,6 +38,12 @@ internal static class ChangeReducer
             {
                 break;
             }
+        }
+
+        for (var i = part.Length - 1; i >= 0 && part.Length > 1; i--)
+        {
+            RepositoryChange[] without = [.. part[..i], .. part[(i + 1)..]];
+            part = await ShowsAsync(without) ? without : part;
         }
 
         return part;

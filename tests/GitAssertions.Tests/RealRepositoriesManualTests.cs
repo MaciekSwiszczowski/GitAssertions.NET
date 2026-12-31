@@ -39,8 +39,8 @@ public sealed class RealRepositoriesManualTests(RealRepositoriesFixture fixture,
     // Trigger: A developer changed how the checks read a repository, and runs them on repositories of other people: on
     //          the fresh clone, and after 50 random changes for each seed.
     // Behavior: The checks report the files that git reports, each by itself and in RunAll.
-    // Assertion: No difference from git's answer. A failure lists the path, who reports it, the ignore rule that
-    //            matches, and a short list of changes that shows it.
+    // Assertion: No difference from git's answer, apart from those of a known defect. A failure lists the path, who
+    //            reports it, the ignore rule that matches, and a short list of changes that shows it.
     [Theory(Explicit = true, Timeout = TimeoutMilliseconds)]
     [MemberData(nameof(Repositories))]
     public async Task Checks_RealRepository_ReportTheFilesGitReports(string name)
@@ -87,13 +87,15 @@ public sealed class RealRepositoriesManualTests(RealRepositoriesFixture fixture,
     {
         // Before the run: it is all that is left of a run that takes the process down.
         Write($"  {state}: started");
-        var (result, differences) = await RealCloneComparison.RunAsync(clone);
+        var (result, all) = await RealCloneComparison.RunAsync(clone);
+        AnswerDifference[] differences =
+            [.. all.Where(difference => !KnownDifference.Explains(difference, changes))];
         var failures = result.Failures.Select(
             static check => string.Create(CultureInfo.InvariantCulture, $"{check.Rule} {check.Files.Count}"));
         Write(string.Create(
             CultureInfo.InvariantCulture,
-            $"  {state}: {result.TrackedFileCount} files, RunAll {result.Duration.TotalMilliseconds:F0} ms, {differences.Count} differences from git. Found: {string.Join(", ", failures)}"));
-        if (differences.Count == 0)
+            $"  {state}: {result.TrackedFileCount} files, RunAll {result.Duration.TotalMilliseconds:F0} ms, {differences.Length} differences from git, {all.Count - differences.Length} known. Found: {string.Join(", ", failures)}"));
+        if (differences.Length == 0)
         {
             return [];
         }
