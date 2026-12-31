@@ -36,7 +36,7 @@
     -->
     <PackageVersion Include="CsCheck" Version="5.0.2" />
     <!-- A disposable temp folder whose delete handles read-only files and links; used by the TempRepo test fixture. -->
-    <PackageVersion Include="Meziantou.Framework.TemporaryDirectory" Version="3.0.22" />
+    <PackageVersion Include="Meziantou.Framework.TemporaryDirectory" Version="3.0.24" />
     <!--
       Runs the git CLI in GitAssertions.Testing. It kills the whole process tree on a cancel, and reads both output
       pipes at the same time. It is that package's only dependency, so NuGet reads this version as its minimum.
