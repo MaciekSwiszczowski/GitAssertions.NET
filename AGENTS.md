@@ -168,10 +168,10 @@ replaced the earlier rule, which staged only new files and left edits and delete
 
 `GitAssertions.Architecture.Tests` holds rules about this repository, not tests of the library: today the library's
 checks, run on this repository itself (`ThisRepositoryTests`), the rule that every GitHub Action is pinned to a commit
-(`WorkflowPinTests`), and the rule that one class of the library asks libgit2 for a status (`OneWalkTests`). An agent
-may add a rule there. Only a person may change, weaken, or delete one: an allow-list entry, a looser pattern, a skip,
-and a removed assertion are all changes. A change needs a task in `docs/tasks.md` that names it, or the user's own
-request.
+(`WorkflowPinTests`), the rule that one class of the library asks libgit2 for a status (`OneWalkTests`), and the rule
+that a workaround and its test name each other (`WorkaroundCommentTests`). An agent may add a rule there. Only a person
+may change, weaken, or delete one: an allow-list entry, a looser pattern, a skip, and a removed assertion are all
+changes. A change needs a task in `docs/tasks.md` that names it, or the user's own request.
 
 - If your work fails one of these tests, fix the work, not the test.
 - If you believe a rule is wrong, say so and stop.
@@ -209,11 +209,52 @@ their own tests, and `Scripts` the script scenarios. Helpers that serve one test
 - A public type never moves into a folder's namespace: that breaks the code of every user.
 - A verified file moves with its test class, because Verify looks for it beside the class. So the tests of one check
   stay in one folder, where they share its `<Check>.IsHealthy.verified.txt`.
-- An explicit test goes into a class of its own whose name ends in `ManualTests`. Stryker.NET handles explicit tests
-  wrongly, and a run of it leaves them out by that name (README, Build).
+- An explicit test goes into a class of its own whose name ends in `ManualTests`. Workaround: Stryker.NET handles
+  explicit tests wrongly, and a run of it leaves them out by that name (README, Build).
 - The tests of the package `GitAssertions.Logging` go into the folder `Logging`.
 - No folder named `Helpers`, `Common`, or `Utils`: it says nothing about what belongs in it. No folder named
   `Repository` either: its namespace would hide LibGit2Sharp's `Repository` class.
+
+## Mark every workaround, so that it can be deleted one day
+
+A workaround is code that is here only because a library or a tool gives a wrong answer, lacks something, or is far too
+slow. Most are for libgit2, the C library inside LibGit2Sharp. `git grep Workaround` lists them all.
+
+When you write one:
+
+- **The test.** `tests/GitAssertions.Tests/WorkaroundTests.cs` asks the library alone, with no code of this repository in
+  between, and expects its wrong answer. The name says who and what: `LibGit2_DropsNegatedRule`. Ask the real Git first,
+  so that you know the answer is wrong. The test fails on the day a new version is right.
+- **The comment** starts with `Workaround`, the name of that test in parentheses, and a colon. It says what the library
+  does wrong, with a link to the issue if there is one, and what to delete once it is right. When only a part of a method
+  goes, the comment stands at that part. `WorkaroundCommentTests` fails when a comment in `src` and a test do not name
+  each other.
+- **The name** of a class or a method ends in `Workaround` when it goes as a whole: `MisreadIgnoreRuleWorkaround`. One
+  that stays, and only loses a part, keeps its name.
+- **A library that is too slow** has no test that can tell. The comment starts with `Workaround for speed`, and names the
+  benchmark that shows it: `Workaround for speed (CheckBenchmarks.NoTrackedIgnoredFiles):`.
+- **Outside `src`,** as in a build file, the comment starts with `Workaround:`, and says how to see that it can go.
+
+```csharp
+// Workaround (LibGit2_BringsBackFileInIgnoredFolder): asked about a file, libgit2 lets a "!" rule that matches it win
+// over the ignored folder. Once it does not, the second question is enough.
+```
+
+What Git itself does is no workaround, however odd it is. Neither is an error of a library that nothing here makes up
+for: that is a `Known gap` or a `Known defect` in a comment.
+
+When a library is updated:
+
+- **A test in `WorkaroundTests` fails:** the library is right now. Search `src` for the name of the test, delete what the
+  comment says, and delete the test, all in one change. Never change the answer that the test expects to make it pass.
+- **The other tests stay as they are.** They pin what Git does, and they show that the code was not needed any more. If
+  one of them fails without the code, the library is right only in some cases. Put the code back, and give the test in
+  `WorkaroundTests` a case that is still wrong.
+- **LibGit2Sharp got faster:** leave the code of a `Workaround for speed` out, and run its benchmark. It goes when the
+  time stays about the same.
+
+**Why:** the library makes up for several errors of libgit2, and only one class said when it can go. An update that
+repairs an error breaks nothing, so nobody would notice, and the code would stay for good (2026-12-31).
 
 ## GitAssertions.Logging stays small: few tests, no Stryker.NET
 
@@ -339,9 +380,9 @@ public static IgnoreRule? Parse(ReadOnlySpan<char> line)  // a string only for a
 ```
 
 **Why:** the code went back and forth between strings and spans: a method took a string, turned it into a span several
-times, and cut new strings from it to compare them once. The user found it in `MistypedIgnoreRule` and `GitPath` on
-2026-12-29. It is a rule about clear code first: most of what `RunAll` allocates comes from LibGit2Sharp, so claim a
-gain in speed only with the benchmarks.
+times, and cut new strings from it to compare them once. The user found it in `GitPath` and in what is now
+`MisreadIgnoreRuleWorkaround` on 2026-12-29. It is a rule about clear code first: most of what `RunAll` allocates comes
+from LibGit2Sharp, so claim a gain in speed only with the benchmarks.
 
 ## Write line breaks with the constants, never as `"\n"`
 

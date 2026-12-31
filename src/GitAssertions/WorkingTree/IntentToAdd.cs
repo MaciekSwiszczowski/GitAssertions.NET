@@ -10,6 +10,9 @@ namespace GitAssertions.WorkingTree;
 /// <see cref="GitAssert.NoUnstagedChanges"/> has to tell the two apart. Its message says that an edit can be
 /// discarded, and discarding this one would empty the file.
 /// </para>
+/// <para>
+/// Workaround (LibGit2Sharp_HidesIntentToAdd): once LibGit2Sharp has a flag for this state, the flag replaces this class.
+/// </para>
 /// </summary>
 internal static class IntentToAdd
 {

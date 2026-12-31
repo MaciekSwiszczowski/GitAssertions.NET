@@ -19,7 +19,8 @@ namespace GitAssertions.IgnoreRules;
 /// <param name="IsMisread">
 /// Whether the rule has a typing error that makes it match nothing in Git, while libgit2 reads another rule from it:
 /// <c>secrets\</c>, or <c>secrets/</c> and a tab. <paramref name="Pattern"/> is then what libgit2 reads, <c>secrets</c>
-/// or <c>secrets/</c>, and empty when that matches nothing either.
+/// or <c>secrets/</c>, and empty when that matches nothing either. It is a part of
+/// <see cref="MisreadIgnoreRuleWorkaround"/>.
 /// </param>
 internal sealed record IgnoreRule(string Pattern, bool IsNegated, bool IsMisread = false)
 {
@@ -40,7 +41,7 @@ internal sealed record IgnoreRule(string Pattern, bool IsNegated, bool IsMisread
         // "!" rule, and bringing the folder back would hide that Git still ignores it.
         var isNegated = line.StartsWith('!');
         var pattern = isNegated ? line[1..] : line;
-        if (MistypedIgnoreRule.ReadByLibGit2(pattern) is { } misread)
+        if (MisreadIgnoreRuleWorkaround.ReadByLibGit2(pattern) is { } misread)
         {
             // Not null for an empty one: a "\" alone on its line still makes libgit2 lose the rule in the next line.
             return new IgnoreRule(MatchesNothing(misread) ? string.Empty : misread, isNegated, IsMisread: true);
@@ -51,7 +52,8 @@ internal sealed record IgnoreRule(string Pattern, bool IsNegated, bool IsMisread
 
     /// <summary>
     /// The same rule, written for the <c>.gitignore</c> in the root instead of the one in <paramref name="folder"/>. In
-    /// <c>src/</c>, <c>/bin/</c> becomes <c>/src/bin/</c>, and <c>*.log</c> becomes <c>/src/**/*.log</c>.
+    /// <c>src/</c>, <c>/bin/</c> becomes <c>/src/bin/</c>, and <c>*.log</c> becomes <c>/src/**/*.log</c>. Only
+    /// <see cref="DroppedIgnoreRules"/> needs it, a workaround for libgit2.
     /// </summary>
     public IgnoreRule MovedToRootFrom(GitPath folder)
     {

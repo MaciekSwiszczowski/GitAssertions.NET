@@ -25,8 +25,9 @@ namespace GitAssertions.IgnoreRules;
 /// <c>core.excludesFile</c> names, stays dropped, and a misread one stays misread.
 /// </para>
 /// <para>
-/// Delete this class, and keep its tests, once LibGit2Sharp ships a libgit2 without the two errors. The first one is
-/// https://github.com/libgit2/libgit2/issues/7284.
+/// Workaround (LibGit2_DropsNegatedRule): the first error is https://github.com/libgit2/libgit2/issues/7284, and
+/// <see cref="MisreadIgnoreRuleWorkaround"/> is about the second. Once libgit2 has neither, delete this class, what uses
+/// it, <see cref="IgnoreRule.MovedToRootFrom"/>, and every <c>ResetAllTemporaryRules</c>.
 /// </para>
 /// </summary>
 internal sealed class DroppedIgnoreRules

@@ -4,12 +4,16 @@ namespace GitAssertions.IgnoreRules;
 /// Knows the typing errors at the end of an ignore rule that make it match nothing in Git, while libgit2, the library
 /// that reads the rules for the checks, reads another rule from it: <c>secrets\</c> instead of <c>secrets/</c>, or
 /// <c>secrets/</c> and a tab. <see cref="IgnoreRule.Parse"/> asks it about each rule of a <c>.gitignore</c> file.
+/// <para>
+/// Workaround (LibGit2_MisreadsRuleWithTypingError): once libgit2 reads these rules as Git does, delete this class and
+/// <see cref="IgnoreRule.IsMisread"/>, with what <see cref="DroppedIgnoreRules"/> does for such a rule.
+/// </para>
 /// </summary>
 /// <remarks>
 /// To Git, a tab, a vertical tab and a form feed are part of the name. Known gap on Linux, not fixed: a file whose name
 /// holds one there is not taken for ignored.
 /// </remarks>
-internal static class MistypedIgnoreRule
+internal static class MisreadIgnoreRuleWorkaround
 {
     /// <summary>
     /// What libgit2 reads from a <paramref name="pattern"/> that matches nothing in Git; null when both read the same.

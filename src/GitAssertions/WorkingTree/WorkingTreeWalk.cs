@@ -95,9 +95,11 @@ internal sealed class WorkingTreeWalk
             // detection on, libgit2 would pair the two, and no check would report either.
             DetectRenamesInWorkDir = false,
 
-            // libgit2 takes the paths as they are to choose what it walks into, and reads them as patterns all the same
-            // to choose which folders it reports. So it would miss the repository "src/[id]/lib/". The pattern "." lets
-            // every folder through. The index holds a submodule without a slash, so the paths have none either.
+            // Workaround (LibGit2_MissesRepositoryInFolderWithBrackets): libgit2 takes the paths as they are to choose
+            // what it walks into, and reads them as patterns all the same to choose which folders it reports. So it
+            // would miss the repository "src/[id]/lib/". The pattern "." lets every folder through. Once libgit2 takes
+            // the paths as they are there too, the "." goes.
+            // The index holds a submodule without a slash, so the paths have none either.
             PathSpec = onlyIn.Count == 0 ? [] : [".", .. onlyIn.Select(static path => path.WithoutSlash.Value)],
             DisablePathSpecMatch = true,
         });

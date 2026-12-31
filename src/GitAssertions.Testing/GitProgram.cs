@@ -197,9 +197,13 @@ internal static partial class GitProgram
     }
 
     /// <summary>
-    /// True when starting the process failed because no such executable is on PATH. CliWrap wraps the exception
-    /// <see cref="System.Diagnostics.Process.Start()"/> throws in a new <see cref="Win32Exception"/> of its own, which
-    /// has lost the native error code, so the code is read from the inner exception as well.
+    /// True when starting the process failed because no such executable is on PATH.
+    /// <para>
+    /// Workaround (CliWrap_WrapsExceptionOfTheSystem): CliWrap wraps the exception that
+    /// <see cref="System.Diagnostics.Process.Start()"/> throws in a new <see cref="Win32Exception"/> of its own. The
+    /// error code of that one is whatever the last call to the system left behind, so the code is read from the inner
+    /// exception as well. Once CliWrap throws the exception of the system itself, the inner one need not be read.
+    /// </para>
     /// </summary>
     private static bool IsExecutableNotFound(Win32Exception exception)
     {

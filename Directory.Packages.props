@@ -47,8 +47,8 @@
   </ItemGroup>
   <ItemGroup Label="Benchmarks">
     <!--
-      Measures the checks in GitAssertions.Benchmarks. A preview by necessity: 0.15.8, the latest stable version, does
-      not know .NET 11 and throws before the first benchmark. Move to 0.16.0 once it is out.
+      Measures the checks in GitAssertions.Benchmarks. Workaround: a preview, because 0.15.8, the latest stable version,
+      does not know .NET 11 and throws before the first benchmark. Move to 0.16.0 once it is out.
     -->
     <PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
   </ItemGroup>

@@ -10,6 +10,11 @@ namespace GitAssertions.WorkingTree;
 /// (<see cref="DroppedIgnoreRules"/>). So what a <c>!</c> rule may bring back is asked about again here, with the
 /// dropped rules in the memory of the open repository.
 /// </summary>
+/// <remarks>
+/// Workaround (LibGit2_ListsFileInIgnoredFolder): libgit2 also lists files that Git ignores, when a <c>!</c> rule matches
+/// them and their folder is ignored. Once it does not, delete the filter by <see cref="IgnoredFolders.TopmostAbove"/> in
+/// <see cref="Find"/>.
+/// </remarks>
 internal sealed class UntrackedFiles
 {
     private UntrackedFiles(IReadOnlyList<GitPath> files, IReadOnlyList<GitPath> newIgnoreFiles)

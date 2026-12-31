@@ -10,6 +10,11 @@ namespace GitAssertions.IgnoreRules;
 /// Only its no counts. A yes means that somebody has to ask libgit2, which knows every detail of the rules. A wrong no
 /// would hide an ignored file, so whatever this class does not know for sure is a yes.
 /// </para>
+/// <para>
+/// Workaround for speed (CheckBenchmarks.NoTrackedIgnoredFiles): once libgit2 answers fast enough about every tracked
+/// file, delete this class, <see cref="SplitIgnoreRule"/>, <see cref="IgnoreRulePart"/> and
+/// <see cref="OutsideIgnoreFiles"/>.
+/// </para>
 /// </summary>
 /// <remarks>
 /// It goes down the folders of a path as Git does. For each one it keeps the rules that can still match something

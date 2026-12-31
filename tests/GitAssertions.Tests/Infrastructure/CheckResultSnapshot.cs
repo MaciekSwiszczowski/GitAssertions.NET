@@ -136,7 +136,7 @@ internal static class CheckResultSnapshot
 
         // Verify takes no cancellation token, so the test's deadline bounds the wait here: when the Timeout fires,
         // the await ends with the run instead of leaving the comparison running on a background thread.
-        // ReSharper disable once ExplicitCallerInfoArgument - this is a needed workaround
+        // ReSharper disable once ExplicitCallerInfoArgument - the file of the test, not of this helper
         return Verifier.Verify(text, settings, sourceFile).ToTask()
             .WaitAsync(TestContext.Current.CancellationToken);
     }

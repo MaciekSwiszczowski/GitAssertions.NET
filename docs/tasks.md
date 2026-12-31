@@ -1012,6 +1012,14 @@ The most urgent tasks. T9.41 has the order of those that go into the next releas
     - The test on real repositories found it in dotnet/runtime (T9.58).
   - **What changes.** `UntrackedFiles` removes the files in ignored folders from the second walk too, with the rules still in memory.
   - **Proof.** A script scenario with the rules above, with Git's own answer beside the result. In the test of T9.40, dotnet/runtime passes with seed 3.
+- [ ] **T9.61 The name of a class says that it is a workaround (after T9.23, T9.32, T9.51 and T9.54).** Whoever updates LibGit2Sharp then sees in the list of files what may go.
+  - **What is wrong.** A workaround is code that is here only because a library gives a wrong answer, such as libgit2, which reads the repository for the checks. Each one has a comment that starts with `Workaround`, and a test in `WorkaroundTests` that fails when a new version of the library is right. `AGENTS.md` asks for the name too, and only `MisreadIgnoreRuleWorkaround` has it. `DroppedIgnoreRules` and `IntentToAdd` read like parts of the library that stay.
+  - **What changes.** Names, comments and tests only.
+    - `DroppedIgnoreRules`, `IntentToAdd` and `PossibleIgnoreRules` go as a whole one day, so their names, and those of their test classes, get `Workaround` at the end.
+    - The classes that the four tasks above bring are checked by the same rule, and get a comment and a test: `CorrectedIgnoreRules`, `FilesLeftOutInRoot` (libgit2 takes the root for ignored by `*/`), `WindowsJunctions` (libgit2 takes a junction for a file) and `UnfinishedSequence` (libgit2 does not report the rest of a cherry-pick of several commits).
+    - `NoConflictsCheck` asks whether there is a conflict before it lists them, because LibGit2Sharp lists them slowly. The comment there becomes a `Workaround for speed` and names `CheckBenchmarks.NoConflicts`.
+    - It comes after the four tasks because they change the same lines.
+  - **Proof.** `WorkaroundCommentTests` finds a test for every comment, and no verified file changes.
 
 ## Phase 11: Performance
 

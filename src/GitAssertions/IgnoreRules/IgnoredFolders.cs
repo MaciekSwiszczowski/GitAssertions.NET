@@ -23,6 +23,9 @@ internal sealed class IgnoredFolders(Repository repository)
     /// <summary>Whether a rule ignores <paramref name="path"/>, by itself or with a folder above it.</summary>
     public bool IsIgnored(GitPath path)
     {
+        // Workaround (LibGit2_BringsBackFileInIgnoredFolder): asked about a file, libgit2 lets a "!" rule that matches it
+        // win over the ignored folder. Once it does not, the second question is enough. TopmostAbove stays: a finding
+        // is the whole ignored folder.
         return TopmostAbove(path) is not null || repository.Ignore.IsPathIgnored(path.Value);
     }
 
