@@ -80,8 +80,9 @@ run the self-review again: it belongs to finishing a task, not to every request.
 
 ### Self-review checklist
 
-Review your own diff, using the `code-review` skill where one is available. Work through its whole checklist, P0 to
-P2 first, not only what the diff obviously touches:
+Review your own diff with the skills `code-review` and `code-review-requirements` loaded together, where they are
+available. Rereading the diff without them is not the self-review. Work through both checklists, P0 to P2 first, not
+only what the diff obviously touches:
 
 - correctness and edge cases;
 - concurrency and thread safety: what happens when an instance is stored, shared between tests that run in parallel,
